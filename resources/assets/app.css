@@ -50,6 +50,24 @@ body,
     height: 100%;
 }
 
+.attachment-actions-menu {
+    position: fixed;
+    inset: auto 0.5rem 0.5rem auto;
+    z-index: 60;
+    max-height: calc(100vh - 1rem);
+}
+
+@supports (position-anchor: --attachment-actions) and (position-try-fallbacks: flip-block) {
+    .attachment-actions-menu {
+        inset: auto;
+        position-anchor: var(--attachment-actions-anchor);
+        top: anchor(bottom);
+        right: anchor(right);
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        margin-top: 0.5rem;
+    }
+}
+
 /* Quill Editor */
 .ql-container, .ql-editor {
     border-bottom-left-radius: 0.375rem;

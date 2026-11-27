@@ -64,9 +64,6 @@ describe('SongAttachmentList', () => {
 		const user = userEvent.setup();
 		const player = { src: null, play: vi.fn() };
 		const setCurrentPdf = vi.fn();
-		vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
-			return window.setTimeout(() => callback(0), 0);
-		});
 		renderAttachmentList({ update_song: true }, setCurrentPdf, player);
 
 		const menuButtons = screen.getAllByRole('button', { name: 'Open attachment actions' });

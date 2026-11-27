@@ -1,6 +1,6 @@
 import ButtonV2 from "../inputs/ButtonV2";
 import { Menu, Portal, Transition } from "@headlessui/react";
-import React, { Fragment, useLayoutEffect, useRef, useState } from "react";
+import React, { Fragment, useState } from "react";
 import Icon from "../Icon";
 import DeleteDialog from "../DeleteDialog";
 import AttachmentType from "../../AttachmentType";
@@ -151,55 +151,12 @@ const SongAttachmentList = ({ attachmentTypes, song, currentPdf, setCurrentPdf, 
 export default SongAttachmentList;
 
 const AttachmentActionsMenuContent = ({ attachment, isVideo, open, setAttachmentToRename, setDeletingAttachmentId, setDeleteDialogIsOpen }) => {
-    const [menuPosition, setMenuPosition] = useState(null);
-    const buttonRef = useRef(null);
-    const menuItemsRef = useRef(null);
-
-    useLayoutEffect(() => {
-        if (!open) {
-            return undefined;
-        }
-
-        const updateMenuPosition = () => {
-            if (!buttonRef.current || !menuItemsRef.current) {
-                return;
-            }
-
-            const buttonBounds = buttonRef.current.getBoundingClientRect();
-            const menuWidth = menuItemsRef.current.offsetWidth;
-            const menuHeight = menuItemsRef.current.offsetHeight;
-            const gap = 8;
-            const viewportPadding = 8;
-            const availableBelow = window.innerHeight - buttonBounds.bottom - viewportPadding;
-            const availableAbove = buttonBounds.top - viewportPadding;
-            const top = menuHeight + gap <= availableBelow
-                ? buttonBounds.bottom + gap
-                : menuHeight + gap <= availableAbove
-                    ? buttonBounds.top - menuHeight - gap
-                    : Math.min(buttonBounds.bottom + gap, window.innerHeight - menuHeight - viewportPadding);
-            const left = Math.max(
-                viewportPadding,
-                Math.min(buttonBounds.right - menuWidth, window.innerWidth - menuWidth - viewportPadding)
-            );
-
-            setMenuPosition({ top: Math.max(viewportPadding, top), left });
-        };
-
-        const animationFrame = window.requestAnimationFrame(updateMenuPosition);
-        window.addEventListener('resize', updateMenuPosition);
-        window.addEventListener('scroll', updateMenuPosition, true);
-
-        return () => {
-            window.cancelAnimationFrame(animationFrame);
-            window.removeEventListener('resize', updateMenuPosition);
-            window.removeEventListener('scroll', updateMenuPosition, true);
-        };
-    }, [open]);
+    const menuAnchorName = `--attachment-actions-${attachment.id}`;
 
     return (
         <>
             <Menu.Button
-                ref={buttonRef}
+                style={{ anchorName: menuAnchorName }}
 				as={Button}
 				weight="clear"
                 className="flex size-10 items-center justify-center"
@@ -220,9 +177,8 @@ const AttachmentActionsMenuContent = ({ attachment, isVideo, open, setAttachment
                 >
                     <Menu.Items
                         static
-                        ref={menuItemsRef}
-                        style={menuPosition ? { ...menuPosition, visibility: 'visible' } : { visibility: 'hidden' }}
-                        className="fixed z-[60] max-h-[calc(100vh-1rem)] w-40 origin-top-right overflow-y-auto rounded-md bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none"
+                        style={{ '--attachment-actions-anchor': menuAnchorName }}
+                        className="attachment-actions-menu w-40 origin-top-right overflow-y-auto rounded-md bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none"
                     >
                         <Menu.Item>
                             {({ active }) => (
