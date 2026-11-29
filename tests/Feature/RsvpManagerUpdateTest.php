@@ -63,6 +63,7 @@ it('rejects manager rsvp details longer than fifty characters', function () {
         'event_id' => $event->id,
         'membership_id' => $singer->id,
         'response' => 'yes',
+        'details' => 'Existing details',
     ]);
 
     $this->put(the_tenant_route('events.rsvps.updateSinger', [$event, $singer]), [
@@ -71,7 +72,7 @@ it('rejects manager rsvp details longer than fifty characters', function () {
     ])->assertSessionHasErrors('details');
 
     expect($rsvp->fresh()->response)->toBe('yes')
-        ->and($rsvp->fresh()->details)->toBeNull();
+        ->and($rsvp->fresh()->details)->toBe('Existing details');
 });
 
 it('rejects non-string manager rsvp details', function () {
@@ -81,6 +82,7 @@ it('rejects non-string manager rsvp details', function () {
         'event_id' => $event->id,
         'membership_id' => $singer->id,
         'response' => 'yes',
+        'details' => 'Existing details',
     ]);
 
     $this->put(the_tenant_route('events.rsvps.updateSinger', [$event, $singer]), [
@@ -89,7 +91,7 @@ it('rejects non-string manager rsvp details', function () {
     ])->assertSessionHasErrors('details');
 
     expect($rsvp->fresh()->response)->toBe('yes')
-        ->and($rsvp->fresh()->details)->toBeNull();
+        ->and($rsvp->fresh()->details)->toBe('Existing details');
 });
 
 it('does not allow rsvp managers to update individual responses for past events', function () {
