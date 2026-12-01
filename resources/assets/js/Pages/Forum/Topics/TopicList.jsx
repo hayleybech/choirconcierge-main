@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react';
 import EmptyState from '../../../components/EmptyState';
 import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
-import Table, { TableCell, TableHeading, TBody, THead } from '../../../components/Table';
+import Table, { TableCell, TableHeading, TBody, THead } from '../../../components/Table/Table';
 import useRoute from '../../../hooks/useRoute';
 import ChannelBadge from '../ChannelBadge';
 import formatRelativeDate from '../formatRelativeDate';

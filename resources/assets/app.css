@@ -1,5 +1,6 @@
 @import 'tailwindcss' source(none);
 
+@source './js/*.js';
 @source './js/components/**/*.{jsx,tsx,ts}';
 @source './js/contexts/**/*.{jsx,tsx}';
 @source './js/Layouts/**/*.{jsx,tsx}';
@@ -16,6 +17,8 @@
     --color-brand-light-pink: #e5e3e8;
     --color-brand-off-white: #f2f1f3;
     --color-brand-blue: #21a7eb;
+    --color-1: var(--color-sky-400);
+    --color-2: var(--color-cyan-400);
 
     --width-250px: 250px;
 
@@ -45,6 +48,24 @@ html,
 body,
 #app {
     height: 100%;
+}
+
+.attachment-actions-menu {
+    position: fixed;
+    inset: auto 0.5rem 0.5rem auto;
+    z-index: 60;
+    max-height: calc(100vh - 1rem);
+}
+
+@supports (position-anchor: --attachment-actions) and (position-try-fallbacks: flip-block) {
+    .attachment-actions-menu {
+        inset: auto;
+        position-anchor: var(--attachment-actions-anchor);
+        top: anchor(bottom);
+        right: anchor(right);
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        margin-top: 0.5rem;
+    }
 }
 
 /* Quill Editor */
