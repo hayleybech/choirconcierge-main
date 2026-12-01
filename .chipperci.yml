@@ -8,6 +8,10 @@ services:
   - mysql: 8
 #  - dusk:
 
+on:
+  pull_request:
+    branches: .*
+
 pipeline:
   - name: Setup
     cmd: |
