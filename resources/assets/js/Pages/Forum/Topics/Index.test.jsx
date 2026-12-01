@@ -53,7 +53,7 @@ describe('Forum topics index', () => {
 		expect(bodyPreview.parentElement.className).toContain('line-clamp-3');
 	});
 
-	test('shows channel counts without dividers and offers the unread filter', () => {
+	test('shows channel counts without dividers and does not render the old thread filter links', () => {
 		render(
 			<Index
 				category={null}
@@ -73,10 +73,7 @@ describe('Forum topics index', () => {
 		expect(screen.getByText('4 threads')).toBeTruthy();
 		expect(screen.getByText('1 thread')).toBeTruthy();
 		expect(channelList.className).not.toContain('divide-y');
-		expect(screen.getByRole('navigation', { name: 'Thread filters' })).toBeTruthy();
-		expect(screen.getByRole('link', { name: 'Unread' }).getAttribute('aria-current')).toBe('page');
-		expect(screen.getByRole('link', { name: 'Unread' }).getAttribute('href')).toBe(
-			'/forum.topics.index?filter=unread'
-		);
+		expect(screen.queryByRole('navigation', { name: 'Thread filters' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Unread' })).toBeNull();
 	});
 });

@@ -10,19 +10,12 @@ import ForumPageLayout from '../ForumPageLayout';
 import ChannelBadge, { ChannelName } from '../ChannelBadge';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
-import TopicFilter from './TopicFilter';
 import TopicList from './TopicList';
 
 const Index = ({ category, topicCategories = [], topics = [], canCreateTopic, filter = 'all', setSidebarOpen }) => {
 	const { route } = useRoute();
 	const [isCreating, setIsCreating] = useState(false);
 	const latestPinnedTopic = topics.find(topic => topic.is_pinned);
-	const allFilterHref = category
-		? route('forum.categories.topics.index', { forum_category: category.id })
-		: route('forum.topics.index');
-	const unreadFilterHref = category
-		? route('forum.categories.topics.index', { forum_category: category.id, filter: 'unread' })
-		: route('forum.topics.index', { filter: 'unread' });
 	const actions =
 		canCreateTopic && !isCreating
 			? [{ label: 'Start a thread', icon: 'plus', onClick: () => setIsCreating(true) }]
@@ -49,6 +42,8 @@ const Index = ({ category, topicCategories = [], topics = [], canCreateTopic, fi
 						  ]
 						: []
 				}
+				category={category}
+				filter={filter}
 				actions={actions}
 				setSidebarOpen={setSidebarOpen}
 			>
@@ -62,7 +57,6 @@ const Index = ({ category, topicCategories = [], topics = [], canCreateTopic, fi
 								onCancel={() => setIsCreating(false)}
 							/>
 						)}
-						<TopicFilter filter={filter} allHref={allFilterHref} unreadHref={unreadFilterHref} />
 						<TopicList
 							topics={topics}
 							channels={topicCategories}

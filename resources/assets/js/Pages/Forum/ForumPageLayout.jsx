@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from '@inertiajs/react';
 import {
 	PageHeader,
 	PageHeaderActions,
@@ -12,12 +11,15 @@ import ActionMenuItem from '../../components/ActionMenu/ActionMenuItem';
 import Button from '../../components/inputs/ButtonV2';
 import Icon from '../../components/Icon';
 import useRoute from '../../hooks/useRoute';
+import ForumFilters from './ForumFilters';
 
 const ForumPageLayout = ({
 	title,
 	description,
 	breadcrumbs = [],
 	activeTab = 'latest',
+	filter = 'all',
+	category = null,
 	actions = [],
 	setSidebarOpen,
 	children,
@@ -76,31 +78,7 @@ const ForumPageLayout = ({
 				</PageHeaderActions>
 			</PageHeader>
 
-			<div className="border-b border-gray-300 bg-white px-4 sm:px-6 md:px-8">
-				<nav className="mx-auto flex max-w-screen-2xl gap-6" aria-label="Discussions sections">
-					<ForumSectionLink
-						href={route('forum.topics.index')}
-						active={activeTab === 'latest'}
-						icon="clock"
-					>
-						Latest threads
-					</ForumSectionLink>
-					<ForumSectionLink
-						href={route('forum.following.index')}
-						active={activeTab === 'following'}
-						icon="bookmark"
-					>
-						Followed threads
-					</ForumSectionLink>
-					<ForumSectionLink
-						href={route('forum.categories.index')}
-						active={activeTab === 'categories'}
-						icon="layer-group"
-					>
-						Channels
-					</ForumSectionLink>
-				</nav>
-			</div>
+			<ForumFilters activeTab={activeTab} category={category} filter={filter} />
 
 			<div className="min-h-0 flex-1 bg-gray-100 px-4 py-6 sm:px-6 md:px-8">
 				<div className="mx-auto w-full max-w-screen-2xl">{children}</div>
@@ -108,20 +86,5 @@ const ForumPageLayout = ({
 		</>
 	);
 };
-
-const ForumSectionLink = ({ href, active, icon, children }) => (
-	<Link
-		href={href}
-		aria-current={active ? 'page' : undefined}
-		className={`inline-flex items-center gap-2 border-b-2 px-1 py-3 text-sm font-medium transition-colors ${
-			active
-				? 'border-purple-600 text-purple-700'
-				: 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-		}`}
-	>
-		<Icon icon={icon} />
-		{children}
-	</Link>
-);
 
 export default ForumPageLayout;
