@@ -2,12 +2,12 @@ import React from 'react';
 import { Link } from '@inertiajs/react';
 import SongStatusTag from '../../components/SongStatusTag';
 import PitchButton from '../../components/PitchButton';
-import Table, { TableCell, TableHeading, TableSelectAll, TBody, THead, TableCellSelect, TItemRow } from '../../components/Table';
+import Table, { TableCell, TableHeading, TableSelectAll, TBody, THead, TableCellSelect, TItemRow } from '../../components/Table/Table';
 import Badge from '../../components/Badge';
 import EnsembleBadges from '../../components/EnsembleBadges';
 import DateTag from '../../components/DateTag';
 import SongStatus from '../../SongStatus';
-import TableHeadingSort from '../../components/TableHeadingSort';
+import TableHeadingSort from '../../components/Table/TableHeadingSort';
 import useRoute from '../../hooks/useRoute';
 import Pagination from '../../components/Pagination';
 import { useInstrument } from '../../hooks/useInstrument';
@@ -50,7 +50,7 @@ const SongTableDesktop = ({ songs, sortFilterForm, userEnsemblesCount, bulkEdit 
 						<TableCell>
 							<div className="flex items-center">
 								<div>
-									{/*<PitchButton instrument={instrument} note={song.pitch.split('/')[0]} size="sm" />*/}
+									<PitchButton instrument={instrument} note={song.pitch.split('/')[0]} size="sm" />
 								</div>
 								<div className="ml-4 max-w-[45ch] overflow-hidden text-ellipsis whitespace-nowrap">
 									<Link
