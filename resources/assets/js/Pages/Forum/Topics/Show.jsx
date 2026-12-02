@@ -4,6 +4,7 @@ import TenantLayout from '../../../Layouts/TenantLayout';
 import AppHead from '../../../components/AppHead';
 import Badge from '../../../components/Badge';
 import Button from '../../../components/inputs/ButtonV2';
+import RichTextInput from '../../../components/inputs/RichTextInput';
 import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
 import useRoute from '../../../hooks/useRoute';
@@ -22,6 +23,7 @@ import {
 } from '../../../components/PageHeader/PageHeader';
 import PageTopBar, { PageActionsMenu, PageTopNavigation } from '../../../components/PageTopBar';
 import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
+import ChannelSidebar from '../ChannelSidebar';
 
 const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen }) => {
 	const { route } = useRoute();
@@ -185,6 +187,10 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 								</div>
 								<span aria-hidden="true">·</span>
 								<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
+								<span aria-hidden="true">·</span>
+								<Badge colour="bg-gray-200">
+									{replies.filter(reply => !reply.is_deleted).length} Replies
+								</Badge>
 							</div>
 						</PageHeaderMeta>
 						<Prose content={topic.body_html} className="mt-4 text-base text-gray-800" />
@@ -210,19 +216,19 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 				</div>
 			</PageHeader>
 
-			<main className="min-h-0 flex-1 bg-gray-100 px-4 py-6 sm:px-6 md:px-8">
-				<div className="w-full max-w-screen-2xl">
-					<div className="w-full max-w-5xl space-y-8">
-						<section className="space-y-4">
-							<div className="flex items-center justify-between gap-3">
-								<h2 className="text-xl font-bold text-gray-900">Replies</h2>
-								<Badge colour="bg-gray-200">{replies.filter(reply => !reply.is_deleted).length}</Badge>
-							</div>
+			<main className="min-h-0 flex-1 bg-gray-100">
+				<div
+					className={`grid w-full max-w-screen-2xl grid-cols-1 items-stretch ${
+						category?.id ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''
+					}`}
+				>
+					<div className="w-full min-w-0 space-y-8 bg-white">
+						<section>
 							{rootReplies.map(reply => {
 								const nestedReplies = replies.filter(nestedReply => nestedReply.parent_id === reply.id);
 
 								return (
-									<div key={reply.id} className="space-y-3">
+									<div key={reply.id}>
 										<ReplyCard
 											reply={reply}
 											canModerate={canModerate}
@@ -236,7 +242,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 											/>
 										)}
 										{nestedReplies.length > 0 && (
-											<div className="ml-4 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-10">
+											<div className="ml-2 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-5">
 												{nestedReplies.map(nestedReply => (
 													<ReplyCard
 														key={nestedReply.id}
@@ -249,8 +255,8 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 									</div>
 								);
 							})}
-							{rootReplies.length === 0 && (
-								<div className="rounded-lg border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
+							{rootReplies.length === 0 && !topic.is_locked && (
+								<div className="rounded-lg m-4 border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
 									No replies yet. Start the conversation below.
 								</div>
 							)}
@@ -258,11 +264,16 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 
 						{canReply && !replyTo && <ReplyComposer topicId={topic.id} parentId={null} />}
 						{!canReply && topic.is_locked && (
-							<p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+							<p className="m-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
 								This thread is locked.
 							</p>
 						)}
 					</div>
+					{category?.id && (
+						<aside className="space-y-5 border-l border-t border-gray-100 bg-white p-4">
+							<ChannelSidebar category={category} />
+						</aside>
+					)}
 				</div>
 			</main>
 		</>
@@ -284,7 +295,7 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 
 	return (
 		<article
-			className={`rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-6 ${
+			className={`px-5 sm:px-6 py:2 sm:py-4 ${
 				reply.is_deleted ? 'border-dashed bg-gray-50 opacity-75' : ''
 			}`}
 		>
@@ -314,7 +325,7 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 							<Prose content={reply.body_html} className="mt-3 text-sm text-gray-800" />
 						</div>
 					</div>
-					<div className="mt-4 flex flex-col gap-3 border-t border-gray-100 pt-3 md:flex-row md:items-center md:justify-between">
+					<div className="mt-2 flex flex-col gap-3 pt-3 md:flex-row md:items-center md:justify-between">
 						{!reply.is_deleted && (
 							<ReactionBar targetType="replies" targetId={reply.id} reactions={reply.reactions} />
 						)}
@@ -421,16 +432,16 @@ const ReplyComposer = ({ topicId, parentId, onCancel }) => {
 	};
 
 	return (
-		<form onSubmit={submit} className="space-y-4 rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+		<form onSubmit={submit} className="space-y-4 px-5 py-2 border-y border-gray-100 sm:px-6 py-4">
 			<label htmlFor={`reply-body-${parentId ?? 'topic'}`} className="block text-sm font-medium text-gray-700">
 				{parentId ? 'Reply to this message (Markdown supported)' : 'Add a reply (Markdown supported)'}
 			</label>
-			<textarea
+			<RichTextInput
 				id={`reply-body-${parentId ?? 'topic'}`}
+				ariaLabel={parentId ? 'Reply to this message' : 'Add a reply'}
 				value={data.body}
-				onChange={event => setData('body', event.target.value)}
-				className="block min-h-32 w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500"
-				maxLength={20000}
+				updateFn={value => setData('body', value)}
+				max={20000}
 				required
 			/>
 			{errors.body && <p className="text-sm text-red-700">{errors.body}</p>}
@@ -438,11 +449,11 @@ const ReplyComposer = ({ topicId, parentId, onCancel }) => {
 			{errors.topic && <p className="text-sm text-red-700">{errors.topic}</p>}
 			<div className="flex justify-end gap-2">
 				{onCancel && (
-					<Button weight="clear" onClick={onCancel}>
+					<Button weight="clear" size="sm" onClick={onCancel}>
 						Cancel
 					</Button>
 				)}
-				<Button type="submit" intent="primary" disabled={processing}>
+				<Button type="submit" intent="primary" size="sm" disabled={processing}>
 					Post reply
 				</Button>
 			</div>

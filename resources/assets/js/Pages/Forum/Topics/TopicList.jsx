@@ -60,13 +60,13 @@ const TopicList = ({
 			);
 
 		return (
-			<Table>
+			<Table className="table-fixed w-full">
 				<THead>
 					<tr>
-						<TableHeading>Thread</TableHeading>
-						<TableHeading>Replies</TableHeading>
-						<TableHeading>{sortHeading('created_at', 'Date created')}</TableHeading>
-						<TableHeading>{sortHeading('activity', 'Activity')}</TableHeading>
+						<TableHeading className="w-[52%]">Thread</TableHeading>
+						<TableHeading className="w-[12%]">Replies</TableHeading>
+						<TableHeading className="w-[18%]">{sortHeading('created_at', 'Date created')}</TableHeading>
+						<TableHeading className="w-[18%]">{sortHeading('activity', 'Activity')}</TableHeading>
 					</tr>
 				</THead>
 				<TBody>
@@ -100,22 +100,15 @@ const TopicList = ({
 							  ]
 							: []),
 						...groupTopics.map(topic => (
-							<tr key={topic.id} className={topic.is_unread ? undefined : 'bg-gray-100'}>
-								<TableCell className="whitespace-normal">
-									<div className="flex min-w-56 items-center gap-3 -ml-4">
-										<span className="w-5 shrink-0 text-center">
-											{topic.is_pinned && (
-												<span
-													role="img"
-													aria-label="Pinned thread"
-													title="Pinned thread"
-													className="inline-block text-lg text-purple-600"
-												>
-													<Icon icon="thumbtack" />
-												</span>
-											)}
-										</span>
-										<div className="min-w-0 flex-1">
+							<tr
+								key={topic.id}
+								className={
+									topic.is_pinned ? 'bg-purple-100' : topic.is_unread ? undefined : 'bg-gray-100'
+								}
+							>
+								<TableCell className="min-w-0 whitespace-normal">
+									<div className="min-w-0 w-full">
+										<div className="min-w-0">
 											<div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
 												{topic.author_avatar_url && (
 													<img
@@ -153,30 +146,38 @@ const TopicList = ({
 												)}
 											</div>
 											<div className="mt-1 flex min-w-0 items-center gap-2">
-												{topic.is_unread && (
-													<span
-														role="img"
-														aria-label="Unread thread"
-														title="Unread thread"
-														className="h-2 w-2 shrink-0 rounded-full bg-purple-600"
-													/>
-												)}
 												<Link
 													href={route('forum.topics.show', { forum_topic: topic.id })}
 													className={`min-w-0 ${
 														topic.is_unread ? 'font-semibold' : 'font-normal'
-													} text-purple-700 hover:text-purple-900`}
+													} flex-1 truncate text-purple-700 hover:text-purple-900`}
 												>
 													{topic.title}
 												</Link>
+												{topic.is_pinned && (
+													<span
+														role="img"
+														aria-label="Pinned thread"
+														className="shrink-0 text-purple-600"
+													>
+														<Icon icon="thumbtack" />
+													</span>
+												)}
+												{topic.is_unread && (
+													<span
+														role="img"
+														aria-label="Unread thread"
+														className="h-2 w-2 shrink-0 rounded-full bg-purple-600"
+													/>
+												)}
 											</div>
 											{topic.body_html && (
 												<Prose
 													content={topic.body_html}
-													className="mt-1 line-clamp-1 text-xs text-gray-600"
+													className="mt-1 line-clamp-1 w-full min-w-0 text-xs text-gray-600"
 												/>
 											)}
-											<div className="mt-2">
+											<div className="mt-2 min-w-0">
 												<ReactionSummary reactions={topic.reactions} compact />
 											</div>
 										</div>

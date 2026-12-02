@@ -8,6 +8,7 @@ use App\Models\ForumTopic;
 use App\Models\Membership;
 use App\Models\Role;
 use App\Models\Tenant;
+use App\Models\VoicePart;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 
@@ -34,6 +35,53 @@ function createForumTopic(ForumCategory $category, Membership $author, array $at
         'body' => 'Let us plan the next rehearsal.',
     ], $attributes));
 }
+
+test('channel pages include overview details and only active members with access', function () {
+    $member = createForumTopicMember();
+    $otherMember = createForumTopicMember();
+    $inactiveMember = createForumTopicMember();
+    $channelEnsemble = Ensemble::factory()->create(['name' => 'Sopranos']);
+    $otherEnsemble = Ensemble::factory()->create(['name' => 'Tenors']);
+    $category = ForumCategory::create([
+        'title' => 'Announcements',
+        'is_choir_wide' => false,
+    ]);
+    $category->ensembles()->attach($channelEnsemble);
+    $topic = createForumTopic($category, $member);
+
+    $member->enrolments()->create([
+        'ensemble_id' => $channelEnsemble->id,
+        'voice_part_id' => VoicePart::factory()->create()->id,
+    ]);
+    $otherMember->enrolments()->create([
+        'ensemble_id' => $otherEnsemble->id,
+        'voice_part_id' => VoicePart::factory()->create()->id,
+    ]);
+    $inactiveMember->enrolments()->create([
+        'ensemble_id' => $channelEnsemble->id,
+        'voice_part_id' => VoicePart::factory()->create()->id,
+    ]);
+    $inactiveMember->statuses()->create(['status' => SingerStatus::INACTIVE_MEMBERS->value]);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('category.is_choir_wide', false)
+            ->where('category.ensembles.0.name', 'Sopranos')
+            ->has('category.members', 1)
+            ->where('category.members.0.id', $member->id)
+        );
+
+    $this->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('category.is_choir_wide', false)
+            ->where('category.ensembles.0.name', 'Sopranos')
+            ->has('category.members', 1)
+            ->where('category.members.0.id', $member->id)
+        );
+});
 
 test('topic listings include the body and latest reply activity', function () {
     $author = createForumTopicMember();

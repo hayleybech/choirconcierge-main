@@ -32,6 +32,31 @@ vi.mock('../ForumPageLayout', () => ({
 vi.mock('./TopicList', () => ({ default: () => null }));
 
 describe('Forum topics index', () => {
+	test('shows channel overview and member details before the existing channel sidebar content', () => {
+		render(
+			<Index
+				category={{
+					id: 8,
+					title: 'Announcements',
+					is_choir_wide: false,
+					ensembles: [{ id: 2, name: 'Sopranos' }],
+					members: [{ id: 10, name: 'Alex Singer', avatar_url: '/alex.jpg' }],
+				}}
+				topicCategories={[]}
+				topics={[]}
+				canCreateTopic={false}
+			/>
+		);
+
+		const overview = screen.getByRole('region', { name: 'Channel overview' });
+		const pinnedThreads = screen.getByRole('region', { name: 'Latest pinned thread' });
+		const members = screen.getByRole('region', { name: 'Channel members' });
+
+		expect(overview.compareDocumentPosition(pinnedThreads) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(within(overview).getByText('Sopranos')).toBeTruthy();
+		expect(within(members).getByRole('link', { name: 'Alex Singer' })).toBeTruthy();
+	});
+
 	test('offers channel managers edit and delete actions on a channel page', () => {
 		render(<Index category={{ id: 8, title: 'Announcements' }} canManageCategories />);
 

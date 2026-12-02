@@ -8,6 +8,7 @@ import useRoute from '../../../hooks/useRoute';
 import ForumPageLayout from '../ForumPageLayout';
 import DeleteChannelDialog from '../DeleteChannelDialog';
 import ChannelBadge, { ChannelName } from '../ChannelBadge';
+import ChannelSidebar from '../ChannelSidebar';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import TopicList from './TopicList';
@@ -31,13 +32,13 @@ const Index = ({
 	const actions = [
 		...(canCreateTopic
 			? [
-				{
-					label: 'Start a thread',
-					icon: 'plus',
-					url: category
-						? route('forum.categories.topics.create', { forum_category: category.id })
-						: route('forum.topics.create'),
-				},
+					{
+						label: 'Start a thread',
+						icon: 'plus',
+						url: category
+							? route('forum.categories.topics.create', { forum_category: category.id })
+							: route('forum.topics.create'),
+					},
 			  ]
 			: []),
 		...(category && canManageCategories
@@ -55,7 +56,7 @@ const Index = ({
 						weight: 'clear',
 						onClick: () => setDeletingCategory(category),
 					},
-				]
+			  ]
 			: []),
 	];
 	const latestPinnedChannelIndex = topicCategories.findIndex(
@@ -117,6 +118,7 @@ const Index = ({
 						</div>
 
 						<aside className="space-y-5 p-4 bg-white border-l border-t border-gray-100">
+							{category && <ChannelSidebar category={category} />}
 							<section
 								aria-label="Latest pinned thread"
 								className={`rounded-lg border p-5 shadow-sm ${
@@ -223,9 +225,9 @@ const Index = ({
 						</aside>
 					</div>
 				)}
-				</ForumPageLayout>
-				{deletingCategory && <DeleteChannelDialog category={deletingCategory} setCategory={setDeletingCategory} />}
-			</>
+			</ForumPageLayout>
+			{deletingCategory && <DeleteChannelDialog category={deletingCategory} setCategory={setDeletingCategory} />}
+		</>
 	);
 };
 Index.layout = page => <TenantLayout children={page} />;

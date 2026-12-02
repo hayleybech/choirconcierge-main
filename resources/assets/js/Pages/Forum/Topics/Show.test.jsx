@@ -24,6 +24,9 @@ vi.mock('../../../components/Icon', () => ({
 vi.mock('../../../components/Prose', () => ({
 	default: ({ content, className }) => <div className={className} dangerouslySetInnerHTML={{ __html: content }} />,
 }));
+vi.mock('../../../components/inputs/RichTextInput', () => ({
+	default: () => <div data-testid="rich-text-input" />,
+}));
 vi.mock('../../../components/inputs/ButtonV2', () => ({
 	default: ({ children, intent, weight, ...props }) => (
 		<button data-intent={intent} data-weight={weight} {...props}>
@@ -106,6 +109,34 @@ const createProps = overrides => ({
 });
 
 describe('Forum thread show page', () => {
+	it('shows channel overview and members in the thread sidebar', () => {
+		render(
+			<Show
+				{...createProps({
+					category: {
+						id: 8,
+						title: 'Announcements',
+						is_choir_wide: false,
+						ensembles: [{ id: 2, name: 'Sopranos' }],
+						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
+					},
+				})}
+			/>
+		);
+
+		const overview = screen.getByRole('region', { name: 'Channel overview' });
+		const members = screen.getByRole('region', { name: 'Channel members' });
+
+		expect(within(overview).getByText('Sopranos')).toBeTruthy();
+		expect(within(members).getByRole('link', { name: 'Thread author' })).toBeTruthy();
+	});
+
+	it('uses the rich text input when composing a reply', () => {
+		render(<Show {...createProps()} />);
+
+		expect(screen.getByTestId('rich-text-input')).toBeTruthy();
+	});
+
 	it('links thread editing to its dedicated edit page', () => {
 		render(<Show {...createProps()} />);
 

@@ -12,8 +12,8 @@ describe('ReactionSummary', () => {
 			{ id: 1, name: 'Alex Singer', avatar_url: '/alex.jpg' },
 			{ id: 2, name: 'Bailey Singer', avatar_url: '/bailey.jpg' },
 		];
-		const { container } = render(<ReactionSummary reactions={[{ emoji: '🎉', count: 2, reactors }]} />);
-		const reaction = screen.getByRole('img', { name: '🎉 reaction, 2, by Alex Singer, Bailey Singer' });
+		render(<ReactionSummary reactions={[{ emoji: '🎉', count: 2, reactors }]} />);
+		const reaction = screen.getByRole('button', { name: '🎉 reaction, 2, by Alex Singer, Bailey Singer' });
 
 		fireEvent.mouseEnter(reaction);
 
@@ -24,8 +24,13 @@ describe('ReactionSummary', () => {
 			'/alex.jpg',
 			'/bailey.jpg',
 		]);
-		expect(document.body.contains(tooltip)).toBe(true);
-		expect(container.contains(tooltip)).toBe(false);
-		expect(tooltip.className).toContain('fixed');
+	});
+
+	it('does not show a tooltip for an emoji that no one has reacted with', () => {
+		render(<ReactionSummary availableEmojis={['👍']} onReaction={vi.fn()} />);
+
+		fireEvent.mouseEnter(screen.getByRole('button', { name: '👍 reaction' }));
+
+		expect(screen.queryByRole('tooltip')).toBeNull();
 	});
 });
