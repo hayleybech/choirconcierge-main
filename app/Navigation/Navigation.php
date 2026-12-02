@@ -185,7 +185,15 @@ class Navigation
                 'icon' => 'fa-comments',
                 'can' => 'list_forum_categories',
                 'showAsActiveForRoutes' => ['forum.*'],
-                'items' => [],
+                'items' => [
+                    [
+                        'name' => 'Channels',
+                        'route' => 'forum.channels.index',
+                        'icon' => 'fa-comments',
+                        'can' => 'list_forum_categories',
+                        'showAsActiveForRoutes' => ['forum.channels.*'],
+                    ],
+                ],
             ],
         ];
     }

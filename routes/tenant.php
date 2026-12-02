@@ -307,6 +307,8 @@ Route::middleware([
                 Route::put('topics/{forum_topic}/follow', [ForumTopicFollowController::class, 'follow'])->name('topics.follow');
                 Route::delete('topics/{forum_topic}/follow', [ForumTopicFollowController::class, 'unfollow'])->name('topics.unfollow');
 
+                Route::get('channels', [ForumCategoryController::class, 'channels'])->name('channels.index');
+
                 Route::resource('categories', ForumCategoryController::class)
                     ->parameters(['categories' => 'forum_category'])
                     ->only(['index', 'store', 'update', 'destroy']);

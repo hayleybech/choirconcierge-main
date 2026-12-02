@@ -94,7 +94,7 @@ describe('TopicList', () => {
 
 		expect(screen.getByRole('columnheader', { name: 'Thread' })).toBeTruthy();
 		expect(screen.queryByRole('columnheader', { name: 'Channel' })).toBeNull();
-		expect(screen.getByRole('columnheader', { name: 'Created' })).toBeTruthy();
+		expect(screen.getByRole('columnheader', { name: 'Date created' })).toBeTruthy();
 		expect(screen.getByRole('columnheader', { name: 'Activity' })).toBeTruthy();
 		expect(screen.queryByRole('columnheader', { name: 'Reactions' })).toBeNull();
 		expect(author.compareDocumentPosition(threadTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -129,6 +129,39 @@ describe('TopicList', () => {
 		expect(channelName.previousElementSibling.textContent).toBe('#');
 		expect(channelName.parentElement.className).toContain('gap-1');
 		expect(channelName.parentElement.parentElement.className).toContain('bg-blue-100');
+	});
+
+	test('groups the table rows under their channel headings', () => {
+		const topics = [
+			{
+				id: 1,
+				title: 'Music plans',
+				created_at: '2026-10-28T12:00:00Z',
+				category_id: 2,
+				is_unread: true,
+				reactions: [],
+			},
+		];
+
+		render(
+			<TopicList
+				showTable
+				groupByCategory
+				showCategories={false}
+				channels={[{ id: 2, title: 'Music & Repertoire', topics_count: 7 }]}
+				topics={topics}
+			/>
+		);
+
+		const channelHeading = screen.getByText('Music & Repertoire').closest('td');
+		const topicTitle = screen.getByRole('link', { name: 'Music plans' });
+
+		expect(channelHeading.getAttribute('colspan')).toBe('4');
+		expect(
+			channelHeading.closest('tr').compareDocumentPosition(topicTitle.closest('tr')) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(screen.queryByRole('link', { name: /Music & Repertoire/ })).not.toBeNull();
 	});
 
 	test('uses regular purple text for read thread titles', () => {

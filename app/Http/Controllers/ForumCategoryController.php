@@ -6,7 +6,6 @@ use App\Models\Ensemble;
 use App\Models\ForumCategory;
 use App\Models\ForumReaction;
 use App\Models\ForumTopic;
-use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
@@ -66,6 +65,39 @@ class ForumCategoryController extends Controller
         ]);
 
         return Inertia::render('Forum/Categories/Index', [
+            'categories' => $categories,
+            'ensembles' => $canManageCategories ? Ensemble::query()->orderBy('name')->get(['id', 'name'])->values() : [],
+            'canManageCategories' => $canManageCategories,
+        ]);
+    }
+
+    public function channels(): Response
+    {
+        $user = auth()->user();
+        $this->authorize('viewAny', ForumCategory::class);
+
+        $canManageCategories = $user->can('create', ForumCategory::class);
+        $visibleCategoryIds = ForumCategory::query()->visibleTo($user)->pluck('id');
+        $categories = ForumCategory::query()
+            ->when(! $canManageCategories, fn (Builder $query) => $query->visibleTo($user))
+            ->with('ensembles:id,name')
+            ->withCount('topics')
+            ->orderBy('title')
+            ->get()
+            ->map(fn (ForumCategory $category): array => [
+                'id' => $category->id,
+                'title' => $category->title,
+                'is_choir_wide' => $category->is_choir_wide,
+                'ensembles' => $category->ensembles->map(fn (Ensemble $ensemble): array => [
+                    'id' => $ensemble->id,
+                    'name' => $ensemble->name,
+                ]),
+                'can_view_topics' => $visibleCategoryIds->contains($category->id),
+                'topics_count' => $category->topics_count,
+            ])
+            ->values();
+
+        return Inertia::render('Forum/Channels/Index', [
             'categories' => $categories,
             'ensembles' => $canManageCategories ? Ensemble::query()->orderBy('name')->get(['id', 'name'])->values() : [],
             'canManageCategories' => $canManageCategories,
@@ -177,4 +209,5 @@ class ForumCategoryController extends Controller
             ->values()
             ->all();
     }
+
 }

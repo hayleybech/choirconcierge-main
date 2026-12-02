@@ -7,7 +7,8 @@ use App\Models\ForumReaction;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use App\Models\User;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class ForumTopicController extends Controller
 
         $user = request()->user();
         $membershipId = $user->membership->id;
-        $filter = $this->validatedTopicFilter($request);
+        $options = $this->validatedTopicOptions($request);
         $categories = $this->visibleCategories($user);
         $topicCategories = $categories
             ->map(fn (ForumCategory $category): array => [
@@ -34,7 +35,10 @@ class ForumTopicController extends Controller
                 'topics_count' => $category->topics_count,
             ])
             ->values();
-        $topics = ForumTopic::query()
+        $topicQuery = $options['view'] === 'following'
+            ? $user->membership->followedForumTopics()->getQuery()->select('forum_topics.*')
+            : ForumTopic::query();
+        $topics = $this->orderedTopicQuery($topicQuery
             ->whereIn('forum_category_id', $categories->pluck('id'))
             ->with([
                 'authorMembership.user',
@@ -42,20 +46,21 @@ class ForumTopicController extends Controller
                 'latestReply.authorMembership.user',
                 'reads' => fn (HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
-            ])
-            ->withCount('replies')
-            ->orderByDesc('is_pinned')
-            ->latest()
+            ]), $options['sort'], $options['sortDir'], $options['view'] === 'channels')
             ->get()
             ->map(fn (ForumTopic $topic): array => $this->topicListItem($topic, $membershipId))
-            ->when($filter === 'unread', fn (Collection $topics): Collection => $topics->where('is_unread', true)->values());
+            ->when($options['filter'] === 'unread', fn (Collection $topics): Collection => $topics->where('is_unread', true)->values());
 
         return Inertia::render('Forum/Topics/Index', [
             'category' => null,
             'topicCategories' => $topicCategories,
             'topics' => $topics,
             'canCreateTopic' => $topicCategories->isNotEmpty(),
-            'filter' => $filter,
+            'filter' => $options['filter'],
+            'view' => $options['view'],
+            'sort' => $options['sort'],
+            'sortDir' => $options['sortDir'],
+            'groupByCategory' => $options['view'] === 'channels',
         ]);
     }
 
@@ -65,22 +70,19 @@ class ForumTopicController extends Controller
 
         $user = request()->user();
         $membershipId = $user->membership->id;
-        $filter = $this->validatedTopicFilter($request);
+        $options = $this->validatedTopicOptions($request);
         $categories = $this->visibleCategories($user);
-        $topics = $forumCategory->topics()
+        $topics = $this->orderedTopicQuery($forumCategory->topics()->getQuery()
             ->with([
                 'authorMembership.user',
                 'category',
                 'latestReply.authorMembership.user',
                 'reads' => fn (HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
-            ])
-            ->withCount('replies')
-            ->orderByDesc('is_pinned')
-            ->latest()
+            ]), $options['sort'], $options['sortDir'])
             ->get()
             ->map(fn (ForumTopic $topic): array => $this->topicListItem($topic, $membershipId))
-            ->when($filter === 'unread', fn (Collection $topics): Collection => $topics->where('is_unread', true)->values());
+            ->when($options['filter'] === 'unread', fn (Collection $topics): Collection => $topics->where('is_unread', true)->values());
 
         return Inertia::render('Forum/Topics/Index', [
             'category' => ['id' => $forumCategory->id, 'title' => $forumCategory->title],
@@ -93,7 +95,11 @@ class ForumTopicController extends Controller
                 ->values(),
             'topics' => $topics,
             'canCreateTopic' => $user->can('create', [ForumTopic::class, $forumCategory]),
-            'filter' => $filter,
+            'filter' => $options['filter'],
+            'view' => 'latest',
+            'sort' => $options['sort'],
+            'sortDir' => $options['sortDir'],
+            'groupByCategory' => false,
         ]);
     }
 
@@ -245,7 +251,7 @@ class ForumTopicController extends Controller
             'parent_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('forum_replies', 'id')->where(fn (Builder $query) => $query
+                Rule::exists('forum_replies', 'id')->where(fn (QueryBuilder $query) => $query
                     ->where('forum_topic_id', $forumTopic->id)
                     ->whereNull('parent_id')
                     ->whereNull('deleted_at')),
@@ -300,11 +306,50 @@ class ForumTopicController extends Controller
             ->values();
     }
 
-    private function validatedTopicFilter(Request $request): string
+    /** @return array{view: string, filter: string, sort: string, sortDir: string} */
+    private function validatedTopicOptions(Request $request): array
     {
-        return $request->validate([
+        $options = $request->validate([
+            'view' => ['nullable', 'string', Rule::in(['latest', 'following', 'channels'])],
             'filter' => ['nullable', 'string', Rule::in(['all', 'unread'])],
-        ])['filter'] ?? 'all';
+            'sort' => ['nullable', 'string', Rule::in(['created_at', 'activity'])],
+            'sortDir' => ['nullable', 'string', Rule::in(['asc', 'desc'])],
+        ]);
+
+        return [
+            'view' => $options['view'] ?? 'latest',
+            'filter' => $options['filter'] ?? 'all',
+            'sort' => $options['sort'] ?? 'created_at',
+            'sortDir' => $options['sortDir'] ?? 'desc',
+        ];
+    }
+
+    private function orderedTopicQuery(
+        EloquentBuilder $query,
+        string $sort,
+        string $sortDir,
+        bool $groupByCategory = false
+    ): EloquentBuilder {
+        $topicTable = $query->getModel()->getTable();
+        $qualifiedTopicTable = $query->getModel()->getConnection()->getTablePrefix().$topicTable;
+
+        return $query
+            ->when($groupByCategory, fn (EloquentBuilder $query): EloquentBuilder => $query
+                ->select($topicTable.'.*')
+                ->join('forum_categories as forum_topic_category', 'forum_topic_category.id', '=', 'forum_category_id')
+                ->orderBy('forum_topic_category.title'))
+            ->withCount('replies')
+            ->withMax('replies', 'created_at')
+            ->orderByRaw("$qualifiedTopicTable.is_pinned desc")
+            ->when(
+                $sort === 'activity',
+                fn (EloquentBuilder $query): EloquentBuilder => $query->orderByRaw(
+                    "COALESCE(replies_max_created_at, $qualifiedTopicTable.created_at) $sortDir"
+                ),
+                fn (EloquentBuilder $query): EloquentBuilder => $query->orderByRaw(
+                    "$qualifiedTopicTable.created_at $sortDir"
+                )
+            );
     }
 
     /** @return array<string, mixed> */

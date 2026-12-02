@@ -313,7 +313,7 @@ const FilterPillContent = ({ filter, value, nonDefault, onChange, onClear, onRes
 				aria-label={`${filter.label}: ${getFilterSummary(filter, value)}; open filter values`}
 				className="h-6 rounded"
 			>
-				{filter.type !== 'daterange' && <span>{filter.label}:</span>}
+				{filter.type !== 'daterange' && !filter.hideToolbarLabel && <span>{filter.label}:</span>}
 				<div className={`${filter.type === 'daterange' ? 'max-w-auto' : 'max-w-32'} truncate text-xs`}>
 					<FilterValueSummary filter={filter} value={value} />
 				</div>

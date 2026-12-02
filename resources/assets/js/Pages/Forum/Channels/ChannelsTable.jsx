@@ -1,0 +1,83 @@
+import React from 'react';
+import { Link } from '@inertiajs/react';
+import Table, { TableCell, TBody, THead, TableHeading } from '../../../components/Table/Table';
+import Button from '../../../components/inputs/ButtonV2';
+import Icon from '../../../components/Icon';
+import useRoute from '../../../hooks/useRoute';
+
+const ChannelsTable = ({ categories, canManageCategories, showEditCategory, showDeleteCategory }) => {
+	const { route } = useRoute();
+
+	return (
+		<Table>
+			<THead>
+				<tr>
+					<TableHeading>Channel</TableHeading>
+					<TableHeading>Availability</TableHeading>
+					<TableHeading>Threads</TableHeading>
+					<TableHeading className="text-right">Actions</TableHeading>
+				</tr>
+			</THead>
+			<TBody>
+				{categories.length > 0 ? (
+					categories.map(category => (
+						<tr key={category.id}>
+							<TableCell className="font-medium text-gray-900">{category.title}</TableCell>
+							<TableCell>
+								{category.is_choir_wide
+									? 'Choir-wide'
+									: category.ensembles.length > 0
+									? category.ensembles.map(ensemble => ensemble.name).join(', ')
+									: 'No active ensembles'}
+							</TableCell>
+							<TableCell>
+								{category.can_view_topics ? (
+									<Link
+										href={route('forum.categories.topics.index', { forum_category: category.id })}
+										className="text-purple-800"
+									>
+										{category.topics_count} {category.topics_count === 1 ? 'thread' : 'threads'}
+									</Link>
+								) : (
+									<span aria-label="Restricted">—</span>
+								)}
+							</TableCell>
+							<TableCell>
+								<div className="flex justify-end gap-2">
+									{canManageCategories && (
+										<>
+											<Button
+												intent="secondary"
+												weight="clear"
+												size="sm"
+												onClick={() => showEditCategory(category)}
+											>
+												<Icon icon="pencil" /> Edit
+											</Button>
+											<Button
+												intent="danger"
+												weight="clear"
+												size="sm"
+												onClick={() => showDeleteCategory(category)}
+											>
+												<Icon icon="trash" /> Delete
+											</Button>
+										</>
+									)}
+								</div>
+							</TableCell>
+						</tr>
+					))
+				) : (
+					<tr>
+						<TableCell colSpan={4} className="text-center">
+							No channels have been created yet.
+						</TableCell>
+					</tr>
+				)}
+			</TBody>
+		</Table>
+	);
+};
+
+export default ChannelsTable;

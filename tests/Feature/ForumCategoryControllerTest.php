@@ -174,3 +174,31 @@ test('deleting an ensemble does not make its restricted category choir-wide', fu
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->has('categories', 0));
 });
+
+test('channel managers can view the channel management page', function () {
+    $membership = createForumMember(['forum_categories_manage']);
+    $category = ForumCategory::create(['title' => 'Announcements']);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.channels.index'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Channels/Index')
+            ->has('categories', 1)
+            ->where('categories.0.title', $category->title)
+            ->where('canManageCategories', true)
+        );
+});
+
+test('active members can view channels without management actions', function () {
+    $membership = createForumMember();
+    ForumCategory::create(['title' => 'Announcements']);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.channels.index'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Channels/Index')
+            ->where('canManageCategories', false)
+        );
+});

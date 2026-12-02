@@ -18,6 +18,7 @@ import {
 	PageHeaderContent,
 	PageHeaderMeta,
 	PageHeaderTitle,
+	PageHeaderTitleRow,
 } from '../../../components/PageHeader/PageHeader';
 import PageTopBar, { PageActionsMenu, PageTopNavigation } from '../../../components/PageTopBar';
 import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
@@ -54,11 +55,20 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 			? router.delete(route('forum.topics.unfollow', { forum_topic: topic.id }), { preserveScroll: true })
 			: router.put(route('forum.topics.follow', { forum_topic: topic.id }), {}, { preserveScroll: true });
 	const actions = [
+		...(!topic.is_deleted && [
+			{
+				label: topic.is_following ? 'Unfollow' : 'Follow',
+				icon: 'bookmark',
+				intent: 'primary',
+				weight: topic.is_following ? 'solid' : 'clear',
+				onClick: toggleFollow,
+			},
+		]),
 		...(topic.can_edit && !topic.is_deleted && !isEditingTopic
 			? [{ label: 'Edit', icon: 'pencil', intent: 'secondary', onClick: () => setIsEditingTopic(true) }]
 			: []),
 		...(topic.can_edit && !topic.is_deleted
-			? [{ label: 'Remove', icon: 'trash', intent: 'danger', weight: 'outline', onClick: removeTopic }]
+			? [{ label: 'Remove', icon: 'trash', intent: 'danger', weight: 'clear', onClick: removeTopic }]
 			: []),
 		...(canModerate && !topic.is_deleted
 			? [
@@ -66,12 +76,14 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 						label: topic.is_locked ? 'Unlock' : 'Lock',
 						icon: topic.is_locked ? 'lock-open' : 'lock',
 						intent: topic.is_locked ? 'primary' : 'secondary',
+						weight: 'clear',
 						onClick: toggleLock,
 					},
 					{
 						label: topic.is_pinned ? 'Unpin' : 'Pin',
 						icon: 'thumbtack',
 						intent: topic.is_pinned ? 'primary' : 'secondary',
+						weight: 'clear',
 						onClick: togglePin,
 					},
 			  ]
@@ -104,38 +116,65 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 				<div className="flex w-full items-start justify-between gap-4">
 					<PageHeaderContent>
 						<PageHeaderBreadcrumbs breadcrumbs={breadcrumbs} />
-						<PageHeaderTitle>
-							<span className="flex min-w-0 items-center gap-2">
-								{topic.is_pinned && <Icon icon="thumbtack" className="shrink-0 text-purple-700" />}
-								<span className="min-w-0">{topic.title}</span>
-								{topic.is_locked && <Badge colour="bg-amber-100 text-amber-800">Locked</Badge>}
-								{topic.is_deleted && <Badge colour="bg-red-100 text-red-800">Removed</Badge>}
-							</span>
-						</PageHeaderTitle>
+						<PageHeaderTitleRow>
+							<PageHeaderTitle>
+								<span className="flex min-w-0 items-center gap-2">
+									{topic.is_pinned && <Icon icon="thumbtack" className="shrink-0 text-purple-700" />}
+									<span className="min-w-0">{topic.title}</span>
+									{topic.is_locked && <Badge colour="bg-amber-100 text-amber-800">Locked</Badge>}
+									{topic.is_deleted && <Badge colour="bg-red-100 text-red-800">Removed</Badge>}
+								</span>
+							</PageHeaderTitle>
+
+							<PageHeaderActions>
+								{actions.map(action => (
+									<Button
+										key={action.label}
+										href={action.url}
+										onClick={action.onClick}
+										method={action.method}
+										size="md"
+										intent={action.intent ?? 'primary'}
+										weight={action.weight ?? 'solid'}
+									>
+										<Icon icon={action.icon} mr />
+										{action.label}
+									</Button>
+								))}
+							</PageHeaderActions>
+						</PageHeaderTitleRow>
 						<PageHeaderMeta>
 							<div className="inline-flex flex-wrap items-center gap-2">
-								{topic.author_avatar_url && (
-									<img
-										src={topic.author_avatar_url}
-										alt=""
-										className="h-6 w-6 rounded-full object-cover"
-									/>
-								)}
-								<MemberLink membershipId={topic.author_membership_id}>{topic.author_name}</MemberLink>
-								{category.id && category.title && (
-									<>
-										<span aria-hidden="true">
-											<Icon icon="chevron-right" size="text-[10px]" className="text-gray-400" />
-										</span>
-										<Link
-											href={route('forum.categories.topics.index', {
-												forum_category: category.id,
-											})}
-										>
-											<ChannelBadge name={category.title} />
-										</Link>
-									</>
-								)}
+								<div className="flex items-center gap-2">
+									{topic.author_avatar_url && (
+										<img
+											src={topic.author_avatar_url}
+											alt=""
+											className="h-6 w-6 rounded-full object-cover"
+										/>
+									)}
+									<MemberLink membershipId={topic.author_membership_id}>
+										{topic.author_name}
+									</MemberLink>
+									{category.id && category.title && (
+										<>
+											<span aria-hidden="true">
+												<Icon
+													icon="chevron-right"
+													size="text-[10px]"
+													className="text-gray-400"
+												/>
+											</span>
+											<Link
+												href={route('forum.categories.topics.index', {
+													forum_category: category.id,
+												})}
+											>
+												<ChannelBadge name={category.title} />
+											</Link>
+										</>
+									)}
+								</div>
 								<span aria-hidden="true">·</span>
 								<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
 							</div>
@@ -169,24 +208,6 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 								<Icon icon="bookmark" type={topic.is_following ? 'solid' : 'regular'} />
 							</Button>
 						)}
-						<div className="xl:mt-auto">
-							<PageHeaderActions>
-								{actions.map(action => (
-									<Button
-										key={action.label}
-										href={action.url}
-										onClick={action.onClick}
-										method={action.method}
-										size="md"
-										intent={action.intent ?? 'primary'}
-										weight={action.weight ?? 'solid'}
-									>
-										<Icon icon={action.icon} mr />
-										{action.label}
-									</Button>
-								))}
-							</PageHeaderActions>
-						</div>
 					</div>
 				</div>
 			</PageHeader>

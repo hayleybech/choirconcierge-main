@@ -23,11 +23,13 @@ vi.mock('@inertiajs/react', async () => {
 			return {
 				data,
 				setData: (nameOrData, value) => {
-					updateData(previousData =>
-						typeof nameOrData === 'object'
-							? nameOrData
-							: { ...previousData, [nameOrData]: value }
-					);
+					updateData(previousData => {
+						if (typeof nameOrData === 'function') {
+							return nameOrData(previousData);
+						}
+
+						return typeof nameOrData === 'object' ? nameOrData : { ...previousData, [nameOrData]: value };
+					});
 				},
 				transform: callback => {
 					transformRef.current = callback;
@@ -65,17 +67,21 @@ it('uses the desktop filter pills to switch between forum views', async () => {
 	await user.click(screen.getByRole('button', { name: 'View: Latest threads; open filter values' }));
 	await user.click(screen.getByLabelText('Followed threads'));
 
-	await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/forum.following.index', {}, { preserveState: true }));
+	await waitFor(() =>
+		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { view: 'following' }, { preserveState: true })
+	);
 });
 
-it('routes the Channels choice to the channel listing', async () => {
+it('keeps the Channels choice on the threads index and groups by channel', async () => {
 	const user = userEvent.setup();
 	render(<ForumFilters />);
 
 	await user.click(screen.getByRole('button', { name: 'View: Latest threads; open filter values' }));
 	await user.click(screen.getByLabelText('Channels'));
 
-	await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/forum.categories.index', {}, { preserveState: true }));
+	await waitFor(() =>
+		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { view: 'channels' }, { preserveState: true })
+	);
 });
 
 it('stages the unread choice on mobile until the filter drawer is applied', async () => {
@@ -86,6 +92,7 @@ it('stages the unread choice on mobile until the filter drawer is applied', asyn
 	await user.click(screen.getByRole('button', { name: 'Filter threads' }));
 	const filterDialog = await screen.findByRole('dialog');
 	await user.click(within(filterDialog).getByLabelText('Unread'));
+	expect(filterDialog.querySelector('.fa-envelope')).not.toBeNull();
 
 	expect(mocks.get).not.toHaveBeenCalled();
 	await user.click(within(filterDialog).getByRole('button', { name: 'Apply' }));
@@ -103,15 +110,42 @@ it('keeps unread filtering scoped to the current channel route', async () => {
 	await user.click(screen.getByLabelText('Unread'));
 
 	await waitFor(() =>
-		expect(mocks.get).toHaveBeenCalledWith('/forum.categories.topics.index/42', { filter: 'unread' }, {
-			preserveState: true,
-		})
+		expect(mocks.get).toHaveBeenCalledWith(
+			'/forum.categories.topics.index/42',
+			{ filter: 'unread' },
+			{
+				preserveState: true,
+			}
+		)
 	);
 });
 
 it('does not show thread read-status filters on the channels view', () => {
-	render(<ForumFilters activeTab="categories" />);
+	render(<ForumFilters activeTab="channels" />);
 
 	expect(screen.getByRole('button', { name: 'View: Channels; open filter values' })).toBeInTheDocument();
-	expect(screen.queryByRole('button', { name: 'Read status: All threads; open filter values' })).toBeNull();
+	expect(screen.getByRole('button', { name: 'Read status: All threads; open filter values' })).toBeInTheDocument();
+	expect(screen.getByRole('button', { name: 'Sort options' })).toBeInTheDocument();
+});
+
+it('renders styled read-status choices with icons in the desktop pill', async () => {
+	const user = userEvent.setup();
+	render(<ForumFilters />);
+
+	const readStatusPill = screen.getByRole('button', { name: 'Read status: All threads; open filter values' });
+	expect(readStatusPill).not.toHaveTextContent('Read status:');
+	await user.click(readStatusPill);
+
+	const unreadOption = screen.getByText('Unread').closest('label');
+	expect(unreadOption.querySelector('.fa-envelope')).not.toBeNull();
+});
+
+it('offers only created-date and activity sorting', async () => {
+	const user = userEvent.setup();
+	render(<ForumFilters />);
+
+	await user.click(screen.getByRole('button', { name: 'Sort options' }));
+	expect(screen.getByRole('radio', { name: 'Date created' })).toBeInTheDocument();
+	expect(screen.getByRole('radio', { name: 'Activity' })).toBeInTheDocument();
+	expect(screen.queryByRole('radio', { name: 'Replies' })).toBeNull();
 });

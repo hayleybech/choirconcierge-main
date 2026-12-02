@@ -58,6 +58,7 @@ test('topic listings include the body and latest reply activity', function () {
 
     $this->actingAs($author->user)
         ->get(the_tenant_route('forum.topics.index'))
+        ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('topics.0.body_html', $topic->body_html)
@@ -71,6 +72,7 @@ test('topic listings include the body and latest reply activity', function () {
 
     $this->actingAs($author->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
+        ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('topics.0.body_html', $topic->body_html)
@@ -526,9 +528,14 @@ test('members can follow accessible topics and followed topics exclude inaccessi
 
     $this->actingAs($member->user)
         ->get(the_tenant_route('forum.following.index'))
+        ->assertRedirect(the_tenant_route('forum.topics.index', ['view' => 'following']));
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.index').'?view=following')
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Forum/Topics/Following')
+            ->component('Forum/Topics/Index')
+            ->where('view', 'following')
             ->has('topics', 1)
             ->where('topics.0.id', $accessibleTopic->id)
             ->where('topics.0.author_membership_id', $member->id)
@@ -573,7 +580,7 @@ test('latest topics include visible categories, authors, and reaction details', 
         );
 });
 
-test('categories tab groups visible topics by category', function () {
+test('channels forum view groups visible topics by category', function () {
     $member = createForumTopicMember();
     $reactor = createForumTopicMember();
     $category = ForumCategory::factory()->create(['title' => 'Choir news']);
@@ -586,17 +593,93 @@ test('categories tab groups visible topics by category', function () {
     createForumTopic($restrictedCategory, $member, ['title' => 'Private rehearsal']);
 
     $this->actingAs($member->user)
-        ->get(the_tenant_route('forum.categories.index'))
+        ->get(the_tenant_route('forum.topics.index').'?view=channels')
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Forum/Categories/Index')
-            ->has('categories', 1)
-            ->where('categories.0.title', 'Choir news')
-            ->has('categories.0.topics', 1)
-            ->where('categories.0.topics.0.id', $topic->id)
-            ->where('categories.0.topics.0.author_membership_id', $member->id)
-            ->where('categories.0.topics.0.author_avatar_url', $member->user->avatar_url)
-            ->where('categories.0.topics.0.reactions.0.count', 1)
-            ->where('categories.0.topics.0.reactions.0.reactors.0.name', $reactor->user->name)
+            ->component('Forum/Topics/Index')
+            ->where('view', 'channels')
+            ->where('groupByCategory', true)
+            ->has('topics', 1)
+            ->where('topics.0.category_title', 'Choir news')
+            ->where('topics.0.id', $topic->id)
+            ->where('topics.0.author_membership_id', $member->id)
+            ->where('topics.0.author_avatar_url', $member->user->avatar_url)
+            ->where('topics.0.reactions.0.count', 1)
+            ->where('topics.0.reactions.0.reactors.0.name', $reactor->user->name)
+        );
+});
+
+test('forum topic views use the latest list and keep pinned threads above the selected sort', function () {
+    $member = createForumTopicMember();
+    $replyAuthor = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $recentTopic = createForumTopic($category, $member, ['title' => 'Newest thread']);
+    $activeTopic = createForumTopic($category, $member, ['title' => 'Recently active thread']);
+    $pinnedTopic = createForumTopic($category, $member, ['title' => 'Pinned thread', 'is_pinned' => true]);
+
+    $recentTopic->forceFill(['created_at' => now()->subDay()])->save();
+    $activeTopic->forceFill(['created_at' => now()->subDays(5)])->save();
+    $pinnedTopic->forceFill(['created_at' => now()->subDays(10)])->save();
+
+    ForumReply::factory()->create([
+        'forum_topic_id' => $recentTopic->id,
+        'membership_id' => $replyAuthor->id,
+        'created_at' => now()->subDays(4),
+    ]);
+    ForumReply::factory()->create([
+        'forum_topic_id' => $activeTopic->id,
+        'membership_id' => $replyAuthor->id,
+        'created_at' => now()->subDay(),
+    ]);
+    ForumReply::factory()->create([
+        'forum_topic_id' => $pinnedTopic->id,
+        'membership_id' => $replyAuthor->id,
+        'created_at' => now()->subDays(3),
+    ]);
+    $member->forumTopicFollows()->create(['forum_topic_id' => $activeTopic->id]);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.index').'?view=following&sort=activity&sortDir=desc')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Topics/Index')
+            ->where('view', 'following')
+            ->where('sort', 'activity')
+            ->where('sortDir', 'desc')
+            ->where('groupByCategory', false)
+            ->has('topics', 1)
+            ->where('topics.0.id', $activeTopic->id)
+        );
+
+    $member->forumTopicFollows()->create(['forum_topic_id' => $recentTopic->id]);
+    $member->forumTopicFollows()->create(['forum_topic_id' => $pinnedTopic->id]);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.index').'?sort=activity&sortDir=desc')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('topics.0.id', $pinnedTopic->id)
+            ->where('topics.1.id', $activeTopic->id)
+            ->where('topics.2.id', $recentTopic->id)
+        );
+});
+
+test('channels forum view uses the same topic list and groups threads by channel', function () {
+    $member = createForumTopicMember();
+    $announcements = ForumCategory::factory()->create(['title' => 'Announcements']);
+    $rehearsals = ForumCategory::factory()->create(['title' => 'Rehearsals']);
+    $announcementTopic = createForumTopic($announcements, $member, ['title' => 'Concert details']);
+    $rehearsalTopic = createForumTopic($rehearsals, $member, ['title' => 'Warm-up']);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.index').'?view=channels')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Topics/Index')
+            ->where('view', 'channels')
+            ->where('groupByCategory', true)
+            ->where('topics.0.id', $announcementTopic->id)
+            ->where('topics.0.category_title', 'Announcements')
+            ->where('topics.1.id', $rehearsalTopic->id)
+            ->where('topics.1.category_title', 'Rehearsals')
         );
 });

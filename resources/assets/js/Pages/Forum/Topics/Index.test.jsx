@@ -9,7 +9,9 @@ vi.mock('../../../hooks/useRoute', () => ({
 	}),
 }));
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
-vi.mock('../ForumPageLayout', () => ({ default: ({ children }) => children }));
+vi.mock('../ForumPageLayout', () => ({
+	default: ({ children }) => (typeof children === 'function' ? children({}) : children),
+}));
 vi.mock('./TopicList', () => ({ default: () => null }));
 
 describe('Forum topics index', () => {

@@ -12,7 +12,18 @@ import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import TopicList from './TopicList';
 
-const Index = ({ category, topicCategories = [], topics = [], canCreateTopic, filter = 'all', setSidebarOpen }) => {
+const Index = ({
+	category,
+	topicCategories = [],
+	topics = [],
+	canCreateTopic,
+	filter = 'all',
+	view = 'latest',
+	sort = 'created_at',
+	sortDir = 'desc',
+	groupByCategory = false,
+	setSidebarOpen,
+}) => {
 	const { route } = useRoute();
 	const [isCreating, setIsCreating] = useState(false);
 	const latestPinnedTopic = topics.find(topic => topic.is_pinned);
@@ -43,142 +54,156 @@ const Index = ({ category, topicCategories = [], topics = [], canCreateTopic, fi
 						: []
 				}
 				category={category}
+				activeTab={view}
 				filter={filter}
+				sort={sort}
+				sortDir={sortDir}
+				flushContent
 				actions={actions}
 				setSidebarOpen={setSidebarOpen}
 			>
-				<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-					<div className="min-w-0 space-y-5">
-						{isCreating && (
-							<TopicForm
-								key={category?.id ?? 'latest'}
-								categories={topicCategories}
-								categoryId={category?.id}
-								onCancel={() => setIsCreating(false)}
+				{form => (
+					<div className="grid grid-cols-1 items-start lg:grid-cols-[minmax(0,1fr)_20rem] items-stretch">
+						<div className="min-w-0 space-y-5">
+							{isCreating && (
+								<TopicForm
+									key={category?.id ?? 'latest'}
+									categories={topicCategories}
+									categoryId={category?.id}
+									onCancel={() => setIsCreating(false)}
+								/>
+							)}
+							<TopicList
+								topics={topics}
+								channels={topicCategories}
+								form={form}
+								groupByCategory={groupByCategory}
+								showCategories={!groupByCategory}
+								showTable
+								emptyTitle={
+									filter === 'unread'
+										? 'No unread threads'
+										: category
+										? 'No threads in this channel yet'
+										: 'No threads yet'
+								}
+								emptyDescription={
+									filter === 'unread'
+										? 'You are all caught up.'
+										: category
+										? 'Start the first thread in this channel.'
+										: 'Start a thread and invite your choir to join in.'
+								}
 							/>
-						)}
-						<TopicList
-							topics={topics}
-							channels={topicCategories}
-							showTable
-							emptyTitle={
-								filter === 'unread'
-									? 'No unread threads'
-									: category
-									? 'No threads in this channel yet'
-									: 'No threads yet'
-							}
-							emptyDescription={
-								filter === 'unread'
-									? 'You are all caught up.'
-									: category
-									? 'Start the first thread in this channel.'
-									: 'Start a thread and invite your choir to join in.'
-							}
-						/>
-					</div>
+						</div>
 
-					<aside className="space-y-5">
-						<section
-							aria-label="Latest pinned thread"
-							className={`rounded-lg border p-5 shadow-sm ${
-								latestPinnedTopic ? 'border-purple-300 bg-purple-50' : 'border-gray-200 bg-white'
-							}`}
-						>
-							{latestPinnedTopic ? (
-								<div className="space-y-2">
-									<div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-										{latestPinnedTopic.author_avatar_url && (
-											<img
-												src={latestPinnedTopic.author_avatar_url}
-												alt=""
-												className="h-6 w-6 rounded-full object-cover"
+						<aside className="space-y-5 p-4 bg-white border-l border-t border-gray-100">
+							<section
+								aria-label="Latest pinned thread"
+								className={`rounded-lg border p-5 shadow-sm ${
+									latestPinnedTopic ? 'border-purple-300 bg-purple-50' : 'border-gray-200 bg-white'
+								}`}
+							>
+								{latestPinnedTopic ? (
+									<div className="space-y-2">
+										<div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+											{latestPinnedTopic.author_avatar_url && (
+												<img
+													src={latestPinnedTopic.author_avatar_url}
+													alt=""
+													className="h-6 w-6 rounded-full object-cover"
+												/>
+											)}
+											<MemberLink
+												membershipId={latestPinnedTopic.author_membership_id}
+												className="font-medium"
+											>
+												{latestPinnedTopic.author_name}
+											</MemberLink>
+											{latestPinnedTopic.category_title && (
+												<>
+													<span aria-hidden="true">
+														<Icon
+															icon="chevron-right"
+															size="text-[10px]"
+															className="text-gray-400"
+														/>
+													</span>
+													<Link
+														href={route('forum.categories.topics.index', {
+															forum_category: latestPinnedTopic.category_id,
+														})}
+													>
+														<ChannelBadge
+															name={latestPinnedTopic.category_title}
+															colourIndex={latestPinnedChannelIndex}
+														/>
+													</Link>
+												</>
+											)}
+										</div>
+										<Link
+											href={route('forum.topics.show', { forum_topic: latestPinnedTopic.id })}
+											className={`flex items-start gap-2 ${
+												latestPinnedTopic.is_unread ? 'font-semibold' : 'font-normal'
+											} text-purple-700 hover:text-purple-900`}
+										>
+											<Icon icon="thumbtack" className="mt-0.5 shrink-0 text-purple-700" />
+											<span>{latestPinnedTopic.title}</span>
+										</Link>
+										{latestPinnedTopic.body_html && (
+											<Prose
+												content={latestPinnedTopic.body_html}
+												className="line-clamp-3 text-sm text-gray-600"
 											/>
 										)}
-										<MemberLink
-											membershipId={latestPinnedTopic.author_membership_id}
-											className="font-medium"
-										>
-											{latestPinnedTopic.author_name}
-										</MemberLink>
-										{latestPinnedTopic.category_title && (
-											<>
-												<span aria-hidden="true">
-													<Icon
-														icon="chevron-right"
-														size="text-[10px]"
-														className="text-gray-400"
-													/>
-												</span>
+										<time dateTime={latestPinnedTopic.created_at} className="text-xs text-gray-500">
+											{formatRelativeDate(latestPinnedTopic.created_at)}
+										</time>
+									</div>
+								) : (
+									<p className="text-sm text-gray-500">No pinned threads yet.</p>
+								)}
+							</section>
+
+							<section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+								<h2 className="mb-3 text-base font-semibold text-gray-900">Channels</h2>
+								{topicCategories.length > 0 ? (
+									<ul className="space-y-2">
+										{topicCategories.map((topicCategory, channelIndex) => (
+											<li key={topicCategory.id}>
 												<Link
 													href={route('forum.categories.topics.index', {
-														forum_category: latestPinnedTopic.category_id,
+														forum_category: topicCategory.id,
 													})}
+													aria-current={
+														category?.id === topicCategory.id ? 'page' : undefined
+													}
+													className={`flex items-center justify-between gap-2 rounded px-2 py-2 ${
+														category?.id === topicCategory.id
+															? 'bg-purple-50 ring-2 ring-purple-300 ring-offset-1'
+															: ''
+													}`}
 												>
 													<ChannelBadge
-														name={latestPinnedTopic.category_title}
-														colourIndex={latestPinnedChannelIndex}
+														name={topicCategory.title}
+														colourIndex={channelIndex}
 													/>
+													<span className="shrink-0 text-xs text-gray-500">
+														{topicCategory.topics_count ?? 0}{' '}
+														{topicCategory.topics_count === 1 ? 'thread' : 'threads'}
+													</span>
 												</Link>
-											</>
-										)}
-									</div>
-									<Link
-										href={route('forum.topics.show', { forum_topic: latestPinnedTopic.id })}
-										className={`flex items-start gap-2 ${
-											latestPinnedTopic.is_unread ? 'font-semibold' : 'font-normal'
-										} text-purple-700 hover:text-purple-900`}
-									>
-										<Icon icon="thumbtack" className="mt-0.5 shrink-0 text-purple-700" />
-										<span>{latestPinnedTopic.title}</span>
-									</Link>
-									{latestPinnedTopic.body_html && (
-										<Prose
-											content={latestPinnedTopic.body_html}
-											className="line-clamp-3 text-sm text-gray-600"
-										/>
-									)}
-									<time dateTime={latestPinnedTopic.created_at} className="text-xs text-gray-500">
-										{formatRelativeDate(latestPinnedTopic.created_at)}
-									</time>
-								</div>
-							) : (
-								<p className="text-sm text-gray-500">No pinned threads yet.</p>
-							)}
-						</section>
-
-						<section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
-							<h2 className="mb-3 text-base font-semibold text-gray-900">Channels</h2>
-							{topicCategories.length > 0 ? (
-								<ul className="space-y-2">
-									{topicCategories.map((topicCategory, channelIndex) => (
-										<li key={topicCategory.id}>
-											<Link
-												href={route('forum.categories.topics.index', {
-													forum_category: topicCategory.id,
-												})}
-												aria-current={category?.id === topicCategory.id ? 'page' : undefined}
-												className={`flex items-center justify-between gap-2 rounded px-2 py-2 ${
-													category?.id === topicCategory.id
-														? 'bg-purple-50 ring-2 ring-purple-300 ring-offset-1'
-														: ''
-												}`}
-											>
-												<ChannelBadge name={topicCategory.title} colourIndex={channelIndex} />
-												<span className="shrink-0 text-xs text-gray-500">
-													{topicCategory.topics_count ?? 0}{' '}
-													{topicCategory.topics_count === 1 ? 'thread' : 'threads'}
-												</span>
-											</Link>
-										</li>
-									))}
-								</ul>
-							) : (
-								<p className="text-sm text-gray-500">No channels available.</p>
-							)}
-						</section>
-					</aside>
-				</div>
+											</li>
+										))}
+									</ul>
+								) : (
+									<p className="text-sm text-gray-500">No channels available.</p>
+								)}
+							</section>
+						</aside>
+					</div>
+				)}
 			</ForumPageLayout>
 		</>
 	);
