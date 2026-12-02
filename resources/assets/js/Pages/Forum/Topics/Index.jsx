@@ -100,7 +100,6 @@ const Index = ({
 								form={form}
 								groupByCategory={groupByCategory}
 								showCategories={!groupByCategory}
-								showTable
 								emptyTitle={
 									filter === 'unread'
 										? 'No unread threads'

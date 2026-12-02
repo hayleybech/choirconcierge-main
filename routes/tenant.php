@@ -311,7 +311,7 @@ Route::middleware([
 
                 Route::resource('categories', ForumCategoryController::class)
                     ->parameters(['categories' => 'forum_category'])
-                    ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+                    ->only(['create', 'store', 'edit', 'update', 'destroy']);
 
                 Route::get('topics/create', [ForumTopicController::class, 'create'])->name('topics.create');
                 Route::get('topics/{forum_topic}/edit', [ForumTopicController::class, 'edit'])->name('topics.edit');

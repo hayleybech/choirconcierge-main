@@ -15,7 +15,7 @@ uses(RefreshDatabase::class);
 function createForumMember(array $abilities = []): Membership
 {
     $role = Role::create([
-        'name' => 'Forum role '.fake()->unique()->word(),
+        'name' => 'Forum role ' . fake()->unique()->word(),
         'abilities' => $abilities,
     ]);
     $membership = Membership::factory()->create();
@@ -24,7 +24,7 @@ function createForumMember(array $abilities = []): Membership
     return $membership;
 }
 
-test('active members see choir-wide and matching ensemble categories only', function () {
+test('active members see choir-wide and matching ensemble channels only', function () {
     $matchingEnsemble = Ensemble::factory()->create(['name' => 'Alto Ensemble']);
     $otherEnsemble = Ensemble::factory()->create(['name' => 'Tenor Ensemble']);
     $membership = createForumMember();
@@ -48,21 +48,22 @@ test('active members see choir-wide and matching ensemble categories only', func
         ->toBeFalse();
 
     $this->actingAs($user)
-        ->get(the_tenant_route('forum.categories.index'))
+        ->get(the_tenant_route('forum.channels.index'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->component('Forum/Channels/Index')
             ->has('categories', 2)
             ->where('categories.0.title', $matchingCategory->title)
             ->where('categories.1.title', $choirWideCategory->title)
         );
 });
 
-test('inactive memberships cannot access forum categories', function () {
+test('inactive memberships cannot access forum channels', function () {
     $membership = createForumMember();
     $membership->statuses()->create(['status' => SingerStatus::INACTIVE_MEMBERS->value]);
 
     $this->actingAs($membership->user)
-        ->get(the_tenant_route('forum.categories.index'))
+        ->get(the_tenant_route('forum.channels.index'))
         ->assertForbidden();
 });
 
@@ -155,7 +156,7 @@ test('deleting a category requires the DELETE confirmation', function () {
     expect($category->refresh()->trashed())->toBeTrue();
 });
 
-test('category listing is scoped to the current tenant', function () {
+test('channel listing is scoped to the current tenant', function () {
     $membership = createForumMember();
     $currentTenant = tenant();
     $otherTenant = Tenant::factory()->create(['id' => 'other-choir']);
@@ -167,9 +168,10 @@ test('category listing is scoped to the current tenant', function () {
     $currentCategory = ForumCategory::create(['title' => 'Current tenant category']);
 
     $this->actingAs($membership->user)
-        ->get(the_tenant_route('forum.categories.index'))
+        ->get(the_tenant_route('forum.channels.index'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->component('Forum/Channels/Index')
             ->has('categories', 1)
             ->where('categories.0.title', $currentCategory->title)
         );
@@ -208,9 +210,9 @@ test('deleting an ensemble does not make its restricted category choir-wide', fu
     expect($membership->user->can('view', $category))->toBeFalse();
 
     $this->actingAs($membership->user)
-        ->get(the_tenant_route('forum.categories.index'))
+        ->get(the_tenant_route('forum.channels.index'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page->has('categories', 0));
+        ->assertInertia(fn(AssertableInertia $page) => $page->has('categories', 0));
 });
 
 test('channel managers can view the channel management page', function () {
@@ -220,7 +222,7 @@ test('channel managers can view the channel management page', function () {
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.channels.index'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Channels/Index')
             ->has('categories', 1)
             ->where('categories.0.title', $category->title)
@@ -235,7 +237,7 @@ test('active members can view channels without management actions', function () 
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.channels.index'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Channels/Index')
             ->where('canManageCategories', false)
         );
@@ -250,14 +252,14 @@ test('channel managers can open dedicated create and edit pages', function () {
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.categories.create'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Channels/Create')
             ->has('ensembles', 1)
         );
 
     $this->get(the_tenant_route('forum.categories.edit', ['forum_category' => $category]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Channels/Edit')
             ->where('category.id', $category->id)
             ->where('category.title', 'Announcements')

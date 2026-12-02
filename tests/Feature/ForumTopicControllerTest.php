@@ -17,7 +17,7 @@ uses(RefreshDatabase::class);
 function createForumTopicMember(array $abilities = []): Membership
 {
     $role = Role::create([
-        'name' => 'Forum topic role '.fake()->unique()->word(),
+        'name' => 'Forum topic role ' . fake()->unique()->word(),
         'abilities' => $abilities,
     ]);
     $membership = Membership::factory()->create();
@@ -66,7 +66,7 @@ test('channel pages include overview details and only active members with access
     $this->actingAs($member->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('category.is_choir_wide', false)
             ->where('category.ensembles.0.name', 'Sopranos')
             ->has('category.members', 1)
@@ -75,7 +75,7 @@ test('channel pages include overview details and only active members with access
 
     $this->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('category.is_choir_wide', false)
             ->where('category.ensembles.0.name', 'Sopranos')
             ->has('category.members', 1)
@@ -107,7 +107,7 @@ test('topic listings include the body and latest reply activity', function () {
     $this->actingAs($author->user)
         ->get(the_tenant_route('forum.topics.index'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('topics.0.body_html', $topic->body_html)
             ->where('topics.0.author_membership_id', $author->id)
@@ -121,7 +121,7 @@ test('topic listings include the body and latest reply activity', function () {
     $this->actingAs($author->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('topics.0.body_html', $topic->body_html)
             ->where('topics.0.author_membership_id', $author->id)
@@ -140,7 +140,7 @@ test('channel managers can manage channels from the channel page', function () {
     $this->actingAs($manager->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('category.id', $category->id)
             ->where('canManageCategories', true)
@@ -168,7 +168,7 @@ test('opening threads marks them read and later replies make them unread', funct
 
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.topics.index'))
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('topics.0.is_unread', true)
             ->where('topics.1.is_unread', true)
         );
@@ -188,7 +188,7 @@ test('opening threads marks them read and later replies make them unread', funct
 
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.topics.index'))
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('topics.0.is_unread', false)
             ->where('topics.1.is_unread', false)
         );
@@ -199,8 +199,8 @@ test('opening threads marks them read and later replies make them unread', funct
     ]);
 
     $this->actingAs($membership->user)
-        ->get(the_tenant_route('forum.topics.index').'?filter=unread')
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->get(the_tenant_route('forum.topics.index') . '?filter=unread')
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->has('topics', 1)
             ->where('topics.0.id', $topic->id)
             ->where('topics.0.is_unread', true)
@@ -224,7 +224,7 @@ test('active members create accessible topics and safely rendered replies', func
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->has('topics', 1)
         );
@@ -240,7 +240,7 @@ test('active members create accessible topics and safely rendered replies', func
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('topic.body_html', $topic->body_html)
             ->where('topic.author_membership_id', $membership->id)
             ->has('replies', 1)
@@ -428,7 +428,7 @@ test('authors manage their content and moderators can edit remove and restore to
 
     $this->actingAs($otherMember->user)
         ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('replies.0.body_html', '<p>This reply has been removed.</p>')
         );
 
@@ -547,7 +547,7 @@ test('members can add and remove distinct emoji reactions on accessible topics a
 
     $this->actingAs($member->user)
         ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('topic.reactions.0.emoji', '👍')
             ->where('topic.reactions.0.count', 2)
             ->where('topic.reactions.0.reacted', true)
@@ -593,9 +593,9 @@ test('members can follow accessible topics and followed topics exclude inaccessi
         ->assertRedirect(the_tenant_route('forum.topics.index', ['view' => 'following']));
 
     $this->actingAs($member->user)
-        ->get(the_tenant_route('forum.topics.index').'?view=following')
+        ->get(the_tenant_route('forum.topics.index') . '?view=following')
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('view', 'following')
             ->has('topics', 1)
@@ -629,7 +629,7 @@ test('latest topics include visible categories, authors, and reaction details', 
     $this->actingAs($member->user)
         ->get(the_tenant_route('forum.topics.index'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->has('topics', 1)
             ->where('topics.0.title', 'Summer concert')
@@ -655,9 +655,9 @@ test('channels forum view groups visible topics by category', function () {
     createForumTopic($restrictedCategory, $member, ['title' => 'Private rehearsal']);
 
     $this->actingAs($member->user)
-        ->get(the_tenant_route('forum.topics.index').'?view=channels')
+        ->get(the_tenant_route('forum.topics.index') . '?view=channels')
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('view', 'channels')
             ->where('groupByCategory', true)
@@ -701,9 +701,9 @@ test('forum topic views use the latest list and keep pinned threads above the se
     $member->forumTopicFollows()->create(['forum_topic_id' => $activeTopic->id]);
 
     $this->actingAs($member->user)
-        ->get(the_tenant_route('forum.topics.index').'?view=following&sort=activity&sortDir=desc')
+        ->get(the_tenant_route('forum.topics.index') . '?view=following&sort=activity&sortDir=desc')
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('view', 'following')
             ->where('sort', 'activity')
@@ -717,8 +717,8 @@ test('forum topic views use the latest list and keep pinned threads above the se
     $member->forumTopicFollows()->create(['forum_topic_id' => $pinnedTopic->id]);
 
     $this->actingAs($member->user)
-        ->get(the_tenant_route('forum.topics.index').'?sort=activity&sortDir=desc')
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->get(the_tenant_route('forum.topics.index') . '?sort=activity&sortDir=desc')
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('topics.0.id', $pinnedTopic->id)
             ->where('topics.1.id', $activeTopic->id)
             ->where('topics.2.id', $recentTopic->id)
@@ -733,9 +733,9 @@ test('channels forum view uses the same topic list and groups threads by channel
     $rehearsalTopic = createForumTopic($rehearsals, $member, ['title' => 'Warm-up']);
 
     $this->actingAs($member->user)
-        ->get(the_tenant_route('forum.topics.index').'?view=channels')
+        ->get(the_tenant_route('forum.topics.index') . '?view=channels')
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('view', 'channels')
             ->where('groupByCategory', true)
@@ -753,7 +753,7 @@ test('members can open dedicated thread creation pages with the selected channel
     $this->actingAs($membership->user)
         ->get(the_tenant_route('forum.topics.create'))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Create')
             ->where('category', null)
             ->has('topicCategories', 1)
@@ -761,7 +761,7 @@ test('members can open dedicated thread creation pages with the selected channel
 
     $this->get(the_tenant_route('forum.categories.topics.create', ['forum_category' => $category]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Create')
             ->where('category.id', $category->id)
             ->where('category.title', 'Announcements')
@@ -787,7 +787,7 @@ test('thread authors can open the dedicated edit page but other members cannot',
     $this->actingAs($author->user)
         ->get(the_tenant_route('forum.topics.edit', ['forum_topic' => $topic]))
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => $page
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Edit')
             ->where('topic.id', $topic->id)
             ->where('topic.title', $topic->title)

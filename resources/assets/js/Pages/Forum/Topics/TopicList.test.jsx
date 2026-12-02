@@ -19,7 +19,6 @@ describe('TopicList', () => {
 	test('shows the topic author avatar next to their name in the table layout', () => {
 		render(
 			<TopicList
-				showTable
 				topics={[
 					{
 						id: 1,
@@ -49,7 +48,6 @@ describe('TopicList', () => {
 	test('shows thread details and reactions in the thread column', () => {
 		render(
 			<TopicList
-				showTable
 				channels={[
 					{ id: 1, title: 'Rehearsal & Performance' },
 					{ id: 2, title: 'Music & Repertoire' },
@@ -149,7 +147,6 @@ describe('TopicList', () => {
 
 		render(
 			<TopicList
-				showTable
 				groupByCategory
 				showCategories={false}
 				channels={[{ id: 2, title: 'Music & Repertoire', topics_count: 7 }]}
@@ -171,7 +168,6 @@ describe('TopicList', () => {
 	test('uses regular purple text for read thread titles', () => {
 		render(
 			<TopicList
-				showTable
 				topics={[
 					{
 						id: 1,
@@ -190,46 +186,5 @@ describe('TopicList', () => {
 		expect(threadTitle.className).not.toContain('font-semibold');
 		expect(threadTitle.className).toContain('text-purple-700');
 		expect(threadTitle.closest('tr').className).toContain('bg-gray-100');
-	});
-
-	test('uses a chevron icon between the author and channel in the card layout', () => {
-		render(
-			<TopicList
-				topics={[
-					{
-						id: 1,
-						title: 'Rehearsal plans',
-						created_at: '2026-10-28T12:00:00Z',
-						is_pinned: true,
-						is_unread: false,
-						author_name: 'Alex Singer',
-						author_membership_id: 10,
-						body_html:
-							'<p>A long preview paragraph that should clamp to one line.</p><p>Secondary paragraph.</p>',
-						category_id: 1,
-						category_title: 'Rehearsals',
-						reactions: [],
-					},
-				]}
-			/>
-		);
-
-		const channelLink = screen.getByText('Rehearsals').closest('a');
-		const author = screen.getByText('Alex Singer');
-		const threadTitle = screen.getByRole('link', { name: 'Rehearsal plans' });
-		const bodyPreview = screen.getByText('A long preview paragraph that should clamp to one line.');
-		const pinnedIcon = screen.getByRole('img', { name: 'Pinned thread' });
-		const topicCard = threadTitle.closest('article');
-
-		expect(author.closest('a')?.getAttribute('href')).toBe('/singers.show/10');
-		expect(threadTitle.className).toContain('text-purple-700');
-		expect(topicCard.className).toContain('bg-gray-100');
-		expect(topicCard.className).not.toContain('bg-purple-50');
-		expect(pinnedIcon.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:line-clamp-1');
-		expect(bodyPreview.parentElement.className).toContain('[&>*:not(:first-child)]:hidden');
-		expect(channelLink.previousElementSibling.getAttribute('aria-hidden')).toBe('true');
-		expect(channelLink.previousElementSibling.querySelector('.fa-chevron-right')).toBeTruthy();
-		expect(screen.queryByText('>')).toBeNull();
 	});
 });
