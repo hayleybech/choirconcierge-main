@@ -95,11 +95,36 @@ class ForumTopicController extends Controller
                 ->values(),
             'topics' => $topics,
             'canCreateTopic' => $user->can('create', [ForumTopic::class, $forumCategory]),
+            'canManageCategories' => $user->can('create', ForumCategory::class),
             'filter' => $options['filter'],
             'view' => 'latest',
             'sort' => $options['sort'],
             'sortDir' => $options['sortDir'],
             'groupByCategory' => false,
+        ]);
+    }
+
+    public function create(Request $request, ?ForumCategory $forumCategory = null): Response
+    {
+        if ($forumCategory) {
+            $this->authorize('create', [ForumTopic::class, $forumCategory]);
+        } else {
+            $this->authorize('viewAny', ForumTopic::class);
+        }
+
+        $topicCategories = $this->visibleCategories($request->user())
+            ->map(fn (ForumCategory $category): array => [
+                'id' => $category->id,
+                'title' => $category->title,
+                'topics_count' => $category->topics_count,
+            ])
+            ->values();
+
+        abort_if($topicCategories->isEmpty(), 403);
+
+        return Inertia::render('Forum/Topics/Create', [
+            'category' => $forumCategory ? ['id' => $forumCategory->id, 'title' => $forumCategory->title] : null,
+            'topicCategories' => $topicCategories,
         ]);
     }
 
@@ -191,6 +216,24 @@ class ForumTopicController extends Controller
         ]);
     }
 
+    public function edit(ForumTopic $forumTopic): Response
+    {
+        $this->authorize('update', $forumTopic);
+        $forumTopic->load('category');
+
+        return Inertia::render('Forum/Topics/Edit', [
+            'category' => [
+                'id' => $forumTopic->category->id,
+                'title' => $forumTopic->category->title,
+            ],
+            'topic' => [
+                'id' => $forumTopic->id,
+                'title' => $forumTopic->title,
+                'body' => $forumTopic->body,
+            ],
+        ]);
+    }
+
     public function update(Request $request, ForumTopic $forumTopic): RedirectResponse
     {
         $this->authorize('update', $forumTopic);
@@ -200,7 +243,9 @@ class ForumTopicController extends Controller
             'body' => ['required', 'string', 'max:20000'],
         ]));
 
-        return back()->with(['status' => 'Topic saved.']);
+        return redirect()
+            ->route('forum.topics.show', ['forum_topic' => $forumTopic])
+            ->with(['status' => 'Topic saved.']);
     }
 
     public function destroy(ForumTopic $forumTopic): RedirectResponse

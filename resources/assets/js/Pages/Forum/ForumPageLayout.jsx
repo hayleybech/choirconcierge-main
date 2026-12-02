@@ -4,8 +4,6 @@ import {
 	PageHeaderActions,
 	PageHeaderBreadcrumbs,
 	PageHeaderContent,
-	PageHeaderLink,
-	PageHeaderLinks,
 	PageHeaderTitleRow,
 	PageHeaderTitle,
 } from '../../components/PageHeader/PageHeader';
@@ -66,11 +64,6 @@ const ForumPageLayout = ({
 							<Icon icon="comments" type="solid" className="mr-2 text-purple-700" />
 							{title}
 						</PageHeaderTitle>
-						<PageHeaderLinks>
-							<PageHeaderLink href={route('forum.channels.index')} icon="comments">
-								Channels
-							</PageHeaderLink>
-						</PageHeaderLinks>
 						<PageHeaderActions>
 							{actions.map(action => (
 								<Button

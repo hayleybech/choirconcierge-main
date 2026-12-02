@@ -92,17 +92,16 @@ test('members with the category management ability can create update and delete 
     $this->actingAs($membership->user)
         ->post(the_tenant_route('forum.categories.store'), [
             'title' => 'Rehearsal Planning',
-            'is_choir_wide' => false,
             'ensemble_ids' => [$ensemble->id],
         ])
         ->assertRedirect();
 
     $category = ForumCategory::query()->where('title', 'Rehearsal Planning')->firstOrFail();
-    expect($category->ensembles->modelKeys())->toBe([$ensemble->id]);
+    expect($category->is_choir_wide)->toBeFalse()
+        ->and($category->ensembles->modelKeys())->toBe([$ensemble->id]);
 
     $this->put(the_tenant_route('forum.categories.update', ['forum_category' => $category]), [
         'title' => 'Performance Planning',
-        'is_choir_wide' => true,
         'ensemble_ids' => [],
     ])->assertRedirect();
 
@@ -110,10 +109,50 @@ test('members with the category management ability can create update and delete 
         ->and($category->is_choir_wide)->toBeTrue()
         ->and($category->ensembles)->toBeEmpty();
 
-    $this->delete(the_tenant_route('forum.categories.destroy', ['forum_category' => $category]))
+    $this->delete(the_tenant_route('forum.categories.destroy', ['forum_category' => $category]), [
+        'confirmation' => 'DELETE',
+    ])
         ->assertRedirect();
 
     expect(ForumCategory::withTrashed()->findOrFail($category->id)->trashed())->toBeTrue();
+});
+
+test('creating a category without selected ensembles makes it choir-wide', function () {
+    $membership = createForumMember(['forum_categories_manage']);
+
+    $this->actingAs($membership->user)
+        ->post(the_tenant_route('forum.categories.store'), [
+            'title' => 'All Members',
+            'ensemble_ids' => [],
+        ])
+        ->assertRedirect();
+
+    $category = ForumCategory::query()->where('title', 'All Members')->firstOrFail();
+
+    expect($category->is_choir_wide)->toBeTrue()
+        ->and($category->ensembles)->toBeEmpty();
+});
+
+test('deleting a category requires the DELETE confirmation', function () {
+    $membership = createForumMember(['forum_categories_manage']);
+    $category = ForumCategory::factory()->create();
+
+    $this->actingAs($membership->user)
+        ->delete(the_tenant_route('forum.categories.destroy', ['forum_category' => $category]))
+        ->assertSessionHasErrors('confirmation');
+
+    $this->delete(the_tenant_route('forum.categories.destroy', ['forum_category' => $category]), [
+        'confirmation' => 'delete',
+    ])
+        ->assertSessionHasErrors('confirmation');
+
+    expect($category->refresh()->trashed())->toBeFalse();
+
+    $this->delete(the_tenant_route('forum.categories.destroy', ['forum_category' => $category]), [
+        'confirmation' => 'DELETE',
+    ])->assertRedirect();
+
+    expect($category->refresh()->trashed())->toBeTrue();
 });
 
 test('category listing is scoped to the current tenant', function () {
@@ -148,7 +187,6 @@ test('category managers cannot assign an ensemble from another tenant', function
     $this->actingAs($membership->user)
         ->post(the_tenant_route('forum.categories.store'), [
             'title' => 'Invalid category',
-            'is_choir_wide' => false,
             'ensemble_ids' => [$otherEnsemble->id],
         ])
         ->assertSessionHasErrors('ensemble_ids.0');
@@ -201,4 +239,40 @@ test('active members can view channels without management actions', function () 
             ->component('Forum/Channels/Index')
             ->where('canManageCategories', false)
         );
+});
+
+test('channel managers can open dedicated create and edit pages', function () {
+    $membership = createForumMember(['forum_categories_manage']);
+    $ensemble = Ensemble::factory()->create(['name' => 'Sopranos']);
+    $category = ForumCategory::factory()->create(['title' => 'Announcements', 'is_choir_wide' => false]);
+    $category->ensembles()->attach($ensemble);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.categories.create'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Channels/Create')
+            ->has('ensembles', 1)
+        );
+
+    $this->get(the_tenant_route('forum.categories.edit', ['forum_category' => $category]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Channels/Edit')
+            ->where('category.id', $category->id)
+            ->where('category.title', 'Announcements')
+            ->where('category.ensembles.0.id', $ensemble->id)
+        );
+});
+
+test('members without channel management permission cannot open channel form pages', function () {
+    $membership = createForumMember();
+    $category = ForumCategory::factory()->create();
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.categories.create'))
+        ->assertForbidden();
+
+    $this->get(the_tenant_route('forum.categories.edit', ['forum_category' => $category]))
+        ->assertForbidden();
 });

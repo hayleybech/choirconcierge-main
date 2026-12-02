@@ -33,31 +33,26 @@ const channels = [
 	},
 ];
 
-test('shows channel availability, thread links, and management actions on mobile', async () => {
+test('shows channel availability and links managers to the edit page on mobile', async () => {
 	const user = userEvent.setup();
-	const editChannel = vi.fn();
 	const deleteChannel = vi.fn();
 
-	render(
-		<ChannelsTableMobile
-			categories={channels}
-			canManageCategories
-			showEditCategory={editChannel}
-			showDeleteCategory={deleteChannel}
-		/>
-	);
+	render(<ChannelsTableMobile categories={channels} canManageCategories showDeleteCategory={deleteChannel} />);
 
 	const channelItem = screen.getByText('Announcements').closest('li');
+	expect(within(channelItem).getByRole('link', { name: 'Announcements' })).toHaveAttribute(
+		'href',
+		'/forum.categories.topics.index/4'
+	);
 	expect(within(channelItem).getByText('Choir-wide')).toBeInTheDocument();
 	expect(within(channelItem).getByRole('link', { name: '2 threads' })).toHaveAttribute(
 		'href',
 		'/forum.categories.topics.index/4'
 	);
 
-	await user.click(within(channelItem).getByRole('button', { name: 'Edit' }));
+	expect(within(channelItem).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/forum.categories.edit/4');
 	await user.click(within(channelItem).getByRole('button', { name: 'Delete' }));
 
-	expect(editChannel).toHaveBeenCalledWith(channels[0]);
 	expect(deleteChannel).toHaveBeenCalledWith(channels[0]);
 });
 
@@ -67,6 +62,7 @@ test('hides inaccessible thread counts and shows ensemble availability', () => {
 	const channelItem = screen.getByText('Soprano rehearsal').closest('li');
 	expect(within(channelItem).getByText('Sopranos')).toBeInTheDocument();
 	expect(within(channelItem).getByLabelText('Restricted')).toBeInTheDocument();
+	expect(within(channelItem).queryByRole('link')).not.toBeInTheDocument();
 	expect(within(channelItem).queryByRole('link')).not.toBeInTheDocument();
 	expect(within(channelItem).queryByRole('button')).not.toBeInTheDocument();
 });

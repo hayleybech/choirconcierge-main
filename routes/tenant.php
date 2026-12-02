@@ -311,8 +311,12 @@ Route::middleware([
 
                 Route::resource('categories', ForumCategoryController::class)
                     ->parameters(['categories' => 'forum_category'])
-                    ->only(['index', 'store', 'update', 'destroy']);
+                    ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
 
+                Route::get('topics/create', [ForumTopicController::class, 'create'])->name('topics.create');
+                Route::get('topics/{forum_topic}/edit', [ForumTopicController::class, 'edit'])->name('topics.edit');
+                Route::get('categories/{forum_category}/topics/create', [ForumTopicController::class, 'create'])
+                    ->name('categories.topics.create');
                 Route::get('categories/{forum_category}/topics', [ForumTopicController::class, 'categoryIndex'])
                     ->name('categories.topics.index');
                 Route::post('categories/{forum_category}/topics', [ForumTopicController::class, 'store'])

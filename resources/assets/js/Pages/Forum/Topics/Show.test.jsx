@@ -38,7 +38,14 @@ vi.mock('../../../components/PageTopBar', () => ({
 	PageTopNavigation: ({ children }) => <div>{children}</div>,
 }));
 vi.mock('../../../components/ActionMenu/ActionMenuItem', () => ({
-	default: ({ children, ...props }) => <button {...props}>{children}</button>,
+	default: ({ children, url, onClick, ...props }) =>
+		url ? (
+			<a href={url}>{children}</a>
+		) : (
+			<button {...props} onClick={onClick}>
+				{children}
+			</button>
+		),
 }));
 vi.mock('../../../components/PageHeader/PageHeader', () => ({
 	PageHeader: ({ children }) => <header data-testid="thread-page-header">{children}</header>,
@@ -46,10 +53,16 @@ vi.mock('../../../components/PageHeader/PageHeader', () => ({
 	PageHeaderBreadcrumbs: () => null,
 	PageHeaderContent: ({ children }) => <div data-testid="thread-header-content">{children}</div>,
 	PageHeaderMeta: ({ children }) => <div data-testid="thread-metadata">{children}</div>,
+	PageHeaderTitleRow: ({ children }) => <div className="flex w-full min-w-0 items-center gap-4">{children}</div>,
 	PageHeaderTitle: ({ children }) => <h2>{children}</h2>,
 }));
 vi.mock('../../../hooks/useRoute', () => ({
-	default: () => ({ route: (name, params) => `/${name}${params?.singer ? `/${params.singer}` : ''}` }),
+	default: () => ({
+		route: (name, params) =>
+			`/${name}${params?.forum_topic ? `/${params.forum_topic}` : ''}${
+				params?.singer ? `/${params.singer}` : ''
+			}`,
+	}),
 }));
 vi.mock('../ChannelBadge', () => ({ default: ({ name }) => <span>#{name}</span> }));
 vi.mock('./ReactionSummary', () => ({ default: () => <div data-testid="reaction-summary" /> }));
@@ -93,6 +106,12 @@ const createProps = overrides => ({
 });
 
 describe('Forum thread show page', () => {
+	it('links thread editing to its dedicated edit page', () => {
+		render(<Show {...createProps()} />);
+
+		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/forum.topics.edit/5');
+	});
+
 	it('renders follow controls as an icon-only button at the top of the page header', () => {
 		const props = createProps();
 		const { rerender } = render(<Show {...props} />);
@@ -104,7 +123,7 @@ describe('Forum thread show page', () => {
 
 		expect(pageHeader.contains(followButton)).toBe(true);
 		expect(headerActions.contains(followButton)).toBe(false);
-		expect(actionPosition.className).toContain('xl:mt-auto');
+		expect(actionPosition.className).toContain('items-center');
 		expect(actionColumn.className).toContain('xl:flex-col');
 		expect(actionColumn.className).toContain('xl:self-stretch');
 		expect(followButton.textContent).toBe('');

@@ -1,6 +1,5 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import Index from './Index';
 
@@ -11,17 +10,14 @@ vi.mock('@inertiajs/react', () => ({
 vi.mock('../../../Layouts/TenantLayout', () => ({ default: ({ children }) => children }));
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
 vi.mock('../../../hooks/useRoute', () => ({ default: () => ({ route: name => `/${name}` }) }));
-vi.mock('../CategoryForm', () => ({
-	default: ({ category }) => <p>{category ? 'Edit channel form' : 'Create channel form'}</p>,
-}));
 vi.mock('../ForumPageLayout', () => ({
 	default: ({ actions, children, title }) => (
 		<div>
 			<h1>{title}</h1>
 			{actions.map(action => (
-				<button key={action.label} type="button" onClick={action.onClick}>
+				<a key={action.label} href={action.url}>
 					{action.label}
-				</button>
+				</a>
 			))}
 			{children}
 		</div>
@@ -37,17 +33,14 @@ test('renders desktop and mobile channel table layouts', () => {
 	expect(screen.getByTestId('mobile-channels-table')).toBeInTheDocument();
 });
 
-test('allows channel managers to open the create form', async () => {
-	const user = userEvent.setup();
+test('allows channel managers to open the dedicated create page', () => {
 	render(<Index categories={[]} ensembles={[]} canManageCategories />);
 
-	await user.click(screen.getByRole('button', { name: 'Add channel' }));
-
-	expect(screen.getByText('Create channel form')).toBeInTheDocument();
+	expect(screen.getByRole('link', { name: 'Add channel' })).toHaveAttribute('href', '/forum.categories.create');
 });
 
 test('hides the add action from members without channel management permission', () => {
 	render(<Index categories={[]} ensembles={[]} canManageCategories={false} />);
 
-	expect(screen.queryByRole('button', { name: 'Add channel' })).not.toBeInTheDocument();
+	expect(screen.queryByRole('link', { name: 'Add channel' })).not.toBeInTheDocument();
 });

@@ -1,0 +1,66 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { useForm } from '@inertiajs/react';
+import TopicForm from './TopicForm';
+
+vi.mock('@inertiajs/react', () => ({ useForm: vi.fn() }));
+vi.mock('../../../components/FormSection', async () => {
+	const React = await vi.importActual('react');
+	return {
+		default: ({ title, children }) =>
+			React.createElement('section', null, React.createElement('h2', null, title), children),
+	};
+});
+vi.mock('../../../components/Form', async () => {
+	const React = await vi.importActual('react');
+	return { default: ({ children, onSubmit }) => React.createElement('form', { onSubmit }, children) };
+});
+vi.mock('../../../components/FormWrapper', async () => {
+	const React = await vi.importActual('react');
+	return { default: ({ children }) => React.createElement('div', null, children) };
+});
+vi.mock('../../../components/FormFooter', async () => {
+	const React = await vi.importActual('react');
+	return { default: ({ children }) => React.createElement('div', null, children) };
+});
+vi.mock('../../../components/inputs/ButtonLinkV2', async () => {
+	const React = await vi.importActual('react');
+	return { default: ({ href, children }) => React.createElement('a', { href }, children) };
+});
+vi.mock('../../../components/inputs/ButtonV2', async () => {
+	const React = await vi.importActual('react');
+	return { default: ({ children, ...props }) => React.createElement('button', props, children) };
+});
+vi.mock('../../../components/inputs/RichTextInput', async () => {
+	const React = await vi.importActual('react');
+	return { default: () => React.createElement('div', { 'data-testid': 'rich-text-input' }) };
+});
+vi.mock('../../../hooks/useRoute', () => ({ default: () => ({ route: name => `/${name}` }) }));
+
+describe('TopicForm editing', () => {
+	beforeEach(() => {
+		useForm.mockImplementation(initialData => ({
+			data: initialData,
+			setData: vi.fn(),
+			post: vi.fn(),
+			put: vi.fn(),
+			processing: false,
+			errors: {},
+		}));
+	});
+
+	test('uses the rich text input and a concise save label', () => {
+		render(
+			<TopicForm
+				topicCategories={[]}
+				category={{ id: 8, title: 'Announcements' }}
+				topic={{ id: 12, title: 'Rehearsal plans', body: '<p>Agenda</p>' }}
+			/>
+		);
+
+		expect(screen.getByTestId('rich-text-input')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Save thread' })).not.toBeInTheDocument();
+	});
+});

@@ -85,6 +85,20 @@ test('topic listings include the body and latest reply activity', function () {
         );
 });
 
+test('channel managers can manage channels from the channel page', function () {
+    $manager = createForumTopicMember(['forum_categories_manage']);
+    $category = ForumCategory::factory()->create(['title' => 'Announcements']);
+
+    $this->actingAs($manager->user)
+        ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Topics/Index')
+            ->where('category.id', $category->id)
+            ->where('canManageCategories', true)
+        );
+});
+
 test('opening threads marks them read and later replies make them unread', function () {
     $membership = createForumTopicMember();
     $replyAuthor = createForumTopicMember();
@@ -682,4 +696,57 @@ test('channels forum view uses the same topic list and groups threads by channel
             ->where('topics.1.id', $rehearsalTopic->id)
             ->where('topics.1.category_title', 'Rehearsals')
         );
+});
+
+test('members can open dedicated thread creation pages with the selected channel', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create(['title' => 'Announcements']);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.create'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Topics/Create')
+            ->where('category', null)
+            ->has('topicCategories', 1)
+        );
+
+    $this->get(the_tenant_route('forum.categories.topics.create', ['forum_category' => $category]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Topics/Create')
+            ->where('category.id', $category->id)
+            ->where('category.title', 'Announcements')
+            ->has('topicCategories', 1)
+        );
+});
+
+test('members cannot open thread creation pages for inaccessible channels', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create(['is_choir_wide' => false]);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.categories.topics.create', ['forum_category' => $category]))
+        ->assertForbidden();
+});
+
+test('thread authors can open the dedicated edit page but other members cannot', function () {
+    $author = createForumTopicMember();
+    $otherMember = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $topic = createForumTopic($category, $author);
+
+    $this->actingAs($author->user)
+        ->get(the_tenant_route('forum.topics.edit', ['forum_topic' => $topic]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Forum/Topics/Edit')
+            ->where('topic.id', $topic->id)
+            ->where('topic.title', $topic->title)
+            ->where('category.id', $category->id)
+        );
+
+    $this->actingAs($otherMember->user)
+        ->get(the_tenant_route('forum.topics.edit', ['forum_topic' => $topic]))
+        ->assertForbidden();
 });

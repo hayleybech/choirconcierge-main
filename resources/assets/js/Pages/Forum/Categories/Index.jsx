@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { router } from '@inertiajs/react';
 import TenantLayout from '../../../Layouts/TenantLayout';
 import AppHead from '../../../components/AppHead';
 import Badge from '../../../components/Badge';
@@ -8,26 +7,18 @@ import Icon from '../../../components/Icon';
 import Button from '../../../components/inputs/ButtonV2';
 import useRoute from '../../../hooks/useRoute';
 import ForumPageLayout from '../ForumPageLayout';
-import CategoryForm from '../CategoryForm';
+import DeleteChannelDialog from '../DeleteChannelDialog';
 import { ChannelName } from '../ChannelBadge';
 import TopicList from '../Topics/TopicList';
 
-const Index = ({ categories, ensembles, canManageCategories, setSidebarOpen }) => {
+const Index = ({ categories, canManageCategories, setSidebarOpen }) => {
 	const { route } = useRoute();
-	const [activeForm, setActiveForm] = useState(null);
-	const formCategory = activeForm === 'new' ? null : activeForm;
-	const actions =
-		canManageCategories && !activeForm
-			? [{ label: 'New channel', icon: 'plus', onClick: () => setActiveForm('new') }]
-			: [];
+	const [deletingCategory, setDeletingCategory] = useState(null);
+	const actions = canManageCategories
+		? [{ label: 'New channel', icon: 'plus', url: route('forum.categories.create') }]
+		: [];
 
-	const deleteCategory = category => {
-		if (window.confirm(`Delete the "# ${category.title}" channel?`)) {
-			router.delete(route('forum.categories.destroy', { forum_category: category.id }), {
-				preserveScroll: true,
-			});
-		}
-	};
+	const deleteCategory = category => setDeletingCategory(category);
 
 	return (
 		<>
@@ -40,15 +31,6 @@ const Index = ({ categories, ensembles, canManageCategories, setSidebarOpen }) =
 				setSidebarOpen={setSidebarOpen}
 			>
 				<div className="mx-auto max-w-5xl space-y-5">
-					{activeForm && (
-						<CategoryForm
-							key={formCategory?.id ?? 'new'}
-							category={formCategory}
-							ensembles={ensembles}
-							onCancel={() => setActiveForm(null)}
-						/>
-					)}
-
 					<section className="space-y-4">
 						<div className="flex items-end justify-between gap-3">
 							<div>
@@ -116,10 +98,12 @@ const Index = ({ categories, ensembles, canManageCategories, setSidebarOpen }) =
 												{canManageCategories && (
 													<>
 														<Button
+															href={route('forum.categories.edit', {
+																forum_category: category.id,
+															})}
 															intent="secondary"
 															weight="clear"
 															size="sm"
-															onClick={() => setActiveForm(category)}
 														>
 															<Icon icon="pencil" /> Edit
 														</Button>
@@ -158,6 +142,7 @@ const Index = ({ categories, ensembles, canManageCategories, setSidebarOpen }) =
 					</section>
 				</div>
 			</ForumPageLayout>
+			{deletingCategory && <DeleteChannelDialog category={deletingCategory} setCategory={setDeletingCategory} />}
 		</>
 	);
 };

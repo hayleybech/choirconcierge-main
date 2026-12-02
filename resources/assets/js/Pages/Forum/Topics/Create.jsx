@@ -1,0 +1,60 @@
+import React from 'react';
+import TenantLayout from '../../../Layouts/TenantLayout';
+import {
+	PageHeader,
+	PageHeaderBreadcrumbs,
+	PageHeaderContent,
+	PageHeaderTitle,
+	PageHeaderTitleRow,
+} from '../../../components/PageHeader/PageHeader';
+import PageTopBar, { PageTopNavigation } from '../../../components/PageTopBar';
+import AppHead from '../../../components/AppHead';
+import Icon from '../../../components/Icon';
+import useRoute from '../../../hooks/useRoute';
+import TopicForm from './TopicForm';
+
+const Create = ({ topicCategories, category, setSidebarOpen }) => {
+	const { route } = useRoute();
+	const breadcrumbs = [
+		{ name: 'Discussions', url: route('forum.topics.index') },
+		...(category
+			? [
+					{
+						name: `# ${category.title}`,
+						url: route('forum.categories.topics.index', { forum_category: category.id }),
+					},
+			  ]
+			: []),
+		{
+			name: 'Start a thread',
+			url: category
+				? route('forum.categories.topics.create', { forum_category: category.id })
+				: route('forum.topics.create'),
+		},
+	];
+
+	return (
+		<>
+			<AppHead title="Start a thread" />
+			<PageTopBar setSidebarOpen={setSidebarOpen}>
+				<PageTopNavigation title="Discussions" breadcrumbs={breadcrumbs} />
+			</PageTopBar>
+			<PageHeader>
+				<PageHeaderContent>
+					<PageHeaderBreadcrumbs breadcrumbs={breadcrumbs} />
+					<PageHeaderTitleRow>
+						<PageHeaderTitle>
+							<Icon icon="comments" type="solid" className="mr-2 text-purple-700" />
+							Start a thread
+						</PageHeaderTitle>
+					</PageHeaderTitleRow>
+				</PageHeaderContent>
+			</PageHeader>
+			<TopicForm topicCategories={topicCategories} category={category} />
+		</>
+	);
+};
+
+Create.layout = page => <TenantLayout children={page} />;
+
+export default Create;

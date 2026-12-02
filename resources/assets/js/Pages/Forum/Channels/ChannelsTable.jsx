@@ -2,10 +2,12 @@ import React from 'react';
 import { Link } from '@inertiajs/react';
 import Table, { TableCell, TBody, THead, TableHeading } from '../../../components/Table/Table';
 import Button from '../../../components/inputs/ButtonV2';
+import ButtonLink from '../../../components/inputs/ButtonLinkV2';
 import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
+import { ChannelName } from '../ChannelBadge';
 
-const ChannelsTable = ({ categories, canManageCategories, showEditCategory, showDeleteCategory }) => {
+const ChannelsTable = ({ categories, canManageCategories, showDeleteCategory }) => {
 	const { route } = useRoute();
 
 	return (
@@ -22,7 +24,18 @@ const ChannelsTable = ({ categories, canManageCategories, showEditCategory, show
 				{categories.length > 0 ? (
 					categories.map(category => (
 						<tr key={category.id}>
-							<TableCell className="font-medium text-gray-900">{category.title}</TableCell>
+							<TableCell className="font-medium text-gray-900">
+								{category.can_view_topics ? (
+									<Link
+										href={route('forum.categories.topics.index', { forum_category: category.id })}
+										className="text-purple-800 hover:underline"
+									>
+										<ChannelName name={category.title} />
+									</Link>
+								) : (
+									<ChannelName name={category.title} />
+								)}
+							</TableCell>
 							<TableCell>
 								{category.is_choir_wide
 									? 'Choir-wide'
@@ -46,14 +59,14 @@ const ChannelsTable = ({ categories, canManageCategories, showEditCategory, show
 								<div className="flex justify-end gap-2">
 									{canManageCategories && (
 										<>
-											<Button
+											<ButtonLink
+												href={route('forum.categories.edit', { forum_category: category.id })}
 												intent="secondary"
 												weight="clear"
 												size="sm"
-												onClick={() => showEditCategory(category)}
 											>
 												<Icon icon="pencil" /> Edit
-											</Button>
+											</ButtonLink>
 											<Button
 												intent="danger"
 												weight="clear"

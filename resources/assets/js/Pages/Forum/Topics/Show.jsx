@@ -25,7 +25,6 @@ import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
 
 const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen }) => {
 	const { route } = useRoute();
-	const [isEditingTopic, setIsEditingTopic] = useState(false);
 	const [replyTo, setReplyTo] = useState(null);
 	const rootReplies = replies.filter(reply => reply.parent_id === null);
 	const breadcrumbs = [
@@ -55,17 +54,26 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 			? router.delete(route('forum.topics.unfollow', { forum_topic: topic.id }), { preserveScroll: true })
 			: router.put(route('forum.topics.follow', { forum_topic: topic.id }), {}, { preserveScroll: true });
 	const actions = [
-		...(!topic.is_deleted && [
-			{
-				label: topic.is_following ? 'Unfollow' : 'Follow',
-				icon: 'bookmark',
-				intent: 'primary',
-				weight: topic.is_following ? 'solid' : 'clear',
-				onClick: toggleFollow,
-			},
-		]),
-		...(topic.can_edit && !topic.is_deleted && !isEditingTopic
-			? [{ label: 'Edit', icon: 'pencil', intent: 'secondary', onClick: () => setIsEditingTopic(true) }]
+		...(!topic.is_deleted
+			? [
+					{
+						label: topic.is_following ? 'Unfollow' : 'Follow',
+						icon: 'bookmark',
+						intent: 'primary',
+						weight: topic.is_following ? 'solid' : 'clear',
+						onClick: toggleFollow,
+					},
+			  ]
+			: []),
+		...(topic.can_edit && !topic.is_deleted
+			? [
+					{
+						label: 'Edit',
+						icon: 'pencil',
+						intent: 'secondary',
+						url: route('forum.topics.edit', { forum_topic: topic.id }),
+					},
+			  ]
 			: []),
 		...(topic.can_edit && !topic.is_deleted
 			? [{ label: 'Remove', icon: 'trash', intent: 'danger', weight: 'clear', onClick: removeTopic }]
@@ -179,21 +187,11 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 								<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
 							</div>
 						</PageHeaderMeta>
-						{isEditingTopic ? (
-							<TopicEditor topic={topic} onCancel={() => setIsEditingTopic(false)} />
-						) : (
-							<>
-								<Prose content={topic.body_html} className="mt-4 text-base text-gray-800" />
-								{!topic.is_deleted && (
-									<div className="border-t border-gray-100 pt-4">
-										<ReactionBar
-											targetType="topics"
-											targetId={topic.id}
-											reactions={topic.reactions}
-										/>
-									</div>
-								)}
-							</>
+						<Prose content={topic.body_html} className="mt-4 text-base text-gray-800" />
+						{!topic.is_deleted && (
+							<div className="border-t border-gray-100 pt-4">
+								<ReactionBar targetType="topics" targetId={topic.id} reactions={topic.reactions} />
+							</div>
 						)}
 					</PageHeaderContent>
 					<div className="flex shrink-0 items-start gap-3 xl:flex-col xl:items-end xl:self-stretch">
@@ -268,61 +266,6 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 				</div>
 			</main>
 		</>
-	);
-};
-
-const TopicEditor = ({ topic, onCancel }) => {
-	const { route } = useRoute();
-	const { data, setData, put, processing, errors } = useForm({ title: topic.title, body: topic.body ?? '' });
-
-	const submit = event => {
-		event.preventDefault();
-		put(route('forum.topics.update', { forum_topic: topic.id }), {
-			preserveScroll: true,
-			onSuccess: onCancel,
-		});
-	};
-
-	return (
-		<form onSubmit={submit} className="space-y-5">
-			<h2 className="text-lg font-semibold text-gray-900">Edit thread</h2>
-			<div>
-				<label htmlFor="edit-topic-title" className="mb-1 block text-sm font-medium text-gray-700">
-					Title
-				</label>
-				<input
-					id="edit-topic-title"
-					value={data.title}
-					onChange={event => setData('title', event.target.value)}
-					className="block w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500"
-					maxLength={255}
-					required
-				/>
-				{errors.title && <p className="mt-1 text-sm text-red-700">{errors.title}</p>}
-			</div>
-			<div>
-				<label htmlFor="edit-topic-body" className="mb-1 block text-sm font-medium text-gray-700">
-					Message (Markdown supported)
-				</label>
-				<textarea
-					id="edit-topic-body"
-					value={data.body}
-					onChange={event => setData('body', event.target.value)}
-					className="block min-h-40 w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500"
-					maxLength={20000}
-					required
-				/>
-				{errors.body && <p className="mt-1 text-sm text-red-700">{errors.body}</p>}
-			</div>
-			<div className="flex justify-end gap-2">
-				<Button weight="clear" onClick={onCancel}>
-					Cancel
-				</Button>
-				<Button type="submit" intent="primary" disabled={processing}>
-					Save changes
-				</Button>
-			</div>
-		</form>
 	);
 };
 

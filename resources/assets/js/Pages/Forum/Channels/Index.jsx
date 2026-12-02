@@ -1,29 +1,20 @@
 import React, { useState } from 'react';
-import { router } from '@inertiajs/react';
 import TenantLayout from '../../../Layouts/TenantLayout';
 import AppHead from '../../../components/AppHead';
 import useRoute from '../../../hooks/useRoute';
-import CategoryForm from '../CategoryForm';
 import ForumPageLayout from '../ForumPageLayout';
+import DeleteChannelDialog from '../DeleteChannelDialog';
 import ChannelsTable from './ChannelsTable';
 import ChannelsTableMobile from './ChannelsTableMobile';
 
-const Index = ({ categories, ensembles, canManageCategories, setSidebarOpen }) => {
+const Index = ({ categories, canManageCategories, setSidebarOpen }) => {
 	const { route } = useRoute();
-	const [activeForm, setActiveForm] = useState(null);
-	const formCategory = activeForm === 'new' ? null : activeForm;
-	const actions =
-		canManageCategories && !activeForm
-			? [{ label: 'Add channel', icon: 'plus', onClick: () => setActiveForm('new') }]
-			: [];
+	const [deletingCategory, setDeletingCategory] = useState(null);
+	const actions = canManageCategories
+		? [{ label: 'Add channel', icon: 'plus', url: route('forum.categories.create') }]
+		: [];
 
-	const deleteCategory = category => {
-		if (window.confirm(`Delete the "# ${category.title}" channel?`)) {
-			router.delete(route('forum.categories.destroy', { forum_category: category.id }), {
-				preserveScroll: true,
-			});
-		}
-	};
+	const deleteCategory = category => setDeletingCategory(category);
 
 	return (
 		<>
@@ -37,21 +28,11 @@ const Index = ({ categories, ensembles, canManageCategories, setSidebarOpen }) =
 				showFilters={false}
 				setSidebarOpen={setSidebarOpen}
 			>
-				<div className="space-y-5">
-					{activeForm && (
-						<CategoryForm
-							key={formCategory?.id ?? 'new'}
-							category={formCategory}
-							ensembles={ensembles}
-							onCancel={() => setActiveForm(null)}
-						/>
-					)}
-
+				<div>
 					<div className="hidden flex-col lg:flex">
 						<ChannelsTable
 							categories={categories}
 							canManageCategories={canManageCategories}
-							showEditCategory={setActiveForm}
 							showDeleteCategory={deleteCategory}
 						/>
 					</div>
@@ -59,12 +40,12 @@ const Index = ({ categories, ensembles, canManageCategories, setSidebarOpen }) =
 						<ChannelsTableMobile
 							categories={categories}
 							canManageCategories={canManageCategories}
-							showEditCategory={setActiveForm}
 							showDeleteCategory={deleteCategory}
 						/>
 					</div>
 				</div>
 			</ForumPageLayout>
+			{deletingCategory && <DeleteChannelDialog category={deletingCategory} setCategory={setDeletingCategory} />}
 		</>
 	);
 };

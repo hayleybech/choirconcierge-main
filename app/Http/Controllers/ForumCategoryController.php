@@ -27,7 +27,7 @@ class ForumCategoryController extends Controller
         $user = auth()->user();
         $canManageCategories = $user->can('create', ForumCategory::class);
         $categories = ForumCategory::query()
-            ->when(! $canManageCategories, fn (Builder $query) => $query->visibleTo($user))
+            ->when(!$canManageCategories, fn(Builder $query) => $query->visibleTo($user))
             ->with('ensembles:id,name')
             ->orderBy('title')
             ->get()
@@ -42,7 +42,7 @@ class ForumCategoryController extends Controller
                 'authorMembership.user',
                 'category',
                 'latestReply.authorMembership.user',
-                'reads' => fn (HasMany $query) => $query->where('membership_id', $membershipId),
+                'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
             ])
             ->withCount('replies')
@@ -50,17 +50,17 @@ class ForumCategoryController extends Controller
             ->latest()
             ->get()
             ->groupBy('forum_category_id');
-        $categories = $categories->map(fn (ForumCategory $category): array => [
+        $categories = $categories->map(fn(ForumCategory $category): array => [
             'id' => $category->id,
             'title' => $category->title,
             'is_choir_wide' => $category->is_choir_wide,
-            'ensembles' => $category->ensembles->map(fn (Ensemble $ensemble): array => [
+            'ensembles' => $category->ensembles->map(fn(Ensemble $ensemble): array => [
                 'id' => $ensemble->id,
                 'name' => $ensemble->name,
             ]),
             'can_view_topics' => $visibleCategoryIds->contains($category->id),
             'topics' => $visibleCategoryIds->contains($category->id) ? $topicsByCategory->get($category->id, collect())
-                ->map(fn (ForumTopic $topic): array => $this->topicListItem($topic, $membershipId))
+                ->map(fn(ForumTopic $topic): array => $this->topicListItem($topic, $membershipId))
                 ->values() : collect(),
         ]);
 
@@ -79,16 +79,16 @@ class ForumCategoryController extends Controller
         $canManageCategories = $user->can('create', ForumCategory::class);
         $visibleCategoryIds = ForumCategory::query()->visibleTo($user)->pluck('id');
         $categories = ForumCategory::query()
-            ->when(! $canManageCategories, fn (Builder $query) => $query->visibleTo($user))
+            ->when(!$canManageCategories, fn(Builder $query) => $query->visibleTo($user))
             ->with('ensembles:id,name')
             ->withCount('topics')
             ->orderBy('title')
             ->get()
-            ->map(fn (ForumCategory $category): array => [
+            ->map(fn(ForumCategory $category): array => [
                 'id' => $category->id,
                 'title' => $category->title,
                 'is_choir_wide' => $category->is_choir_wide,
-                'ensembles' => $category->ensembles->map(fn (Ensemble $ensemble): array => [
+                'ensembles' => $category->ensembles->map(fn(Ensemble $ensemble): array => [
                     'id' => $ensemble->id,
                     'name' => $ensemble->name,
                 ]),
@@ -104,32 +104,63 @@ class ForumCategoryController extends Controller
         ]);
     }
 
+    public function create(): Response
+    {
+        return Inertia::render('Forum/Channels/Create', [
+            'ensembles' => Ensemble::query()->orderBy('name')->get(['id', 'name'])->values(),
+        ]);
+    }
+
+    public function edit(ForumCategory $forum_category): Response
+    {
+        $forum_category->load('ensembles:id,name');
+
+        return Inertia::render('Forum/Channels/Edit', [
+            'category' => [
+                'id' => $forum_category->id,
+                'title' => $forum_category->title,
+                'is_choir_wide' => $forum_category->is_choir_wide,
+                'ensembles' => $forum_category->ensembles->map(fn(Ensemble $ensemble): array => [
+                    'id' => $ensemble->id,
+                    'name' => $ensemble->name,
+                ]),
+            ],
+            'ensembles' => Ensemble::query()->orderBy('name')->get(['id', 'name'])->values(),
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate($this->rules($request));
+        $data = $request->validate($this->rules());
+        $ensembleIds = collect($data['ensemble_ids'] ?? []);
         $category = ForumCategory::create([
             'title' => $data['title'],
-            'is_choir_wide' => $data['is_choir_wide'],
+            'is_choir_wide' => $ensembleIds->isEmpty(),
         ]);
-        $category->ensembles()->sync($data['is_choir_wide'] ? [] : $data['ensemble_ids']);
+        $category->ensembles()->sync($ensembleIds->all());
 
-        return back()->with(['status' => 'Forum category created.']);
+        return redirect()->route('forum.channels.index')->with(['status' => 'Forum category created.']);
     }
 
     public function update(Request $request, ForumCategory $forum_category): RedirectResponse
     {
-        $data = $request->validate($this->rules($request));
+        $data = $request->validate($this->rules());
+        $ensembleIds = collect($data['ensemble_ids'] ?? []);
         $forum_category->update([
             'title' => $data['title'],
-            'is_choir_wide' => $data['is_choir_wide'],
+            'is_choir_wide' => $ensembleIds->isEmpty(),
         ]);
-        $forum_category->ensembles()->sync($data['is_choir_wide'] ? [] : $data['ensemble_ids']);
+        $forum_category->ensembles()->sync($ensembleIds->all());
 
-        return back()->with(['status' => 'Forum category saved.']);
+        return redirect()->route('forum.channels.index')->with(['status' => 'Forum category saved.']);
     }
 
-    public function destroy(ForumCategory $forum_category): RedirectResponse
+    public function destroy(Request $request, ForumCategory $forum_category): RedirectResponse
     {
+        $request->validate([
+            'confirmation' => ['required', 'in:DELETE'],
+        ]);
+
         $forum_category->delete();
 
         return back()->with(['status' => 'Forum category deleted.']);
@@ -138,14 +169,11 @@ class ForumCategoryController extends Controller
     /**
      * @return array<string, array<int, mixed>>
      */
-    private function rules(Request $request): array
+    private function rules(): array
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            'is_choir_wide' => ['required', 'boolean'],
-            'ensemble_ids' => $request->boolean('is_choir_wide')
-                ? ['nullable', 'array']
-                : ['required', 'array', 'min:1'],
+            'ensemble_ids' => ['sometimes', 'array'],
             'ensemble_ids.*' => [
                 'integer',
                 Rule::exists('ensembles', 'id')->where('tenant_id', tenant('id')),
@@ -178,7 +206,7 @@ class ForumCategoryController extends Controller
             ] : null,
             'replies_count' => $topic->replies_count,
             'is_pinned' => $topic->is_pinned,
-            'is_unread' => $read === null || ($topic->latestReply !== null && $topic->latestReply->id > (int) $read->last_read_reply_id),
+            'is_unread' => $read === null || ($topic->latestReply !== null && $topic->latestReply->id > (int)$read->last_read_reply_id),
             'reactions' => $this->reactionsFor($topic, $membershipId),
         ];
     }
@@ -188,7 +216,7 @@ class ForumCategoryController extends Controller
     {
         return $topic->reactions
             ->groupBy('emoji')
-            ->map(fn (Collection $reactions, string $emoji): array => [
+            ->map(fn(Collection $reactions, string $emoji): array => [
                 'emoji' => $emoji,
                 'count' => $reactions->count(),
                 'reacted' => $reactions->contains('membership_id', $membershipId),

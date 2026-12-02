@@ -5,16 +5,53 @@ import Index from './Index';
 vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({
 		route: (name, params) =>
-			`/${name}${params?.singer ? `/${params.singer}` : ''}${params?.filter ? `?filter=${params.filter}` : ''}`,
+			`/${name}${params?.forum_category ? `/${params.forum_category}` : ''}${
+				params?.singer ? `/${params.singer}` : ''
+			}${params?.filter ? `?filter=${params.filter}` : ''}`,
 	}),
 }));
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
 vi.mock('../ForumPageLayout', () => ({
-	default: ({ children }) => (typeof children === 'function' ? children({}) : children),
+	default: ({ actions = [], children }) => (
+		<div>
+			{actions.map(action =>
+				action.url ? (
+					<a key={action.label} href={action.url}>
+						{action.label}
+					</a>
+				) : (
+					<button key={action.label} onClick={action.onClick}>
+						{action.label}
+					</button>
+				)
+			)}
+			{typeof children === 'function' ? children({}) : children}
+		</div>
+	),
 }));
 vi.mock('./TopicList', () => ({ default: () => null }));
 
 describe('Forum topics index', () => {
+	test('offers channel managers edit and delete actions on a channel page', () => {
+		render(<Index category={{ id: 8, title: 'Announcements' }} canManageCategories />);
+
+		expect(screen.getByRole('link', { name: 'Edit channel' }).getAttribute('href')).toBe(
+			'/forum.categories.edit/8'
+		);
+		expect(screen.getByRole('button', { name: 'Delete channel' })).toBeTruthy();
+	});
+	test('links thread creation to its channel or the global thread list', () => {
+		const { rerender } = render(<Index category={{ id: 8, title: 'Announcements' }} canCreateTopic />);
+
+		expect(screen.getByRole('link', { name: 'Start a thread' }).getAttribute('href')).toBe(
+			'/forum.categories.topics.create/8'
+		);
+
+		rerender(<Index category={null} canCreateTopic />);
+
+		expect(screen.getByRole('link', { name: 'Start a thread' }).getAttribute('href')).toBe('/forum.topics.create');
+	});
+
 	test('shows the latest pinned thread with author, channel, and a short content preview', () => {
 		render(
 			<Index
