@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ForumReply;
 use App\Models\ForumReaction;
+use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,15 +11,18 @@ use Illuminate\Validation\Rule;
 
 class ForumReactionController extends Controller
 {
-    public function storeTopic(Request $request, ForumTopic $forumTopic): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
-        $this->authorize('view', $forumTopic);
-        $this->authorize('view', $forumTopic->category);
-        abort_if($forumTopic->trashed(), 404);
+        $data = $request->validate([
+            'target_type' => ['required', 'string', Rule::in(['topic', 'reply'])],
+            'target_id' => ['required', 'integer', 'min:1'],
+            'emoji' => ['required', 'string', Rule::in(ForumReaction::SUPPORTED_EMOJIS)],
+        ]);
 
-        $data = $request->validate(['emoji' => ['required', 'string', Rule::in(ForumReaction::SUPPORTED_EMOJIS)]]);
+        $target = $this->resolveTarget($data['target_type'], (int) $data['target_id']);
+        $this->authorizeTarget($target);
 
-        $forumTopic->reactions()->firstOrCreate([
+        $target->reactions()->firstOrCreate([
             'membership_id' => $request->user()->membership->id,
             'emoji' => $data['emoji'],
         ]);
@@ -27,51 +30,33 @@ class ForumReactionController extends Controller
         return back();
     }
 
-    public function destroyTopic(Request $request, ForumTopic $forumTopic): RedirectResponse
+    public function destroy(Request $request, ForumReaction $reaction): RedirectResponse
     {
-        $this->authorize('view', $forumTopic);
-        $this->authorize('view', $forumTopic->category);
-        abort_if($forumTopic->trashed(), 404);
+        abort_unless($reaction->membership_id === $request->user()->membership->id, 404);
 
-        $data = $request->validate(['emoji' => ['required', 'string', Rule::in(ForumReaction::SUPPORTED_EMOJIS)]]);
+        $target = $reaction->reactionable;
+        abort_unless($target instanceof ForumTopic || $target instanceof ForumReply, 404);
+        $this->authorizeTarget($target);
 
-        $forumTopic->reactions()
-            ->where('membership_id', $request->user()->membership->id)
-            ->where('emoji', $data['emoji'])
-            ->delete();
+        $reaction->delete();
 
         return back();
     }
 
-    public function storeReply(Request $request, ForumReply $forumReply): RedirectResponse
+    private function resolveTarget(string $targetType, int $targetId): ForumTopic|ForumReply
     {
-        $this->authorize('view', $forumReply);
-        $this->authorize('view', $forumReply->topic->category);
-        abort_if($forumReply->trashed(), 404);
-
-        $data = $request->validate(['emoji' => ['required', 'string', Rule::in(ForumReaction::SUPPORTED_EMOJIS)]]);
-
-        $forumReply->reactions()->firstOrCreate([
-            'membership_id' => $request->user()->membership->id,
-            'emoji' => $data['emoji'],
-        ]);
-
-        return back();
+        return match ($targetType) {
+            'topic' => ForumTopic::query()->findOrFail($targetId),
+            'reply' => ForumReply::query()->findOrFail($targetId),
+        };
     }
 
-    public function destroyReply(Request $request, ForumReply $forumReply): RedirectResponse
+    private function authorizeTarget(ForumTopic|ForumReply $target): void
     {
-        $this->authorize('view', $forumReply);
-        $this->authorize('view', $forumReply->topic->category);
-        abort_if($forumReply->trashed(), 404);
+        abort_if($target->trashed(), 404);
 
-        $data = $request->validate(['emoji' => ['required', 'string', Rule::in(ForumReaction::SUPPORTED_EMOJIS)]]);
-
-        $forumReply->reactions()
-            ->where('membership_id', $request->user()->membership->id)
-            ->where('emoji', $data['emoji'])
-            ->delete();
-
-        return back();
+        $this->authorize('view', $target);
+        $category = $target instanceof ForumTopic ? $target->category : $target->topic->category;
+        $this->authorize('view', $category);
     }
 }

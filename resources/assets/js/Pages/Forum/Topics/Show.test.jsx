@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { router } from '@inertiajs/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import Show from './Show';
 
 vi.mock('@inertiajs/react', () => ({
@@ -63,6 +64,8 @@ vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({
 		route: (name, params) =>
 			`/${name}${params?.forum_topic ? `/${params.forum_topic}` : ''}${
+				params?.forum_topic_follow ? `/${params.forum_topic_follow}` : ''
+			}${params?.reaction ? `/${params.reaction}` : ''}${
 				params?.singer ? `/${params.singer}` : ''
 			}`,
 	}),
@@ -81,11 +84,12 @@ const createProps = overrides => ({
 		author_name: 'Thread author',
 		author_membership_id: 10,
 		author_avatar_url: '/author.jpg',
-		is_pinned: true,
-		is_locked: false,
-		is_deleted: false,
-		is_following: false,
-		can_edit: true,
+				is_pinned: true,
+				is_locked: false,
+				is_deleted: false,
+				is_following: false,
+				follow_id: null,
+				can_edit: true,
 		reactions: [],
 	},
 	replies: [
@@ -160,6 +164,22 @@ describe('Forum thread show page', () => {
 		const unfollowButton = screen.getByRole('button', { name: 'Unfollow thread' });
 		expect(unfollowButton.textContent).toContain('Unfollow');
 		expect(unfollowButton.querySelector('.fa-bookmark')?.getAttribute('data-icon-type')).toBe('solid');
+	});
+
+	it('uses the nested followed-topic routes and current follow record ID', () => {
+		router.post.mockClear();
+		router.delete.mockClear();
+		const props = createProps();
+		const { rerender } = render(<Show {...props} />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Follow thread' }));
+
+		expect(router.post).toHaveBeenCalledWith('/forum.topics.followed.store/5', {}, { preserveScroll: true });
+
+		rerender(<Show {...createProps({ topic: { ...props.topic, is_following: true, follow_id: 17 } })} />);
+		fireEvent.click(screen.getByRole('button', { name: 'Unfollow thread' }));
+
+		expect(router.delete).toHaveBeenCalledWith('/forum.topics.followed.destroy/5/17', { preserveScroll: true });
 	});
 
 	it('renders thread content in its page header and aligns reply reactions with controls', () => {

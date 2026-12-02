@@ -21,7 +21,7 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 	};
 
 	const restoreReply = () =>
-		router.post(route('forum.replies.restore', { forum_reply: reply.id }), {}, { preserveScroll: true });
+		router.post(route('forum.replies.restoration.store', { forum_reply: reply.id }), {}, { preserveScroll: true });
 
 	return (
 		<article

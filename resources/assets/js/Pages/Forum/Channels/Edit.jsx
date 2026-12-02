@@ -16,7 +16,7 @@ import CategoryForm from '../CategoryForm';
 const Edit = ({ category, ensembles, setSidebarOpen }) => {
 	const { route } = useRoute();
 	const breadcrumbs = [
-		{ name: 'Channels', url: route('forum.channels.index') },
+		{ name: 'Channels', url: route('forum.categories.index') },
 		{ name: 'Edit Channel', url: route('forum.categories.edit', { forum_category: category.id }) },
 	];
 

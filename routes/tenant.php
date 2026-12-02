@@ -21,10 +21,11 @@ use App\Http\Controllers\EventCheckInController;
 use App\Http\Controllers\EventCheckInKioskController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventTypeController;
+use App\Http\Controllers\FollowedTopicController;
 use App\Http\Controllers\ForumCategoryController;
-use App\Http\Controllers\ForumTopicController;
 use App\Http\Controllers\ForumReactionController;
-use App\Http\Controllers\ForumTopicFollowController;
+use App\Http\Controllers\ForumReplyController;
+use App\Http\Controllers\ForumTopicController;
 use App\Http\Controllers\ExportMemberController;
 use App\Http\Controllers\FindSongController;
 use App\Http\Controllers\FolderController;
@@ -302,53 +303,34 @@ Route::middleware([
 
             // Discussions module
             Route::prefix('forum')->name('forum.')->group(function () {
-                Route::get('/', [ForumTopicController::class, 'index'])->name('topics.index');
-                Route::get('following', [ForumTopicFollowController::class, 'index'])->name('following.index');
-                Route::put('topics/{forum_topic}/follow', [ForumTopicFollowController::class, 'follow'])->name('topics.follow');
-                Route::delete('topics/{forum_topic}/follow', [ForumTopicFollowController::class, 'unfollow'])->name('topics.unfollow');
-
-                Route::get('channels', [ForumCategoryController::class, 'channels'])->name('channels.index');
-
                 Route::resource('categories', ForumCategoryController::class)
-                    ->parameters(['categories' => 'forum_category'])
-                    ->only(['create', 'store', 'edit', 'update', 'destroy']);
-
-                Route::get('topics/create', [ForumTopicController::class, 'create'])->name('topics.create');
-                Route::get('topics/{forum_topic}/edit', [ForumTopicController::class, 'edit'])->name('topics.edit');
-                Route::get('categories/{forum_category}/topics/create', [ForumTopicController::class, 'create'])
-                    ->name('categories.topics.create');
-                Route::get('categories/{forum_category}/topics', [ForumTopicController::class, 'categoryIndex'])
-                    ->name('categories.topics.index');
-                Route::post('categories/{forum_category}/topics', [ForumTopicController::class, 'store'])
-                    ->name('categories.topics.store');
-                Route::get('topics/{forum_topic}', [ForumTopicController::class, 'show'])
-                    ->name('topics.show');
-                Route::put('topics/{forum_topic}', [ForumTopicController::class, 'update'])
-                    ->name('topics.update');
-                Route::delete('topics/{forum_topic}', [ForumTopicController::class, 'destroy'])
-                    ->name('topics.destroy');
-                Route::post('topics/{forum_topic}/restore', [ForumTopicController::class, 'restore'])
-                    ->name('topics.restore');
+                    ->except(['show'])
+                    ->parameters(['categories' => 'forum_category']);
+                Route::resource('categories.topics', ForumTopicController::class)
+                    ->shallow()
+                    ->parameters(['categories' => 'forum_category', 'topics' => 'forum_topic']);
+                Route::get('topics', [ForumTopicController::class, 'index'])->name('topics.index');
+                Route::resource('topics.replies', ForumReplyController::class)
+                    ->shallow()
+                    ->only(['store', 'update', 'destroy'])
+                    ->parameters(['topics' => 'forum_topic', 'replies' => 'forum_reply']);
+                Route::resource('topics.followed', FollowedTopicController::class)
+                    ->only(['store', 'destroy'])
+                    ->parameters(['topics' => 'forum_topic', 'followed' => 'forum_topic_follow']);
+                Route::post('topics/{forum_topic}/restoration', [ForumTopicController::class, 'restore'])
+                    ->name('topics.restoration.store');
+                Route::post('replies/{forum_reply}/restoration', [ForumReplyController::class, 'restore'])
+                    ->name('replies.restoration.store');
                 Route::put('topics/{forum_topic}/lock', [ForumTopicController::class, 'lock'])
-                    ->name('topics.lock');
+                    ->name('topics.lock.update');
+                Route::delete('topics/{forum_topic}/lock', [ForumTopicController::class, 'unlock'])
+                    ->name('topics.lock.destroy');
                 Route::put('topics/{forum_topic}/pin', [ForumTopicController::class, 'pin'])
-                    ->name('topics.pin');
-                Route::post('topics/{forum_topic}/replies', [ForumTopicController::class, 'storeReply'])
-                    ->name('topics.replies.store');
-                Route::put('replies/{forum_reply}', [ForumTopicController::class, 'updateReply'])
-                    ->name('replies.update');
-                Route::delete('replies/{forum_reply}', [ForumTopicController::class, 'destroyReply'])
-                    ->name('replies.destroy');
-                Route::post('topics/{forum_topic}/reactions', [ForumReactionController::class, 'storeTopic'])
-                    ->name('topics.reactions.store');
-                Route::delete('topics/{forum_topic}/reactions', [ForumReactionController::class, 'destroyTopic'])
-                    ->name('topics.reactions.destroy');
-                Route::post('replies/{forum_reply}/reactions', [ForumReactionController::class, 'storeReply'])
-                    ->name('replies.reactions.store');
-                Route::delete('replies/{forum_reply}/reactions', [ForumReactionController::class, 'destroyReply'])
-                    ->name('replies.reactions.destroy');
-                Route::post('replies/{forum_reply}/restore', [ForumTopicController::class, 'restoreReply'])
-                    ->name('replies.restore');
+                    ->name('topics.pin.update');
+                Route::delete('topics/{forum_topic}/pin', [ForumTopicController::class, 'unpin'])
+                    ->name('topics.pin.destroy');
+                Route::resource('reactions', ForumReactionController::class)
+                    ->only(['store', 'destroy']);
             });
 
             // Organisation Settings

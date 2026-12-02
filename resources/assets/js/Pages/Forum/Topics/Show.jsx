@@ -49,13 +49,29 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 		}
 	};
 
-	const restoreTopic = () => router.post(route('forum.topics.restore', { forum_topic: topic.id }));
-	const toggleLock = () => router.put(route('forum.topics.lock', { forum_topic: topic.id }));
-	const togglePin = () => router.put(route('forum.topics.pin', { forum_topic: topic.id }));
+	const restoreTopic = () => router.post(route('forum.topics.restoration.store', { forum_topic: topic.id }));
+	const toggleLock = () =>
+		topic.is_locked
+			? router.delete(route('forum.topics.lock.destroy', { forum_topic: topic.id }))
+			: router.put(route('forum.topics.lock.update', { forum_topic: topic.id }));
+	const togglePin = () =>
+		topic.is_pinned
+			? router.delete(route('forum.topics.pin.destroy', { forum_topic: topic.id }))
+			: router.put(route('forum.topics.pin.update', { forum_topic: topic.id }));
 	const toggleFollow = () =>
 		topic.is_following
-			? router.delete(route('forum.topics.unfollow', { forum_topic: topic.id }), { preserveScroll: true })
-			: router.put(route('forum.topics.follow', { forum_topic: topic.id }), {}, { preserveScroll: true });
+			? router.delete(
+					route('forum.topics.followed.destroy', {
+						forum_topic: topic.id,
+						forum_topic_follow: topic.follow_id,
+					}),
+					{ preserveScroll: true }
+				)
+			: router.post(
+					route('forum.topics.followed.store', { forum_topic: topic.id }),
+					{},
+					{ preserveScroll: true }
+				);
 	const actions = [
 		...(topic.can_edit && !topic.is_deleted
 			? [
@@ -215,7 +231,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 						category?.id ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''
 					}`}
 				>
-					<div className="w-full min-w-0 space-y-8 bg-white">
+					<div className="w-full min-w-0 space-y-8 bg-gray-50">
 						<section>
 							{rootReplies.map(reply => {
 								const nestedReplies = replies.filter(nestedReply => nestedReply.parent_id === reply.id);

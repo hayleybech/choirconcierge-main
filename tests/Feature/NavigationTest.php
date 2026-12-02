@@ -23,7 +23,7 @@ class NavigationTest extends TestCase
                 ->where('navigation.6.items.0.name', 'Send Broadcast')
                 ->where('navigation.9.name', 'Discussions')
                 ->where('navigation.9.items.0.name', 'Channels')
-                ->where('navigation.9.items.0.route', 'forum.channels.index')
+                ->where('navigation.9.items.0.route', 'forum.categories.index')
             );
     }
 

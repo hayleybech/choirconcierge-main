@@ -65,16 +65,18 @@ describe('Forum topics index', () => {
 		);
 		expect(screen.getByRole('button', { name: 'Delete channel' })).toBeTruthy();
 	});
-	test('links thread creation to its channel or the global thread list', () => {
+	test('links thread creation to its channel or channel selection', () => {
 		const { rerender } = render(<Index category={{ id: 8, title: 'Announcements' }} canCreateTopic />);
 
 		expect(screen.getByRole('link', { name: 'Start a thread' }).getAttribute('href')).toBe(
 			'/forum.categories.topics.create/8'
 		);
 
-		rerender(<Index category={null} canCreateTopic />);
+		rerender(<Index category={null} topicCategories={[{ id: 2, title: 'Rehearsals' }]} canCreateTopic />);
 
-		expect(screen.getByRole('link', { name: 'Start a thread' }).getAttribute('href')).toBe('/forum.topics.create');
+		expect(screen.getByRole('link', { name: 'Choose a channel' }).getAttribute('href')).toBe(
+			'/forum.categories.index'
+		);
 	});
 
 	test('shows the latest pinned thread with author, channel, and a short content preview', () => {

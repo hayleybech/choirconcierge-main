@@ -6,17 +6,19 @@ import ReactionSummary from './ReactionSummary';
 const ReactionBar = ({ targetType, targetId, reactions }) => {
 	const { route } = useRoute();
 	const availableEmojis = ['👍', '❤️', '😂', '🎉', '👀'];
-	const reactionRoute = `forum.${targetType}.reactions`;
 	const toggleReaction = emoji => {
 		const existingReaction = reactions.find(reaction => reaction.emoji === emoji && reaction.reacted);
-		const url = route(`${reactionRoute}.${existingReaction ? 'destroy' : 'store'}`, {
-			[targetType === 'topics' ? 'forum_topic' : 'forum_reply']: targetId,
-		});
 
 		if (existingReaction) {
-			router.delete(url, { data: { emoji }, preserveScroll: true });
+			router.delete(route('forum.reactions.destroy', { reaction: existingReaction.reaction_id }), {
+				preserveScroll: true,
+			});
 		} else {
-			router.post(url, { emoji }, { preserveScroll: true });
+			router.post(
+				route('forum.reactions.store'),
+				{ target_type: targetType === 'topics' ? 'topic' : 'reply', target_id: targetId, emoji },
+				{ preserveScroll: true }
+			);
 		}
 	};
 

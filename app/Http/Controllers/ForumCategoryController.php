@@ -18,7 +18,7 @@ class ForumCategoryController extends Controller
         $this->authorizeResource(ForumCategory::class, 'forum_category');
     }
 
-    public function channels(): Response
+    public function index(): Response
     {
         $user = auth()->user();
         $this->authorize('viewAny', ForumCategory::class);
@@ -86,7 +86,7 @@ class ForumCategoryController extends Controller
         ]);
         $category->ensembles()->sync($ensembleIds->all());
 
-        return redirect()->route('forum.channels.index')->with(['status' => 'Forum category created.']);
+        return redirect()->route('forum.categories.index')->with(['status' => 'Forum category created.']);
     }
 
     public function update(Request $request, ForumCategory $forum_category): RedirectResponse
@@ -99,7 +99,7 @@ class ForumCategoryController extends Controller
         ]);
         $forum_category->ensembles()->sync($ensembleIds->all());
 
-        return redirect()->route('forum.channels.index')->with(['status' => 'Forum category saved.']);
+        return redirect()->route('forum.categories.index')->with(['status' => 'Forum category saved.']);
     }
 
     public function destroy(Request $request, ForumCategory $forum_category): RedirectResponse

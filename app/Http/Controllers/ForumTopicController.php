@@ -11,20 +11,22 @@ use App\Models\ForumTopic;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ForumTopicController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, ?ForumCategory $forumCategory = null): Response
     {
+        if ($forumCategory) {
+            return $this->categoryTopicsIndex($request, $forumCategory);
+        }
+
         $this->authorize('viewAny', ForumTopic::class);
 
         $user = request()->user();
@@ -67,7 +69,7 @@ class ForumTopicController extends Controller
         ]);
     }
 
-    public function categoryIndex(Request $request, ForumCategory $forumCategory): Response
+    private function categoryTopicsIndex(Request $request, ForumCategory $forumCategory): Response
     {
         $this->authorize('view', $forumCategory);
 
@@ -107,13 +109,9 @@ class ForumTopicController extends Controller
         ]);
     }
 
-    public function create(Request $request, ?ForumCategory $forumCategory = null): Response
+    public function create(Request $request, ForumCategory $forumCategory): Response
     {
-        if ($forumCategory) {
-            $this->authorize('create', [ForumTopic::class, $forumCategory]);
-        } else {
-            $this->authorize('viewAny', ForumTopic::class);
-        }
+        $this->authorize('create', [ForumTopic::class, $forumCategory]);
 
         $topicCategories = $this->visibleCategories($request->user())
             ->map(fn(ForumCategory $category): array => [
@@ -126,7 +124,7 @@ class ForumTopicController extends Controller
         abort_if($topicCategories->isEmpty(), 403);
 
         return Inertia::render('Forum/Topics/Create', [
-            'category' => $forumCategory ? ['id' => $forumCategory->id, 'title' => $forumCategory->title] : null,
+            'category' => ['id' => $forumCategory->id, 'title' => $forumCategory->title],
             'topicCategories' => $topicCategories,
         ]);
     }
@@ -156,6 +154,9 @@ class ForumTopicController extends Controller
         $this->authorize('view', $topic);
 
         $user = request()->user();
+        $followId = $user->membership->forumTopicFollows()
+            ->where('forum_topic_id', $topic->id)
+            ->value('id');
         $topic->reads()->updateOrCreate(
             ['membership_id' => $user->membership->id],
             [
@@ -211,7 +212,8 @@ class ForumTopicController extends Controller
                 'is_pinned' => $topic->is_pinned,
                 'is_deleted' => $topic->trashed(),
                 'can_edit' => $canEditTopic,
-                'is_following' => $user->membership->forumTopicFollows()->where('forum_topic_id', $topic->id)->exists(),
+                'is_following' => $followId !== null,
+                'follow_id' => $followId,
                 'reactions' => $this->reactionsFor($topic, $user->membership->id),
             ],
             'replies' => $replies,
@@ -275,73 +277,35 @@ class ForumTopicController extends Controller
     public function lock(ForumTopic $forumTopic): RedirectResponse
     {
         $this->authorize('lock', $forumTopic);
-        $forumTopic->update(['is_locked' => !$forumTopic->is_locked]);
+        $forumTopic->update(['is_locked' => true]);
 
-        return back()->with(['status' => $forumTopic->is_locked ? 'Topic locked.' : 'Topic unlocked.']);
+        return back()->with(['status' => 'Topic locked.']);
+    }
+
+    public function unlock(ForumTopic $forumTopic): RedirectResponse
+    {
+        $this->authorize('lock', $forumTopic);
+        $forumTopic->update(['is_locked' => false]);
+
+        return back()->with(['status' => 'Topic unlocked.']);
     }
 
     public function pin(ForumTopic $forumTopic): RedirectResponse
     {
         $this->authorize('pin', $forumTopic);
-        $forumTopic->update(['is_pinned' => !$forumTopic->is_pinned]);
+        $forumTopic->update(['is_pinned' => true]);
 
-        return back()->with(['status' => $forumTopic->is_pinned ? 'Topic pinned.' : 'Topic unpinned.']);
+        return back()->with(['status' => 'Topic pinned.']);
     }
 
-    public function storeReply(Request $request, ForumTopic $forumTopic): RedirectResponse
+    public function unpin(ForumTopic $forumTopic): RedirectResponse
     {
-        $this->authorize('create', [ForumReply::class, $forumTopic]);
+        $this->authorize('pin', $forumTopic);
+        $forumTopic->update(['is_pinned' => false]);
 
-        if ($forumTopic->is_locked) {
-            throw ValidationException::withMessages(['topic' => 'This topic is locked.']);
-        }
-
-        $data = $request->validate([
-            'body' => ['required', 'string', 'max:20000'],
-            'parent_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('forum_replies', 'id')->where(fn(QueryBuilder $query) => $query
-                    ->where('forum_topic_id', $forumTopic->id)
-                    ->whereNull('parent_id')
-                    ->whereNull('deleted_at')),
-            ],
-        ]);
-
-        $forumTopic->replies()->create([
-            ...$data,
-            'membership_id' => $request->user()->membership->id,
-        ]);
-
-        return back()->with(['status' => 'Reply posted.']);
+        return back()->with(['status' => 'Topic unpinned.']);
     }
 
-    public function updateReply(Request $request, ForumReply $forumReply): RedirectResponse
-    {
-        $this->authorize('update', $forumReply);
-        $forumReply->update($request->validate([
-            'body' => ['required', 'string', 'max:20000'],
-        ]));
-
-        return back()->with(['status' => 'Reply saved.']);
-    }
-
-    public function destroyReply(ForumReply $forumReply): RedirectResponse
-    {
-        $this->authorize('delete', $forumReply);
-        $forumReply->delete();
-
-        return back()->with(['status' => 'Reply removed.']);
-    }
-
-    public function restoreReply(int $forumReply): RedirectResponse
-    {
-        $reply = ForumReply::withTrashed()->findOrFail($forumReply);
-        $this->authorize('restore', $reply);
-        $reply->restore();
-
-        return back()->with(['status' => 'Reply restored.']);
-    }
 
     /**
      * @return Collection<int, ForumCategory>
@@ -479,29 +443,34 @@ class ForumTopicController extends Controller
         ];
     }
 
-    /** @return array<int, array{emoji: string, count: int, reacted: bool, reactors: array<int, array{id: int, name: string, avatar_url: string}>}> */
+    /** @return array<int, array{emoji: string, count: int, reacted: bool, reaction_id: int|null, reactors: array<int, array{id: int, name: string, avatar_url: string}>}> */
     private function reactionsFor(ForumTopic|ForumReply $target, int $membershipId): array
     {
         return $target->reactions
             ->groupBy('emoji')
-            ->map(fn(Collection $reactions, string $emoji): array => [
-                'emoji' => $emoji,
-                'count' => $reactions->count(),
-                'reacted' => $reactions->contains('membership_id', $membershipId),
-                'reactors' => $reactions
-                    ->map(function (ForumReaction $reaction): ?array {
-                        $user = $reaction->membership?->user;
+            ->map(function (Collection $reactions, string $emoji) use ($membershipId): array {
+                $memberReaction = $reactions->firstWhere('membership_id', $membershipId);
 
-                        return $user ? [
-                            'id' => $reaction->membership_id,
-                            'name' => $user->name,
-                            'avatar_url' => $user->avatar_url,
-                        ] : null;
-                    })
-                    ->filter()
-                    ->values()
-                    ->all(),
-            ])
+                return [
+                    'emoji' => $emoji,
+                    'count' => $reactions->count(),
+                    'reacted' => $memberReaction !== null,
+                    'reaction_id' => $memberReaction?->id,
+                    'reactors' => $reactions
+                        ->map(function (ForumReaction $reaction): ?array {
+                            $user = $reaction->membership?->user;
+
+                            return $user ? [
+                                'id' => $reaction->membership_id,
+                                'name' => $user->name,
+                                'avatar_url' => $user->avatar_url,
+                            ] : null;
+                        })
+                        ->filter()
+                        ->values()
+                        ->all(),
+                ];
+            })
             ->values()
             ->all();
     }

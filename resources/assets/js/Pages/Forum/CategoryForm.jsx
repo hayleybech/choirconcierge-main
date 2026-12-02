@@ -65,7 +65,7 @@ const CategoryForm = ({ category, ensembles }) => {
 					</fieldset>
 				</FormSection>
 				<FormFooter>
-					<ButtonLink href={route('forum.channels.index')}>Cancel</ButtonLink>
+					<ButtonLink href={route('forum.categories.index')}>Cancel</ButtonLink>
 					<Button intent="primary" weight="solid" type="submit" className="ml-3" disabled={processing}>
 						Save
 					</Button>

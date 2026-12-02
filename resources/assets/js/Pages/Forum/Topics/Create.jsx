@@ -17,19 +17,13 @@ const Create = ({ topicCategories, category, setSidebarOpen }) => {
 	const { route } = useRoute();
 	const breadcrumbs = [
 		{ name: 'Discussions', url: route('forum.topics.index') },
-		...(category
-			? [
-					{
-						name: `# ${category.title}`,
-						url: route('forum.categories.topics.index', { forum_category: category.id }),
-					},
-			  ]
-			: []),
+		{
+			name: `# ${category.title}`,
+			url: route('forum.categories.topics.index', { forum_category: category.id }),
+		},
 		{
 			name: 'Start a thread',
-			url: category
-				? route('forum.categories.topics.create', { forum_category: category.id })
-				: route('forum.topics.create'),
+			url: route('forum.categories.topics.create', { forum_category: category.id }),
 		},
 	];
 

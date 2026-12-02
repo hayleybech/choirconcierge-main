@@ -362,11 +362,11 @@ test('authors manage their content and moderators can edit remove and restore to
     expect($topic->fresh()->trashed())->toBeTrue();
 
     $this->actingAs($otherMember->user)
-        ->post(the_tenant_route('forum.topics.restore', ['forum_topic' => $topic->id]))
+        ->post(the_tenant_route('forum.topics.restoration.store', ['forum_topic' => $topic->id]))
         ->assertForbidden();
 
     $this->actingAs($moderator->user)
-        ->post(the_tenant_route('forum.topics.restore', ['forum_topic' => $topic->id]))
+        ->post(the_tenant_route('forum.topics.restoration.store', ['forum_topic' => $topic->id]))
         ->assertRedirect();
 
     expect($topic->fresh()->trashed())->toBeFalse();
@@ -387,7 +387,7 @@ test('authors manage their content and moderators can edit remove and restore to
     expect($topic->fresh()->trashed())->toBeTrue();
 
     $this->actingAs($moderator->user)
-        ->post(the_tenant_route('forum.topics.restore', ['forum_topic' => $topic->id]))
+        ->post(the_tenant_route('forum.topics.restoration.store', ['forum_topic' => $topic->id]))
         ->assertRedirect();
 
     expect($topic->fresh()->trashed())->toBeFalse();
@@ -433,7 +433,7 @@ test('authors manage their content and moderators can edit remove and restore to
         );
 
     $this->actingAs($moderator->user)
-        ->post(the_tenant_route('forum.replies.restore', ['forum_reply' => $reply->id]))
+        ->post(the_tenant_route('forum.replies.restoration.store', ['forum_reply' => $reply->id]))
         ->assertRedirect();
 
     expect($reply->fresh()->trashed())->toBeFalse();
@@ -445,7 +445,7 @@ test('authors manage their content and moderators can edit remove and restore to
     expect($reply->fresh()->trashed())->toBeTrue();
 
     $this->actingAs($moderator->user)
-        ->post(the_tenant_route('forum.replies.restore', ['forum_reply' => $reply->id]))
+        ->post(the_tenant_route('forum.replies.restoration.store', ['forum_reply' => $reply->id]))
         ->assertRedirect();
 
     expect($reply->fresh()->trashed())->toBeFalse();
@@ -457,11 +457,11 @@ test('only moderators lock and pin topics while locked topics remain readable', 
     $topic = createForumTopic(ForumCategory::factory()->create(), $membership);
 
     $this->actingAs($membership->user)
-        ->put(the_tenant_route('forum.topics.lock', ['forum_topic' => $topic]))
+        ->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $topic]))
         ->assertForbidden();
 
     $this->actingAs($moderator->user)
-        ->put(the_tenant_route('forum.topics.lock', ['forum_topic' => $topic]))
+        ->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $topic]))
         ->assertRedirect();
 
     expect($topic->fresh()->is_locked)->toBeTrue();
@@ -477,10 +477,22 @@ test('only moderators lock and pin topics while locked topics remain readable', 
         ->assertSessionHasErrors('topic');
 
     $this->actingAs($moderator->user)
-        ->put(the_tenant_route('forum.topics.pin', ['forum_topic' => $topic]))
+        ->delete(the_tenant_route('forum.topics.lock.destroy', ['forum_topic' => $topic]))
+        ->assertRedirect();
+
+    expect($topic->fresh()->is_locked)->toBeFalse();
+
+    $this->actingAs($moderator->user)
+        ->put(the_tenant_route('forum.topics.pin.update', ['forum_topic' => $topic]))
         ->assertRedirect();
 
     expect($topic->fresh()->is_pinned)->toBeTrue();
+
+    $this->actingAs($moderator->user)
+        ->delete(the_tenant_route('forum.topics.pin.destroy', ['forum_topic' => $topic]))
+        ->assertRedirect();
+
+    expect($topic->fresh()->is_pinned)->toBeFalse();
 });
 
 test('topic routes do not expose content from another tenant', function () {
@@ -498,10 +510,14 @@ test('topic routes do not expose content from another tenant', function () {
         ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $otherTopic->id]))
         ->assertNotFound();
     $this->actingAs($membership->user)
-        ->put(the_tenant_route('forum.topics.follow', ['forum_topic' => $otherTopic->id]))
+        ->post(the_tenant_route('forum.topics.followed.store', ['forum_topic' => $otherTopic->id]))
         ->assertNotFound();
     $this->actingAs($membership->user)
-        ->post(the_tenant_route('forum.topics.reactions.store', ['forum_topic' => $otherTopic->id]), ['emoji' => '👍'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $otherTopic->id,
+            'emoji' => '👍',
+        ])
         ->assertNotFound();
 });
 
@@ -526,24 +542,76 @@ test('members can add and remove distinct emoji reactions on accessible topics a
     ]);
 
     $this->actingAs($member->user)
-        ->post(the_tenant_route('forum.topics.reactions.store', ['forum_topic' => $topic]), ['emoji' => 'not-an-emoji'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $topic->id,
+            'emoji' => 'not-an-emoji',
+        ])
         ->assertSessionHasErrors('emoji');
 
     $this->actingAs($member->user)
-        ->post(the_tenant_route('forum.topics.reactions.store', ['forum_topic' => $topic]), ['emoji' => '👍'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'unsupported',
+            'target_id' => $topic->id,
+            'emoji' => '👍',
+        ])
+        ->assertSessionHasErrors('target_type');
+
+    $deletedTopic = createForumTopic(ForumCategory::factory()->create(), $member);
+    $deletedTopic->delete();
+
+    $this->actingAs($member->user)
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $deletedTopic->id,
+            'emoji' => '👍',
+        ])
+        ->assertNotFound();
+
+    $this->actingAs($member->user)
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $topic->id,
+            'emoji' => '👍',
+        ])
         ->assertRedirect();
     $this->actingAs($member->user)
-        ->post(the_tenant_route('forum.topics.reactions.store', ['forum_topic' => $topic]), ['emoji' => '👍'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $topic->id,
+            'emoji' => '👍',
+        ])
         ->assertRedirect();
     $this->actingAs($member->user)
-        ->post(the_tenant_route('forum.topics.reactions.store', ['forum_topic' => $topic]), ['emoji' => '❤️'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $topic->id,
+            'emoji' => '❤️',
+        ])
         ->assertRedirect();
     $this->actingAs($otherMember->user)
-        ->post(the_tenant_route('forum.topics.reactions.store', ['forum_topic' => $topic]), ['emoji' => '👍'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $topic->id,
+            'emoji' => '👍',
+        ])
         ->assertRedirect();
     $this->actingAs($otherMember->user)
-        ->post(the_tenant_route('forum.replies.reactions.store', ['forum_reply' => $reply]), ['emoji' => '👍'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'reply',
+            'target_id' => $reply->id,
+            'emoji' => '👍',
+        ])
         ->assertRedirect();
+
+    $memberReaction = $topic->reactions()
+        ->where('membership_id', $member->id)
+        ->where('emoji', '👍')
+        ->firstOrFail();
+    $otherMemberReaction = $topic->reactions()
+        ->where('membership_id', $otherMember->id)
+        ->where('emoji', '👍')
+        ->firstOrFail();
 
     $this->actingAs($member->user)
         ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
@@ -551,19 +619,25 @@ test('members can add and remove distinct emoji reactions on accessible topics a
             ->where('topic.reactions.0.emoji', '👍')
             ->where('topic.reactions.0.count', 2)
             ->where('topic.reactions.0.reacted', true)
+            ->where('topic.reactions.0.reaction_id', $memberReaction->id)
             ->where('replies.0.reactions.0.emoji', '👍')
             ->where('replies.0.reactions.0.reacted', false)
+            ->where('replies.0.reactions.0.reaction_id', null)
         );
 
     $this->actingAs($member->user)
-        ->delete(the_tenant_route('forum.topics.reactions.destroy', ['forum_topic' => $topic]), ['emoji' => '👍'])
+        ->delete(the_tenant_route('forum.reactions.destroy', ['reaction' => $otherMemberReaction]))
+        ->assertNotFound();
+
+    $this->actingAs($member->user)
+        ->delete(the_tenant_route('forum.reactions.destroy', ['reaction' => $memberReaction]))
         ->assertRedirect();
 
     expect($topic->reactions()->where('emoji', '👍')->count())->toBe(1)
         ->and($topic->reactions()->where('emoji', '❤️')->count())->toBe(1);
 });
 
-test('members can follow accessible topics and followed topics exclude inaccessible categories', function () {
+test('members can follow accessible topics and filter the global feed to accessible follows', function () {
     $member = createForumTopicMember();
     $reactor = createForumTopicMember();
     $ensemble = Ensemble::factory()->create();
@@ -574,23 +648,53 @@ test('members can follow accessible topics and followed topics exclude inaccessi
     $restrictedTopic = createForumTopic($restrictedCategory, $member);
 
     $this->actingAs($member->user)
-        ->put(the_tenant_route('forum.topics.follow', ['forum_topic' => $accessibleTopic]))
+        ->post(the_tenant_route('forum.topics.followed.store', ['forum_topic' => $accessibleTopic]))
         ->assertRedirect();
     $this->actingAs($member->user)
-        ->put(the_tenant_route('forum.topics.follow', ['forum_topic' => $accessibleTopic]))
+        ->post(the_tenant_route('forum.topics.followed.store', ['forum_topic' => $accessibleTopic]))
         ->assertRedirect();
+    $accessibleFollow = $member->forumTopicFollows()
+        ->where('forum_topic_id', $accessibleTopic->id)
+        ->firstOrFail();
     $this->actingAs($member->user)
-        ->put(the_tenant_route('forum.topics.follow', ['forum_topic' => $restrictedTopic]))
+        ->post(the_tenant_route('forum.topics.followed.store', ['forum_topic' => $restrictedTopic]))
         ->assertForbidden();
     $this->actingAs($member->user)
-        ->post(the_tenant_route('forum.topics.reactions.store', ['forum_topic' => $restrictedTopic]), ['emoji' => '👍'])
+        ->post(the_tenant_route('forum.reactions.store'), [
+            'target_type' => 'topic',
+            'target_id' => $restrictedTopic->id,
+            'emoji' => '👍',
+        ])
         ->assertForbidden();
 
-    $member->forumTopicFollows()->create(['forum_topic_id' => $restrictedTopic->id]);
+    $restrictedFollow = $member->forumTopicFollows()->create(['forum_topic_id' => $restrictedTopic->id]);
+    $restrictedReaction = $restrictedTopic->reactions()->create([
+        'membership_id' => $member->id,
+        'emoji' => '👀',
+    ]);
 
     $this->actingAs($member->user)
-        ->get(the_tenant_route('forum.following.index'))
-        ->assertRedirect(the_tenant_route('forum.topics.index', ['view' => 'following']));
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $accessibleTopic]))
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topic.is_following', true)
+            ->where('topic.follow_id', $accessibleFollow->id)
+        );
+
+    $this->actingAs($member->user)
+        ->delete(the_tenant_route('forum.topics.followed.destroy', [
+            'forum_topic' => $accessibleTopic,
+            'forum_topic_follow' => $restrictedFollow,
+        ]))
+        ->assertNotFound();
+    $this->actingAs($reactor->user)
+        ->delete(the_tenant_route('forum.topics.followed.destroy', [
+            'forum_topic' => $accessibleTopic,
+            'forum_topic_follow' => $accessibleFollow,
+        ]))
+        ->assertNotFound();
+    $this->actingAs($member->user)
+        ->delete(the_tenant_route('forum.reactions.destroy', ['reaction' => $restrictedReaction]))
+        ->assertForbidden();
 
     $this->actingAs($member->user)
         ->get(the_tenant_route('forum.topics.index') . '?view=following')
@@ -608,7 +712,10 @@ test('members can follow accessible topics and followed topics exclude inaccessi
         );
 
     $this->actingAs($member->user)
-        ->delete(the_tenant_route('forum.topics.unfollow', ['forum_topic' => $accessibleTopic]))
+        ->delete(the_tenant_route('forum.topics.followed.destroy', [
+            'forum_topic' => $accessibleTopic,
+            'forum_topic_follow' => $accessibleFollow,
+        ]))
         ->assertRedirect();
 
     expect($member->followedForumTopics()->where('forum_topic_id', $accessibleTopic->id)->exists())->toBeFalse();
@@ -751,15 +858,7 @@ test('members can open dedicated thread creation pages with the selected channel
     $category = ForumCategory::factory()->create(['title' => 'Announcements']);
 
     $this->actingAs($membership->user)
-        ->get(the_tenant_route('forum.topics.create'))
-        ->assertOk()
-        ->assertInertia(fn(AssertableInertia $page) => $page
-            ->component('Forum/Topics/Create')
-            ->where('category', null)
-            ->has('topicCategories', 1)
-        );
-
-    $this->get(the_tenant_route('forum.categories.topics.create', ['forum_category' => $category]))
+        ->get(the_tenant_route('forum.categories.topics.create', ['forum_category' => $category]))
         ->assertOk()
         ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Create')

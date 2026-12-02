@@ -22,7 +22,7 @@ const Index = ({ categories, canManageCategories, setSidebarOpen }) => {
 			<ForumPageLayout
 				title="Channels"
 				description="Manage discussion channels and their member access."
-				breadcrumbs={[{ name: 'Channels', url: route('forum.channels.index') }]}
+				breadcrumbs={[{ name: 'Channels', url: route('forum.categories.index') }]}
 				actions={actions}
 				flushContent
 				showFilters={false}

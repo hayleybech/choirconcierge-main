@@ -188,10 +188,10 @@ class Navigation
                 'items' => [
                     [
                         'name' => 'Channels',
-                        'route' => 'forum.channels.index',
+                        'route' => 'forum.categories.index',
                         'icon' => 'fa-hashtag',
                         'can' => 'list_forum_categories',
-                        'showAsActiveForRoutes' => ['forum.channels.*'],
+                        'showAsActiveForRoutes' => ['forum.categories.*'],
                     ],
                 ],
             ],
