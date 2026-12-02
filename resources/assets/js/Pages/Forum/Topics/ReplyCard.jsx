@@ -25,7 +25,7 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 
 	return (
 		<article
-			className={`px-5 sm:px-6 py:2 sm:py-4 ${reply.is_deleted ? 'border-dashed bg-gray-50 opacity-75' : ''}`}
+			className={`px-5 sm:px-6 py-3 sm:py-4 ${reply.is_deleted ? 'border-dashed bg-gray-50 opacity-75' : ''}`}
 		>
 			{isEditing ? (
 				<ReplyEditor reply={reply} onCancel={() => setIsEditing(false)} />
@@ -53,7 +53,7 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 							<Prose content={reply.body_html} className="mt-3 text-sm text-gray-800" />
 						</div>
 					</div>
-					<div className="mt-2 flex flex-col gap-3 pt-3 md:flex-row md:items-center md:justify-between">
+					<div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 						{!reply.is_deleted && (
 							<ReactionBar targetType="replies" targetId={reply.id} reactions={reply.reactions} />
 						)}

@@ -6,6 +6,12 @@ vi.mock('./MemberLink', () => ({
 	default: ({ children, membershipId }) => <a href={`/members/${membershipId}`}>{children}</a>,
 }));
 
+vi.mock('../../hooks/useRoute', () => ({
+	default: () => ({
+		route: (name, params) => `/${name}/${params.forum_category}`,
+	}),
+}));
+
 describe('ChannelSidebar', () => {
 	it('shows the channel access overview and available members', () => {
 		render(
@@ -23,8 +29,10 @@ describe('ChannelSidebar', () => {
 		const overview = screen.getByRole('region', { name: 'Channel overview' });
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
-		expect(within(overview).getByText('Announcements')).toBeTruthy();
 		expect(within(overview).getByText('Sopranos')).toBeTruthy();
+		expect(within(overview).getByRole('link', { name: 'Announcements' }).getAttribute('href')).toBe(
+			'/forum.categories.topics.index/8'
+		);
 		expect(
 			within(members)
 				.getByRole('link', { name: 'Alex Singer' })

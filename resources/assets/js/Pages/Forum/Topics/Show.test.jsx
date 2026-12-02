@@ -1,7 +1,13 @@
 import React from 'react';
 import { router } from '@inertiajs/react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, vi } from 'vitest';
+import { useMediaQuery } from 'react-responsive';
 import Show from './Show';
+
+vi.mock('react-responsive', () => ({
+	useMediaQuery: vi.fn(),
+}));
 
 vi.mock('@inertiajs/react', () => ({
 	Link: ({ children, ...props }) => <a {...props}>{children}</a>,
@@ -64,10 +70,10 @@ vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({
 		route: (name, params) =>
 			`/${name}${params?.forum_topic ? `/${params.forum_topic}` : ''}${
+				params?.forum_category ? `/${params.forum_category}` : ''
+			}${
 				params?.forum_topic_follow ? `/${params.forum_topic_follow}` : ''
-			}${params?.reaction ? `/${params.reaction}` : ''}${
-				params?.singer ? `/${params.singer}` : ''
-			}`,
+			}${params?.reaction ? `/${params.reaction}` : ''}${params?.singer ? `/${params.singer}` : ''}`,
 	}),
 }));
 vi.mock('../ChannelBadge', () => ({ default: ({ name }) => <span>#{name}</span> }));
@@ -84,12 +90,12 @@ const createProps = overrides => ({
 		author_name: 'Thread author',
 		author_membership_id: 10,
 		author_avatar_url: '/author.jpg',
-				is_pinned: true,
-				is_locked: false,
-				is_deleted: false,
-				is_following: false,
-				follow_id: null,
-				can_edit: true,
+		is_pinned: true,
+		is_locked: false,
+		is_deleted: false,
+		is_following: false,
+		follow_id: null,
+		can_edit: true,
 		reactions: [],
 	},
 	replies: [
@@ -113,6 +119,10 @@ const createProps = overrides => ({
 });
 
 describe('Forum thread show page', () => {
+	beforeEach(() => {
+		useMediaQuery.mockReturnValue(true);
+	});
+
 	it('shows channel overview and members in the thread sidebar', () => {
 		render(
 			<Show
@@ -132,7 +142,61 @@ describe('Forum thread show page', () => {
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
 		expect(within(overview).getByText('Sopranos')).toBeTruthy();
+		expect(within(overview).getByRole('link', { name: 'Announcements' }).getAttribute('href')).toBe(
+			'/forum.categories.topics.index/8'
+		);
 		expect(within(members).getByRole('link', { name: 'Thread author' })).toBeTruthy();
+	});
+
+	it('uses separate sidebar sections without a desktop replies heading', () => {
+		render(<Show {...createProps()} />);
+
+		expect(screen.queryByRole('tab')).toBeNull();
+		expect(screen.getByRole('region', { name: 'Channel overview' })).toBeTruthy();
+		expect(screen.getByRole('region', { name: 'Channel members' })).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Channel overview' })).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Channel members' })).toBeTruthy();
+		expect(screen.queryByRole('heading', { name: 'Replies' })).toBeNull();
+	});
+
+	it('shows replies and a combined channel overview as mobile tabs', () => {
+		useMediaQuery.mockReturnValue(false);
+		render(
+			<Show
+				{...createProps({
+					category: {
+						id: 8,
+						title: 'Announcements',
+						is_choir_wide: false,
+						ensembles: [{ id: 2, name: 'Sopranos' }],
+						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
+					},
+				})}
+			/>
+		);
+
+		const tabs = screen.getAllByRole('tab');
+		expect(tabs.map(tab => tab.textContent)).toEqual(['Replies', 'Channel overview']);
+		expect(screen.getByRole('link', { name: 'Reply author' })).toBeTruthy();
+		expect(screen.queryByRole('region', { name: 'Channel overview' })).toBeNull();
+
+		fireEvent.click(tabs[1]);
+		expect(screen.getByRole('region', { name: 'Channel overview' })).toBeTruthy();
+		expect(screen.getByRole('region', { name: 'Channel members' })).toBeTruthy();
+		expect(screen.getByText('Sopranos')).toBeTruthy();
+		expect(
+			within(screen.getByRole('region', { name: 'Channel members' })).getByRole('link', {
+				name: 'Thread author',
+			})
+		).toBeTruthy();
+	});
+
+	it('keeps the replies tab when a thread has no channel', () => {
+		useMediaQuery.mockReturnValue(false);
+		render(<Show {...createProps({ category: { id: null, title: null } })} />);
+
+		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Replies']);
+		expect(screen.getByRole('link', { name: 'Reply author' })).toBeTruthy();
 	});
 
 	it('uses the rich text input when composing a reply', () => {

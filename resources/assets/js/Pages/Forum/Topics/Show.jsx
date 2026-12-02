@@ -24,6 +24,7 @@ import {
 } from '../../../components/PageHeader/PageHeader';
 import PageTopBar, { PageActionsMenu, PageTopNavigation } from '../../../components/PageTopBar';
 import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
+import SectionLayout from '../../../components/SectionLayout';
 import ChannelSidebar from '../ChannelSidebar';
 
 const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen }) => {
@@ -66,12 +67,12 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 						forum_topic_follow: topic.follow_id,
 					}),
 					{ preserveScroll: true }
-				)
+			  )
 			: router.post(
 					route('forum.topics.followed.store', { forum_topic: topic.id }),
 					{},
 					{ preserveScroll: true }
-				);
+			  );
 	const actions = [
 		...(topic.can_edit && !topic.is_deleted
 			? [
@@ -226,64 +227,117 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 			</PageHeader>
 
 			<main className="min-h-0 flex-1 bg-gray-100">
-				<div
-					className={`grid w-full max-w-screen-2xl grid-cols-1 items-stretch ${
-						category?.id ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''
-					}`}
-				>
-					<div className="w-full min-w-0 space-y-8 bg-gray-50">
-						<section>
-							{rootReplies.map(reply => {
-								const nestedReplies = replies.filter(nestedReply => nestedReply.parent_id === reply.id);
+				<SectionLayout
+					layout={{
+						className: `grid h-full min-h-0 w-full max-w-screen-2xl grid-cols-1 items-stretch ${
+							category?.id ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''
+						}`,
+						columns: [
+							{ id: 'main', className: 'min-w-0' },
+							...(category?.id
+								? [
+										{
+											id: 'sidebar',
+											className:
+												'flex min-h-0 flex-col divide-y divide-gray-200 border-l border-t border-gray-100 bg-white',
+										},
+								  ]
+								: []),
+						],
+					}}
+					sections={[
+						{
+							id: 'replies',
+							column: 'main',
+							title: 'Replies',
+							hideTitleOnDesktop: true,
+							content: (
+								<div className="w-full min-w-0 space-y-8 bg-gray-50">
+									<section>
+										{rootReplies.map(reply => {
+											const nestedReplies = replies.filter(
+												nestedReply => nestedReply.parent_id === reply.id
+											);
 
-								return (
-									<div key={reply.id}>
-										<ReplyCard
-											reply={reply}
-											canModerate={canModerate}
-											onReply={() => setReplyTo(reply.id)}
-										/>
-										{replyTo === reply.id && canReply && (
-											<ReplyComposer
-												topicId={topic.id}
-												parentId={reply.id}
-												onCancel={() => setReplyTo(null)}
-											/>
-										)}
-										{nestedReplies.length > 0 && (
-											<div className="ml-2 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-5">
-												{nestedReplies.map(nestedReply => (
+											return (
+												<div key={reply.id}>
 													<ReplyCard
-														key={nestedReply.id}
-														reply={nestedReply}
+														reply={reply}
 														canModerate={canModerate}
+														onReply={() => setReplyTo(reply.id)}
 													/>
-												))}
+													{replyTo === reply.id && canReply && (
+														<ReplyComposer
+															topicId={topic.id}
+															parentId={reply.id}
+															onCancel={() => setReplyTo(null)}
+														/>
+													)}
+													{nestedReplies.length > 0 && (
+														<div className="ml-2 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-5">
+															{nestedReplies.map(nestedReply => (
+																<ReplyCard
+																	key={nestedReply.id}
+																	reply={nestedReply}
+																	canModerate={canModerate}
+																/>
+															))}
+														</div>
+													)}
+												</div>
+											);
+										})}
+										{rootReplies.length === 0 && !topic.is_locked && (
+											<div className="rounded-lg m-4 border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
+												No replies yet. Start the conversation below.
 											</div>
 										)}
-									</div>
-								);
-							})}
-							{rootReplies.length === 0 && !topic.is_locked && (
-								<div className="rounded-lg m-4 border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-600">
-									No replies yet. Start the conversation below.
-								</div>
-							)}
-						</section>
+									</section>
 
-						{canReply && !replyTo && <ReplyComposer topicId={topic.id} parentId={null} />}
-						{!canReply && topic.is_locked && (
-							<p className="m-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-								This thread is locked.
-							</p>
-						)}
-					</div>
-					{category?.id && (
-						<aside className="space-y-5 border-l border-t border-gray-100 bg-white p-4">
-							<ChannelSidebar category={category} />
-						</aside>
-					)}
-				</div>
+									{canReply && !replyTo && <ReplyComposer topicId={topic.id} parentId={null} />}
+									{!canReply && topic.is_locked && (
+										<p className="m-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+											This thread is locked.
+										</p>
+									)}
+								</div>
+							),
+						},
+						...(category?.id
+							? [
+									{
+										id: 'channel-overview',
+										column: 'sidebar',
+										title: 'Channel overview',
+										headerHorizontalPadding: 'px-4',
+										content: (
+											<div className="p-4">
+												<ChannelSidebar category={category} section="overview" />
+											</div>
+										),
+										mobileContent: (
+											<div className="p-4">
+												<ChannelSidebar category={category} section="mobile" />
+											</div>
+										),
+									},
+									{
+										id: 'channel-members',
+										column: 'sidebar',
+										title: 'Channel members',
+										headerHorizontalPadding: 'px-4',
+										className: 'flex min-h-0 flex-1 flex-col',
+										showOnMobile: false,
+										content: (
+											<div className="flex min-h-0 flex-1 flex-col p-4">
+												<ChannelSidebar category={category} section="members" />
+											</div>
+										),
+									},
+							  ]
+							: []),
+					]}
+				/>
 			</main>
 		</>
 	);

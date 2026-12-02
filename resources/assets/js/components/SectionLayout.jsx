@@ -11,7 +11,7 @@ const SectionHeader = ({ section, mobile = false }) => {
 	return (
 		<div
 			className={`${
-				mobile ? 'px-4' : 'px-8'
+				section.headerHorizontalPadding ?? (mobile ? 'px-4' : 'px-8')
 			} py-2 bg-gray-100 border-b border-gray-200 flex gap-2 justify-between`}
 		>
 			<h3 className="font-semibold text-gray-700">{section.title}</h3>
@@ -69,7 +69,7 @@ const SectionLayout = ({ sections, layout }) => {
 					{mobileSections.map(section => (
 						<Tab.Panel key={section.id}>
 							<SectionHeader section={section} mobile />
-							{section.content}
+							{section.mobileContent ?? section.content}
 						</Tab.Panel>
 					))}
 				</Tab.Panels>
