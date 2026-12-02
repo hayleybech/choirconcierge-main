@@ -23,6 +23,7 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventTypeController;
 use App\Http\Controllers\FollowedTopicController;
 use App\Http\Controllers\ForumCategoryController;
+use App\Http\Controllers\ForumCategoryAudiencePreviewController;
 use App\Http\Controllers\ForumReactionController;
 use App\Http\Controllers\ForumReplyController;
 use App\Http\Controllers\ForumTopicController;
@@ -303,6 +304,8 @@ Route::middleware([
 
             // Discussions module
             Route::prefix('forum')->name('forum.')->group(function () {
+                Route::post('categories/member-preview', ForumCategoryAudiencePreviewController::class)
+                    ->name('categories.member-preview');
                 Route::resource('categories', ForumCategoryController::class)
                     ->except(['show'])
                     ->parameters(['categories' => 'forum_category']);

@@ -1,5 +1,7 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
+import Badge from '../../components/Badge';
+import VoicePartTag from '../../components/VoicePartTag';
 import useRoute from '../../hooks/useRoute';
 import ChannelName from './ChannelName';
 import MemberLink from './MemberLink';
@@ -11,8 +13,11 @@ const ChannelSidebar = ({ category, section }) => {
 		return null;
 	}
 
-	const ensembles = category.ensembles ?? [];
-	const members = category.members ?? [];
+	const members = [...(category.members ?? [])].sort(
+		(firstMember, secondMember) => Number(Boolean(secondMember.is_moderator)) - Number(Boolean(firstMember.is_moderator))
+	);
+	const availableFilters = category.available_filters ?? [];
+	const availableToAll = category.available_to_all ?? category.is_choir_wide;
 
 	const overview = (
 		<section aria-label="Channel overview">
@@ -23,22 +28,25 @@ const ChannelSidebar = ({ category, section }) => {
 				<ChannelName name={category.title} />
 			</Link>
 			{category.description && <p className="mt-2 text-sm text-gray-600">{category.description}</p>}
-			{category.is_choir_wide ? (
-				<p className="mt-2 text-sm text-gray-600">Available to all active choir members.</p>
-			) : (
-				<div className="mt-2">
-					<p className="text-sm text-gray-600">Available to selected ensembles:</p>
-					{ensembles.length > 0 ? (
-						<ul className="mt-2 list-inside list-disc space-y-1 text-sm text-gray-700">
-							{ensembles.map(ensemble => (
-								<li key={ensemble.id}>{ensemble.name}</li>
-							))}
-						</ul>
-					) : (
-						<p className="mt-2 text-sm text-gray-500">No active ensembles have access.</p>
-					)}
-				</div>
-			)}
+			<div className="mt-2">
+				<p className="text-sm font-medium text-gray-700">Available to:</p>
+				{availableToAll ? (
+					<p className="mt-1 text-sm text-gray-600">All active singers</p>
+				) : availableFilters.length > 0 ? (
+					<ul className="mt-2 flex flex-wrap gap-1">
+						{availableFilters.map(filter => (
+							<li
+								key={filter.id}
+								className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-800"
+							>
+								{filter.label}
+							</li>
+						))}
+					</ul>
+				) : (
+					<p className="mt-1 text-sm text-gray-500">No active singers match the selected filters.</p>
+				)}
+			</div>
 		</section>
 	);
 	const channelMembers = (
@@ -71,9 +79,35 @@ const ChannelSidebar = ({ category, section }) => {
 									{member.name.charAt(0).toUpperCase()}
 								</span>
 							)}
-							<MemberLink membershipId={member.id} className="truncate text-sm font-medium">
-								{member.name}
-							</MemberLink>
+							<div className="min-w-0 flex-1">
+								<div className="flex flex-wrap items-center gap-1">
+									<MemberLink membershipId={member.id} className="truncate text-sm font-medium">
+										{member.name}
+									</MemberLink>
+									{member.is_moderator && (
+										<span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800">
+											Channel Moderator
+										</span>
+									)}
+								</div>
+								{((member.voice_parts?.length ?? 0) > 0 || (member.roles?.length ?? 0) > 0) && (
+									<div className="mt-1 flex flex-wrap items-center gap-1">
+										{member.voice_parts?.map(voicePart => (
+											<VoicePartTag
+												key={voicePart.id ?? voicePart.title}
+												title={voicePart.title}
+												colour={voicePart.colour}
+												compact
+											/>
+										))}
+										{member.roles?.map(role => (
+											<Badge key={role.id} compact>
+												{role.name}
+											</Badge>
+										))}
+									</div>
+								)}
+							</div>
 						</li>
 					))}
 				</ul>

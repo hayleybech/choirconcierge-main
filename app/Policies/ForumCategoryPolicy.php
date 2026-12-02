@@ -5,9 +5,14 @@ namespace App\Policies;
 use App\Enums\SingerStatus;
 use App\Models\ForumCategory;
 use App\Models\User;
+use App\Services\ForumCategoryAudience;
 
 class ForumCategoryPolicy
 {
+    public function __construct(private ForumCategoryAudience $audience)
+    {
+    }
+
     public function before(User $user, string $ability): ?bool
     {
         $membership = $user->membership;
@@ -22,6 +27,7 @@ class ForumCategoryPolicy
 
         return null;
     }
+
     /**
      * Determine whether the user can view any models.
      */
@@ -35,13 +41,8 @@ class ForumCategoryPolicy
      */
     public function view(User $user, ForumCategory $forumCategory): bool
     {
-        if ($forumCategory->is_choir_wide) {
-            return true;
-        }
-
-        $ensembleIds = $user->membership->enrolments->pluck('ensemble_id');
-
-        return $forumCategory->ensembles()->whereIn('ensembles.id', $ensembleIds)->exists();
+        return $forumCategory->moderators()->where('users.id', $user->getKey())->exists()
+            || $this->audience->includesMember($forumCategory, $user);
     }
 
     /**

@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Ensemble;
 use App\Models\ForumCategory;
+use App\Models\Role;
+use App\Models\VoicePart;
+use App\Services\ForumCategoryAudience;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -55,12 +58,20 @@ class ForumCategoryController extends Controller
     {
         return Inertia::render('Forum/Channels/Create', [
             'ensembles' => Ensemble::query()->orderBy('name')->get(['id', 'name'])->values(),
+            'roles' => Role::query()->where('name', '!=', 'User')->orderBy('name')->get(['id', 'name'])->values(),
+            'voiceParts' => VoicePart::query()->orderBy('title')->get(['id', 'title', 'colour'])->values(),
         ]);
     }
 
     public function edit(ForumCategory $forum_category): Response
     {
-        $forum_category->load('ensembles:id,name');
+        $forum_category->load([
+            'ensembles:id,name',
+            'member_users',
+            'member_roles',
+            'member_voice_parts',
+            'moderators',
+        ]);
 
         return Inertia::render('Forum/Channels/Edit', [
             'category' => [
@@ -72,35 +83,49 @@ class ForumCategoryController extends Controller
                     'id' => $ensemble->id,
                     'name' => $ensemble->name,
                 ]),
+                'member_users' => $forum_category->member_users,
+                'member_roles' => $forum_category->member_roles,
+                'member_voice_parts' => $forum_category->member_voice_parts,
+                'moderators' => $forum_category->moderators,
             ],
             'ensembles' => Ensemble::query()->orderBy('name')->get(['id', 'name'])->values(),
+            'roles' => Role::query()->where('name', '!=', 'User')->orderBy('name')->get(['id', 'name'])->values(),
+            'voiceParts' => VoicePart::query()->orderBy('title')->get(['id', 'title', 'colour'])->values(),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, ForumCategoryAudience $audience): RedirectResponse
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules($audience));
         $ensembleIds = collect($data['ensemble_ids'] ?? []);
-        $category = ForumCategory::create([
-            'title' => $data['title'],
-            'description' => $data['description'] ?? null,
-            'is_choir_wide' => $ensembleIds->isEmpty(),
-        ]);
-        $category->ensembles()->sync($ensembleIds->all());
+
+        DB::transaction(function () use ($data, $ensembleIds): void {
+            $category = ForumCategory::create([
+                'title' => $data['title'],
+                'description' => $data['description'] ?? null,
+                'is_choir_wide' => $ensembleIds->isEmpty(),
+            ]);
+            $category->ensembles()->sync($ensembleIds->all());
+            $this->syncAudience($category, $data);
+        });
 
         return redirect()->route('forum.categories.index')->with(['status' => 'Forum category created.']);
     }
 
-    public function update(Request $request, ForumCategory $forum_category): RedirectResponse
+    public function update(Request $request, ForumCategory $forum_category, ForumCategoryAudience $audience): RedirectResponse
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules($audience));
         $ensembleIds = collect($data['ensemble_ids'] ?? []);
-        $forum_category->update([
-            'title' => $data['title'],
-            'description' => $data['description'] ?? null,
-            'is_choir_wide' => $ensembleIds->isEmpty(),
-        ]);
-        $forum_category->ensembles()->sync($ensembleIds->all());
+
+        DB::transaction(function () use ($data, $ensembleIds, $forum_category): void {
+            $forum_category->update([
+                'title' => $data['title'],
+                'description' => $data['description'] ?? null,
+                'is_choir_wide' => $ensembleIds->isEmpty(),
+            ]);
+            $forum_category->ensembles()->sync($ensembleIds->all());
+            $this->syncAudience($forum_category, $data);
+        });
 
         return redirect()->route('forum.categories.index')->with(['status' => 'Forum category saved.']);
     }
@@ -119,17 +144,26 @@ class ForumCategoryController extends Controller
     /**
      * @return array<string, array<int, mixed>>
      */
-    private function rules(): array
+    private function rules(ForumCategoryAudience $audience): array
     {
         return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'ensemble_ids' => ['sometimes', 'array'],
-            'ensemble_ids.*' => [
-                'integer',
-                Rule::exists('ensembles', 'id')->where('tenant_id', tenant('id')),
-            ],
+            ...$audience->validationRules(),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function syncAudience(ForumCategory $category, array $data): void
+    {
+        $category->syncAudience([
+            'member_singer_ids' => $data['member_singer_ids'] ?? [],
+            'member_role_ids' => $data['member_role_ids'] ?? [],
+            'member_voice_part_ids' => $data['member_voice_part_ids'] ?? [],
+            'moderator_ids' => $data['moderator_ids'] ?? [],
+        ]);
     }
 
 }

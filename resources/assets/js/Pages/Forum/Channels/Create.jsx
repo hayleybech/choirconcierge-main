@@ -13,7 +13,7 @@ import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 import CategoryForm from '../CategoryForm';
 
-const Create = ({ ensembles, setSidebarOpen }) => {
+const Create = ({ ensembles, roles, voiceParts, setSidebarOpen }) => {
 	const { route } = useRoute();
 	const breadcrumbs = [
 		{ name: 'Channels', url: route('forum.categories.index') },
@@ -37,7 +37,7 @@ const Create = ({ ensembles, setSidebarOpen }) => {
 					</PageHeaderTitleRow>
 				</PageHeaderContent>
 			</PageHeader>
-			<CategoryForm ensembles={ensembles} />
+			<CategoryForm ensembles={ensembles} roles={roles} voiceParts={voiceParts} />
 		</>
 	);
 };

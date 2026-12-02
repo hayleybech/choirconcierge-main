@@ -2,18 +2,21 @@
 
 namespace App\Models;
 
+use App\Models\Traits\SyncsPolymorphicRelationships;
+use App\Services\ForumCategoryAudience;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
 
 class ForumCategory extends Model
 {
     /** @use HasFactory<\Database\Factories\ForumCategoryFactory> */
-    use BelongsToTenant, HasFactory, SoftDeletes;
+    use BelongsToTenant, HasFactory, SoftDeletes, SyncsPolymorphicRelationships;
 
     protected $guarded = [];
 
@@ -35,17 +38,54 @@ class ForumCategory extends Model
         return $this->hasMany(ForumTopic::class);
     }
 
+    public function members(): HasMany
+    {
+        return $this->hasMany(ForumCategoryMember::class);
+    }
+
+    public function member_users(): MorphToMany
+    {
+        return $this->morphedByMany(User::class, 'memberable', 'forum_category_members', 'forum_category_id');
+    }
+
+    public function member_roles(): MorphToMany
+    {
+        return $this->morphedByMany(Role::class, 'memberable', 'forum_category_members', 'forum_category_id');
+    }
+
+    public function member_voice_parts(): MorphToMany
+    {
+        return $this->morphedByMany(VoicePart::class, 'memberable', 'forum_category_members', 'forum_category_id');
+    }
+
+    public function moderators(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'forum_category_moderators', 'forum_category_id', 'user_id')
+            ->using(ForumCategoryModerator::class)
+            ->withTimestamps();
+    }
+
+    /**
+     * @param array{
+     *     member_singer_ids: array<int, int|string>,
+     *     member_role_ids: array<int, int|string>,
+     *     member_voice_part_ids: array<int, int|string>,
+     *     moderator_ids: array<int, int|string>
+     * } $targets
+     */
+    public function syncAudience(array $targets): void
+    {
+        $this->syncPolymorphicMany(ForumCategoryMember::class, 'members', 'memberable', 'forum_category_id', [
+            User::class => $targets['member_singer_ids'],
+            Role::class => $targets['member_role_ids'],
+            VoicePart::class => $targets['member_voice_part_ids'],
+        ]);
+
+        $this->moderators()->sync($targets['moderator_ids']);
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        if ($user->isSuperAdmin || $user->membership->hasRole('Admin')) {
-            return $query;
-        }
-
-        $ensembleIds = $user->membership->enrolments->pluck('ensemble_id');
-
-        return $query->where(function (Builder $query) use ($ensembleIds) {
-            $query->where('is_choir_wide', true)
-                ->orWhereHas('ensembles', fn (Builder $query) => $query->whereIn('ensembles.id', $ensembleIds));
-        });
+        return app(ForumCategoryAudience::class)->visibleCategoriesTo($query, $user);
     }
 }

@@ -5,7 +5,7 @@ import axios from 'axios';
 import Badge from "../Badge";
 import useRoute from "../../hooks/useRoute";
  
-const SingerSelect = ({ defaultValue, updateFn, multiple = false }) => {
+const SingerSelect = ({ defaultValue, updateFn, multiple = false, ariaLabel }) => {
     const { route } = useRoute();
 
     const load = (inputValue) => axios
@@ -21,7 +21,8 @@ const SingerSelect = ({ defaultValue, updateFn, multiple = false }) => {
                 components={{ SingleValue, MultiValueLabel, Option }}
                 isMulti={multiple}
                 defaultValue={defaultValue}
-                onChange={option => multiple ? updateFn(option.map(item => item.value)) : updateFn(option.value)}
+                aria-label={ariaLabel}
+                onChange={option => multiple ? updateFn((option ?? []).map(item => item.value)) : updateFn(option?.value ?? null)}
                 placeholder="Start typing..."
             />
         </div>

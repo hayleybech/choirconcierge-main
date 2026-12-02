@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\SingerStatus;
+use App\Models\Enrolment;
 use App\Models\Ensemble;
 use App\Models\ForumCategory;
 use App\Models\ForumReaction;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use App\Models\Membership;
+use App\Models\Role;
 use App\Models\User;
+use App\Models\VoicePart;
+use App\Services\ForumCategoryAudience;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
@@ -327,28 +330,61 @@ class ForumTopicController extends Controller
      *     description: string|null,
      *     is_choir_wide: bool,
      *     ensembles: array<int, array{id: int, name: string}>,
-     *     members: array<int, array{id: int, name: string, avatar_url: string|null}>
+     *     available_to_all: bool,
+     *     available_filters: array<int, array{id: string, label: string}>,
+     *     members: array<int, array{id: int, name: string, avatar_url: string|null, is_moderator: bool, roles: array<int, array{id: int, name: string}>, voice_parts: array<int, array{id: int|null, title: string, colour: string|null}>}>
      * }
      */
     private function categorySidebarData(ForumCategory $category): array
     {
-        $category->loadMissing('ensembles');
-        $ensembleIds = $category->ensembles->modelKeys();
-        $members = Membership::query()
-            ->with('user')
-            ->whereHas('status', fn(EloquentBuilder $query): EloquentBuilder => $query
-                ->where('status', SingerStatus::MEMBERS->value))
-            ->whereHas('user')
-            ->when(!$category->is_choir_wide, fn(EloquentBuilder $query): EloquentBuilder => $query
-                ->whereHas('enrolments', fn(EloquentBuilder $query): EloquentBuilder => $query
-                    ->whereIn('ensemble_id', $ensembleIds)))
-            ->get()
+        $category->loadMissing(['ensembles', 'member_users', 'member_roles', 'member_voice_parts', 'moderators']);
+        $hasMemberTargets = $category->members()->exists();
+        $moderatorUserIds = collect($category->moderators->modelKeys());
+        $availableFilters = collect()
+            ->when(! $category->is_choir_wide, fn(Collection $filters): Collection => $filters->concat(
+                $category->ensembles->map(fn(Ensemble $ensemble): array => [
+                    'id' => 'ensemble-' . $ensemble->id,
+                    'label' => 'Ensemble: ' . $ensemble->name,
+                ])
+            ))
+            ->concat($category->member_users->map(fn(User $user): array => [
+                'id' => 'singer-' . $user->id,
+                'label' => 'Singer: ' . $user->name,
+            ]))
+            ->concat($category->member_roles->map(fn(Role $role): array => [
+                'id' => 'role-' . $role->id,
+                'label' => 'Role: ' . $role->name,
+            ]))
+            ->concat($category->member_voice_parts->map(fn(VoicePart $voicePart): array => [
+                'id' => 'voice-part-' . $voicePart->id,
+                'label' => 'Voice part: ' . $voicePart->title,
+            ]))
+            ->values()
+            ->all();
+        $members = app(ForumCategoryAudience::class)->membersForCategory($category)
             ->map(fn(Membership $membership): array => [
                 'id' => $membership->id,
                 'name' => $membership->user?->name ?? 'Former member',
                 'avatar_url' => $membership->user?->avatar_url,
+                'is_moderator' => $moderatorUserIds->contains($membership->user_id),
+                'roles' => $membership->roles
+                    ->map(fn(Role $role): array => [
+                        'id' => $role->id,
+                        'name' => $role->name,
+                    ])
+                    ->values()
+                    ->all(),
+                'voice_parts' => $membership->enrolments
+                    ->map(fn(Enrolment $enrolment): VoicePart => $enrolment->voice_part)
+                    ->unique('id')
+                    ->map(fn(VoicePart $voicePart): array => [
+                        'id' => $voicePart->id,
+                        'title' => $voicePart->title,
+                        'colour' => $voicePart->colour,
+                    ])
+                    ->values()
+                    ->all(),
             ])
-            ->sortBy('name')
             ->values()
             ->all();
 
@@ -357,6 +393,8 @@ class ForumTopicController extends Controller
             'title' => $category->title,
             'description' => $category->description,
             'is_choir_wide' => $category->is_choir_wide,
+            'available_to_all' => $category->is_choir_wide && ! $hasMemberTargets,
+            'available_filters' => $availableFilters,
             'ensembles' => $category->ensembles
                 ->map(fn(Ensemble $ensemble): array => [
                     'id' => $ensemble->id,

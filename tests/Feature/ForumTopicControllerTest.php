@@ -40,6 +40,9 @@ test('channel pages include overview details and only active members with access
     $member = createForumTopicMember();
     $otherMember = createForumTopicMember();
     $inactiveMember = createForumTopicMember();
+    $moderator = createForumTopicMember();
+    $targetRole = Role::create(['name' => 'Channel singer', 'abilities' => []]);
+    $voicePart = VoicePart::factory()->create(['title' => 'Alto']);
     $channelEnsemble = Ensemble::factory()->create(['name' => 'Sopranos']);
     $otherEnsemble = Ensemble::factory()->create(['name' => 'Tenors']);
     $category = ForumCategory::create([
@@ -51,7 +54,7 @@ test('channel pages include overview details and only active members with access
 
     $member->enrolments()->create([
         'ensemble_id' => $channelEnsemble->id,
-        'voice_part_id' => VoicePart::factory()->create()->id,
+        'voice_part_id' => $voicePart->id,
     ]);
     $otherMember->enrolments()->create([
         'ensemble_id' => $otherEnsemble->id,
@@ -62,6 +65,13 @@ test('channel pages include overview details and only active members with access
         'voice_part_id' => VoicePart::factory()->create()->id,
     ]);
     $inactiveMember->statuses()->create(['status' => SingerStatus::INACTIVE_MEMBERS->value]);
+    $member->roles()->attach($targetRole);
+    $category->syncAudience([
+        'member_singer_ids' => [],
+        'member_role_ids' => [$targetRole->id],
+        'member_voice_part_ids' => [$voicePart->id],
+        'moderator_ids' => [$moderator->user_id],
+    ]);
 
     $this->actingAs($member->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
@@ -69,8 +79,16 @@ test('channel pages include overview details and only active members with access
         ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('category.is_choir_wide', false)
             ->where('category.ensembles.0.name', 'Sopranos')
-            ->has('category.members', 1)
-            ->where('category.members.0.id', $member->id)
+            ->where('category.available_to_all', false)
+            ->where('category.available_filters.0.label', 'Ensemble: Sopranos')
+            ->where('category.available_filters.1.label', 'Role: Channel singer')
+            ->where('category.available_filters.2.label', 'Voice part: Alto')
+            ->has('category.members', 2)
+            ->where('category.members.0.id', $moderator->id)
+            ->where('category.members.0.is_moderator', true)
+            ->where('category.members.1.id', $member->id)
+            ->where('category.members.1.roles.1.name', 'Channel singer')
+            ->where('category.members.1.voice_parts.0.title', 'Alto')
         );
 
     $this->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
@@ -78,8 +96,32 @@ test('channel pages include overview details and only active members with access
         ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('category.is_choir_wide', false)
             ->where('category.ensembles.0.name', 'Sopranos')
-            ->has('category.members', 1)
-            ->where('category.members.0.id', $member->id)
+            ->where('category.available_to_all', false)
+            ->where('category.available_filters.0.label', 'Ensemble: Sopranos')
+            ->has('category.members', 2)
+            ->where('category.members.0.id', $moderator->id)
+            ->where('category.members.1.id', $member->id)
+        );
+});
+
+test('unassigned channels show all active singers in the sidebar', function () {
+    $member = createForumTopicMember();
+    $otherMember = createForumTopicMember();
+    $inactiveMember = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $inactiveMember->statuses()->create(['status' => SingerStatus::INACTIVE_MEMBERS->value]);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('category.available_to_all', true)
+            ->where('category.available_filters', [])
+            ->where('category.members', fn($members): bool => collect($members)->pluck('id')->sort()->values()->all()
+                === Membership::query()->active()->orderBy('id')->pluck('id')->all()
+                && collect($members)->pluck('id')->contains($member->id)
+                && collect($members)->pluck('id')->contains($otherMember->id)
+                && ! collect($members)->pluck('id')->contains($inactiveMember->id))
         );
 });
 
@@ -340,8 +382,15 @@ test('members can reply one level deep but cannot reply to a nested reply', func
 test('authors manage their content and moderators can edit remove and restore topics and replies', function () {
     $author = createForumTopicMember();
     $otherMember = createForumTopicMember();
-    $moderator = createForumTopicMember(['forum_moderate']);
-    $topic = createForumTopic(ForumCategory::factory()->create(), $author);
+    $moderator = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $category->syncAudience([
+        'member_singer_ids' => [],
+        'member_role_ids' => [],
+        'member_voice_part_ids' => [],
+        'moderator_ids' => [$moderator->user_id],
+    ]);
+    $topic = createForumTopic($category, $author);
 
     $this->actingAs($otherMember->user)
         ->put(the_tenant_route('forum.topics.update', ['forum_topic' => $topic]), [
@@ -457,8 +506,15 @@ test('authors manage their content and moderators can edit remove and restore to
 
 test('only moderators lock and pin topics while locked topics remain readable', function () {
     $membership = createForumTopicMember();
-    $moderator = createForumTopicMember(['forum_moderate']);
-    $topic = createForumTopic(ForumCategory::factory()->create(), $membership);
+    $moderator = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $category->syncAudience([
+        'member_singer_ids' => [],
+        'member_role_ids' => [],
+        'member_voice_part_ids' => [],
+        'moderator_ids' => [$moderator->user_id],
+    ]);
+    $topic = createForumTopic($category, $membership);
 
     $this->actingAs($membership->user)
         ->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $topic]))
@@ -497,6 +553,94 @@ test('only moderators lock and pin topics while locked topics remain readable', 
         ->assertRedirect();
 
     expect($topic->fresh()->is_pinned)->toBeFalse();
+});
+
+test('channels without assigned moderators reserve moderation for the Admin role', function () {
+    $author = createForumTopicMember();
+    $moderatorRole = createForumTopicMember(['forum_moderate']);
+    $admin = createForumTopicMember();
+    $admin->roles()->attach(Role::create(['name' => 'Admin', 'abilities' => []]));
+    $topic = createForumTopic(ForumCategory::factory()->create(), $author);
+    $reply = ForumReply::create([
+        'forum_topic_id' => $topic->id,
+        'membership_id' => $author->id,
+        'body' => 'A reply to moderate.',
+    ]);
+
+    $this->actingAs($moderatorRole->user)
+        ->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $topic]))
+        ->assertForbidden();
+
+    $this->actingAs($moderatorRole->user)
+        ->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
+            'body' => 'Unauthorized moderation.',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($admin->user)
+        ->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $topic]))
+        ->assertRedirect();
+
+    $this->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
+        'body' => 'Admin moderation.',
+    ])->assertRedirect();
+});
+
+test('channel moderators can moderate discussions only in their assigned channel', function () {
+    $localModerator = createForumTopicMember();
+    $assignedAuthor = createForumTopicMember();
+    $otherAuthor = createForumTopicMember();
+    $assignedCategory = ForumCategory::factory()->create(['title' => 'Assigned Channel']);
+    $otherCategory = ForumCategory::factory()->create(['title' => 'Other Channel']);
+
+    $assignedCategory->syncAudience([
+        'member_singer_ids' => [$assignedAuthor->user_id],
+        'member_role_ids' => [],
+        'member_voice_part_ids' => [],
+        'moderator_ids' => [$localModerator->user_id],
+    ]);
+    $otherCategory->syncAudience([
+        'member_singer_ids' => [$otherAuthor->user_id],
+        'member_role_ids' => [],
+        'member_voice_part_ids' => [],
+        'moderator_ids' => [],
+    ]);
+
+    $assignedTopic = createForumTopic($assignedCategory, $assignedAuthor);
+    $otherTopic = createForumTopic($otherCategory, $otherAuthor);
+    $assignedReply = ForumReply::create([
+        'forum_topic_id' => $assignedTopic->id,
+        'membership_id' => $assignedAuthor->id,
+        'body' => 'Assigned channel reply',
+    ]);
+    $otherReply = ForumReply::create([
+        'forum_topic_id' => $otherTopic->id,
+        'membership_id' => $otherAuthor->id,
+        'body' => 'Other channel reply',
+    ]);
+
+    $this->actingAs($localModerator->user)
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $assignedTopic]))
+        ->assertOk();
+
+    $this->get(the_tenant_route('forum.topics.show', ['forum_topic' => $otherTopic]))
+        ->assertForbidden();
+
+    $this->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $assignedTopic]))
+        ->assertRedirect();
+    $this->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $otherTopic]))
+        ->assertForbidden();
+
+    $this->put(the_tenant_route('forum.replies.update', ['forum_reply' => $assignedReply]), [
+        'body' => 'Edited by the local moderator',
+    ])->assertRedirect();
+    $this->put(the_tenant_route('forum.replies.update', ['forum_reply' => $otherReply]), [
+        'body' => 'Unauthorized edit',
+    ])->assertForbidden();
+
+    expect($assignedTopic->refresh()->is_locked)->toBeTrue()
+        ->and($assignedReply->refresh()->body)->toBe('Edited by the local moderator')
+        ->and($otherReply->refresh()->body)->toBe('Other channel reply');
 });
 
 test('topic routes do not expose content from another tenant', function () {

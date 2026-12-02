@@ -22,7 +22,27 @@ describe('ChannelSidebar', () => {
 					description: 'News and announcements for members.',
 					is_choir_wide: false,
 					ensembles: [{ id: 2, name: 'Sopranos' }],
-					members: [{ id: 10, name: 'Alex Singer', avatar_url: '/alex.jpg' }],
+					available_to_all: false,
+					available_filters: [
+						{ id: 'ensemble-2', label: 'Ensemble: Sopranos' },
+						{ id: 'voice-part-4', label: 'Voice part: Alto' },
+					],
+					members: [
+						{
+							id: 10,
+							name: 'Alex Singer',
+							avatar_url: '/alex.jpg',
+							roles: [{ id: 1, name: 'Section Leader' }],
+							voice_parts: [{ id: 4, title: 'Alto', colour: 'purple' }],
+						},
+						{
+							id: 11,
+							name: 'Channel Mod',
+							is_moderator: true,
+							roles: [],
+							voice_parts: [],
+						},
+					],
 				}}
 			/>
 		);
@@ -31,15 +51,20 @@ describe('ChannelSidebar', () => {
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
 		expect(within(overview).getByText('News and announcements for members.')).toBeTruthy();
-		expect(within(overview).getByText('Sopranos')).toBeTruthy();
+		expect(within(overview).getByText('Available to:')).toBeTruthy();
+		expect(within(overview).getByText('Ensemble: Sopranos')).toBeTruthy();
+		expect(within(overview).getByText('Voice part: Alto')).toBeTruthy();
 		expect(within(overview).getByRole('link', { name: 'Announcements' }).getAttribute('href')).toBe(
 			'/forum.categories.topics.index/8'
 		);
-		expect(
-			within(members)
-				.getByRole('link', { name: 'Alex Singer' })
-				.getAttribute('href')
-		).toBe('/members/10');
+		expect(within(members).getAllByRole('link').map(link => link.textContent)).toEqual([
+			'Channel Mod',
+			'Alex Singer',
+		]);
+		expect(within(members).getByText('Channel Moderator')).toBeTruthy();
+		expect(within(members).getByText('Alto')).toBeTruthy();
+		expect(within(members).getByText('Section Leader')).toBeTruthy();
+		expect(within(members).getByRole('link', { name: 'Alex Singer' }).getAttribute('href')).toBe('/members/10');
 		expect(
 			within(members)
 				.getByRole('img', { name: 'Alex Singer' })
@@ -51,15 +76,18 @@ describe('ChannelSidebar', () => {
 		render(
 			<ChannelSidebar
 				category={{
-					id: 8,
-					title: 'Announcements',
-					is_choir_wide: true,
-					members: [],
+ 				id: 8,
+ 				title: 'Announcements',
+ 				is_choir_wide: true,
+ 				available_to_all: true,
+ 				available_filters: [],
+ 				members: [],
 				}}
 			/>
 		);
 
-		expect(screen.getByText('Available to all active choir members.')).toBeTruthy();
+		expect(screen.getByText('Available to:')).toBeTruthy();
+		expect(screen.getByText('All active singers')).toBeTruthy();
 		expect(screen.getByText('No active members have access to this channel.')).toBeTruthy();
 	});
 });

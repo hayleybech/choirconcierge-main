@@ -27,7 +27,7 @@ class ForumReplyPolicy
     public function view(User $user, ForumReply $forumReply): bool
     {
         if ($forumReply->trashed()) {
-            return $this->canModerate($user);
+            return $this->canModerate($user, $forumReply);
         }
 
         return $user->can('view', $forumReply->topic);
@@ -41,24 +41,27 @@ class ForumReplyPolicy
     public function update(User $user, ForumReply $forumReply): bool
     {
         return ! $forumReply->trashed()
-            && ($this->canModerate($user)
+            && ($this->canModerate($user, $forumReply)
                 || ($forumReply->membership_id === $user->membership->id && $user->can('view', $forumReply->topic)));
     }
 
     public function delete(User $user, ForumReply $forumReply): bool
     {
         return ! $forumReply->trashed()
-            && ($this->canModerate($user)
+            && ($this->canModerate($user, $forumReply)
                 || ($forumReply->membership_id === $user->membership->id && $user->can('view', $forumReply->topic)));
     }
 
     public function restore(User $user, ForumReply $forumReply): bool
     {
-        return $forumReply->trashed() && $this->canModerate($user);
+        return $forumReply->trashed() && $this->canModerate($user, $forumReply);
     }
 
-    private function canModerate(User $user): bool
+    private function canModerate(User $user, ForumReply $forumReply): bool
     {
-        return $user->membership->hasAbility('forum_moderate');
+        return ForumTopic::withTrashed()
+            ->whereKey($forumReply->forum_topic_id)
+            ->whereHas('category.moderators', fn($query) => $query->where('users.id', $user->getKey()))
+            ->exists();
     }
 }
