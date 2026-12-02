@@ -89,6 +89,7 @@ describe('TopicList', () => {
 		const reaction = screen.getByLabelText('👍 reaction, 2');
 		const reactions = screen.getByLabelText('Reactions');
 		const pinnedIcon = screen.getByRole('img', { name: 'Pinned thread' });
+		const unreadDot = screen.getByRole('img', { name: 'Unread thread' });
 		const channelName = screen.getByText('Music & Repertoire');
 		const channelLink = channelName.closest('a');
 
@@ -102,11 +103,14 @@ describe('TopicList', () => {
 		expect(activityAuthor.closest('a')?.getAttribute('href')).toBe('/singers.show/12');
 		expect(threadTitle.className).toContain('font-semibold');
 		expect(threadTitle.className).toContain('text-purple-700');
+		expect(pinnedIcon.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(pinnedIcon.compareDocumentPosition(threadTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect(pinnedIcon.className).toContain('text-lg');
-		expect(pinnedIcon.parentElement.parentElement.className).toContain('items-center');
+		expect(unreadDot.compareDocumentPosition(threadTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(unreadDot.parentElement).toBe(threadTitle.parentElement);
 		expect(threadTitle.closest('td').contains(bodyPreview)).toBe(true);
-		expect(bodyPreview.parentElement.className).toContain('line-clamp-1');
+		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:line-clamp-1');
+		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:whitespace-normal');
+		expect(bodyPreview.parentElement.className).toContain('[&>*:not(:first-child)]:hidden');
 		expect(threadTitle.closest('td').contains(createdAt)).toBe(false);
 		expect(createdAt.getAttribute('datetime')).toBe('2026-10-28T12:00:00Z');
 		expect(activityAuthor.compareDocumentPosition(latestReplyAt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -200,6 +204,8 @@ describe('TopicList', () => {
 						is_unread: false,
 						author_name: 'Alex Singer',
 						author_membership_id: 10,
+						body_html:
+							'<p>A long preview paragraph that should clamp to one line.</p><p>Secondary paragraph.</p>',
 						category_id: 1,
 						category_title: 'Rehearsals',
 						reactions: [],
@@ -211,6 +217,7 @@ describe('TopicList', () => {
 		const channelLink = screen.getByText('Rehearsals').closest('a');
 		const author = screen.getByText('Alex Singer');
 		const threadTitle = screen.getByRole('link', { name: 'Rehearsal plans' });
+		const bodyPreview = screen.getByText('A long preview paragraph that should clamp to one line.');
 		const pinnedIcon = screen.getByRole('img', { name: 'Pinned thread' });
 		const topicCard = threadTitle.closest('article');
 
@@ -218,8 +225,9 @@ describe('TopicList', () => {
 		expect(threadTitle.className).toContain('text-purple-700');
 		expect(topicCard.className).toContain('bg-gray-100');
 		expect(topicCard.className).not.toContain('bg-purple-50');
-		expect(pinnedIcon.className).toContain('text-lg');
-		expect(pinnedIcon.parentElement.parentElement.className).toContain('items-center');
+		expect(pinnedIcon.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:line-clamp-1');
+		expect(bodyPreview.parentElement.className).toContain('[&>*:not(:first-child)]:hidden');
 		expect(channelLink.previousElementSibling.getAttribute('aria-hidden')).toBe('true');
 		expect(channelLink.previousElementSibling.querySelector('.fa-chevron-right')).toBeTruthy();
 		expect(screen.queryByText('>')).toBeNull();

@@ -19,7 +19,7 @@ vi.mock('../../../Layouts/TenantLayout', () => ({ default: ({ children }) => <di
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
 vi.mock('../../../components/Badge', () => ({ default: ({ children }) => <span>{children}</span> }));
 vi.mock('../../../components/Icon', () => ({
-	default: ({ icon, className }) => <i className={`fa-${icon} ${className ?? ''}`} />,
+	default: ({ icon, type, className }) => <i className={`fa-${icon} ${className ?? ''}`} data-icon-type={type} />,
 }));
 vi.mock('../../../components/Prose', () => ({
 	default: ({ content, className }) => <div className={className} dangerouslySetInnerHTML={{ __html: content }} />,
@@ -29,7 +29,7 @@ vi.mock('../../../components/inputs/RichTextInput', () => ({
 }));
 vi.mock('../../../components/inputs/ButtonV2', () => ({
 	default: ({ children, intent, weight, ...props }) => (
-		<button data-intent={intent} data-weight={weight} {...props}>
+		<button data-intent={intent} data-weight={weight} data-size={props.size} {...props}>
 			{children}
 		</button>
 	),
@@ -143,39 +143,35 @@ describe('Forum thread show page', () => {
 		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/forum.topics.edit/5');
 	});
 
-	it('renders follow controls as an icon-only button at the top of the page header', () => {
+	it('places the compact follow control beside the topic reactions', () => {
 		const props = createProps();
 		const { rerender } = render(<Show {...props} />);
-		const pageHeader = screen.getByTestId('thread-page-header');
-		const headerActions = screen.getByTestId('thread-header-actions');
+		const reactions = screen.getAllByTestId('reaction-summary')[0];
 		const followButton = screen.getByRole('button', { name: 'Follow thread' });
-		const actionPosition = headerActions.parentElement;
-		const actionColumn = followButton.parentElement;
 
-		expect(pageHeader.contains(followButton)).toBe(true);
-		expect(headerActions.contains(followButton)).toBe(false);
-		expect(actionPosition.className).toContain('items-center');
-		expect(actionColumn.className).toContain('xl:flex-col');
-		expect(actionColumn.className).toContain('xl:self-stretch');
-		expect(followButton.textContent).toBe('');
-		expect(followButton.querySelector('.fa-bookmark')).toBeTruthy();
+		expect(reactions.parentElement.contains(followButton)).toBe(true);
+		expect(followButton.getAttribute('data-size')).toBe('sm');
+		expect(followButton.getAttribute('data-weight')).toBe('clear');
+		expect(followButton.querySelector('.fa-bookmark')?.getAttribute('data-icon-type')).toBe('light');
+		expect(screen.getAllByRole('button', { name: 'Follow thread' })).toHaveLength(1);
 
 		rerender(<Show {...createProps({ topic: { ...props.topic, is_following: true } })} />);
 
-		expect(screen.getByRole('button', { name: 'Unfollow thread' })).toBeTruthy();
+		const unfollowButton = screen.getByRole('button', { name: 'Unfollow thread' });
+		expect(unfollowButton.textContent).toContain('Unfollow');
+		expect(unfollowButton.querySelector('.fa-bookmark')?.getAttribute('data-icon-type')).toBe('solid');
 	});
 
 	it('renders thread content in its page header and aligns reply reactions with controls', () => {
 		render(<Show {...createProps()} />);
 
 		const pageHeader = screen.getByTestId('thread-page-header');
-		const title = within(pageHeader).getByRole('heading', { name: 'Pinned thread' });
 		const metadata = screen.getByTestId('thread-metadata');
 		const body = screen.getByText('Thread body copy');
 		const reactionSummary = screen.getAllByTestId('reaction-summary')[1];
 		const replyFooter = reactionSummary.parentElement;
 
-		expect(title.firstElementChild.firstElementChild.classList.contains('fa-thumbtack')).toBe(true);
+		expect(within(pageHeader).getByRole('heading', { name: 'Pinned thread' })).toBeTruthy();
 		expect(
 			within(metadata)
 				.getByRole('link', { name: 'Thread author' })
@@ -187,7 +183,7 @@ describe('Forum thread show page', () => {
 		expect(screen.getByRole('link', { name: 'Reply author' }).getAttribute('href')).toBe('/singers.show/12');
 		expect(replyFooter.classList.contains('md:flex-row')).toBe(true);
 		expect(within(replyFooter).getByRole('button', { name: /reply/i })).toBeTruthy();
-		expect(screen.getByRole('main').querySelector('.max-w-5xl').className).not.toContain('mx-auto');
+		expect(screen.getByRole('main').contains(screen.getByRole('link', { name: 'Reply author' }))).toBe(true);
 	});
 
 	it('uses secondary intents for edit, pin, and lock and primary intents for unpin and unlock', () => {
@@ -210,6 +206,12 @@ describe('Forum thread show page', () => {
 				.getByRole('button', { name: 'Unpin' })
 				.getAttribute('data-intent')
 		).toBe('primary');
+		expect(
+			within(headerActions)
+				.getByRole('button', { name: 'Unpin' })
+				.querySelector('.fa-thumbtack')
+				?.getAttribute('data-icon-type')
+		).toBe('solid');
 
 		rerender(
 			<Show
@@ -229,6 +231,12 @@ describe('Forum thread show page', () => {
 				.getByRole('button', { name: 'Pin' })
 				.getAttribute('data-intent')
 		).toBe('secondary');
+		expect(
+			within(headerActions)
+				.getByRole('button', { name: 'Pin' })
+				.querySelector('.fa-thumbtack')
+				?.getAttribute('data-icon-type')
+		).toBe('light');
 	});
 
 	it('only shows restore actions for deleted threads and replies', () => {

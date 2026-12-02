@@ -2,6 +2,14 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import ReactionSummary from './ReactionSummary';
 
+vi.mock('../../../components/inputs/ButtonV2', () => ({
+	default: ({ children, intent, weight, size, ...props }) => (
+		<button data-intent={intent} data-weight={weight} data-size={size} {...props}>
+			{children}
+		</button>
+	),
+}));
+
 vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({ route: (name, params) => `/${name}/${params.singer}` }),
 }));
@@ -29,8 +37,31 @@ describe('ReactionSummary', () => {
 	it('does not show a tooltip for an emoji that no one has reacted with', () => {
 		render(<ReactionSummary availableEmojis={['👍']} onReaction={vi.fn()} />);
 
-		fireEvent.mouseEnter(screen.getByRole('button', { name: '👍 reaction' }));
+		const reactionButton = screen.getByRole('button', { name: '👍 reaction' });
+
+		expect(reactionButton.getAttribute('data-intent')).toBe('secondary');
+		expect(reactionButton.getAttribute('data-weight')).toBe('outline');
+		expect(reactionButton.getAttribute('aria-pressed')).toBe('false');
+		fireEvent.mouseEnter(reactionButton);
 
 		expect(screen.queryByRole('tooltip')).toBeNull();
+	});
+
+	it('marks a reacted emoji as selected and toggles it on click', () => {
+		const onReaction = vi.fn();
+		render(
+			<ReactionSummary
+				reactions={[{ emoji: '👍', count: 1, reacted: true }]}
+				availableEmojis={['👍']}
+				onReaction={onReaction}
+			/>
+		);
+
+		const reactionButton = screen.getByRole('button', { name: '👍 reaction' });
+
+		expect(reactionButton.getAttribute('data-intent')).toBe('selected');
+		expect(reactionButton.getAttribute('aria-pressed')).toBe('true');
+		fireEvent.click(reactionButton);
+		expect(onReaction).toHaveBeenCalledWith('👍');
 	});
 });

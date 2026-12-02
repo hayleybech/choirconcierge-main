@@ -8,7 +8,7 @@ import Button from '../../../components/inputs/ButtonV2';
 import useRoute from '../../../hooks/useRoute';
 import ForumPageLayout from '../ForumPageLayout';
 import DeleteChannelDialog from '../DeleteChannelDialog';
-import { ChannelName } from '../ChannelBadge';
+import ChannelName from '../ChannelName';
 import TopicList from '../Topics/TopicList';
 
 const Index = ({ categories, canManageCategories, setSidebarOpen }) => {

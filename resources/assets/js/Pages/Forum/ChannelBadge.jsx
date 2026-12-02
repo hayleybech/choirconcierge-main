@@ -1,5 +1,6 @@
 import React from 'react';
 import Badge from '../../components/Badge';
+import ChannelName from './ChannelName';
 
 const CHANNEL_COLOURS = [
 	'bg-purple-100 text-purple-800',
@@ -11,13 +12,6 @@ const CHANNEL_COLOURS = [
 	'bg-indigo-100 text-indigo-800',
 	'bg-orange-100 text-orange-800',
 ];
-
-export const ChannelName = ({ name }) => (
-	<span className="inline-flex items-center gap-1">
-		<span aria-hidden="true">#</span>
-		<span>{name}</span>
-	</span>
-);
 
 const ChannelBadge = ({ name, colourIndex = 0 }) => {
 	const safeColourIndex = Math.max(0, colourIndex) % CHANNEL_COLOURS.length;

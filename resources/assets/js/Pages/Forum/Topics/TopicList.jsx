@@ -108,7 +108,19 @@ const TopicList = ({
 							>
 								<TableCell className="min-w-0 whitespace-normal">
 									<div className="min-w-0 w-full">
-										<div className="min-w-0">
+										<div className="min-w-0 w-full">
+											{topic.is_pinned && (
+												<div className="mb-1">
+													<span
+														role="img"
+														aria-label="Pinned thread"
+														className="inline-flex items-center gap-1 text-xs font-medium text-purple-700"
+													>
+														<Icon icon="thumbtack" />
+														<span>Pinned</span>
+													</span>
+												</div>
+											)}
 											<div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
 												{topic.author_avatar_url && (
 													<img
@@ -146,6 +158,13 @@ const TopicList = ({
 												)}
 											</div>
 											<div className="mt-1 flex min-w-0 items-center gap-2">
+												{topic.is_unread && (
+													<span
+														role="img"
+														aria-label="Unread thread"
+														className="h-2 w-2 shrink-0 rounded-full bg-purple-600"
+													/>
+												)}
 												<Link
 													href={route('forum.topics.show', { forum_topic: topic.id })}
 													className={`min-w-0 ${
@@ -154,27 +173,11 @@ const TopicList = ({
 												>
 													{topic.title}
 												</Link>
-												{topic.is_pinned && (
-													<span
-														role="img"
-														aria-label="Pinned thread"
-														className="shrink-0 text-purple-600"
-													>
-														<Icon icon="thumbtack" />
-													</span>
-												)}
-												{topic.is_unread && (
-													<span
-														role="img"
-														aria-label="Unread thread"
-														className="h-2 w-2 shrink-0 rounded-full bg-purple-600"
-													/>
-												)}
 											</div>
 											{topic.body_html && (
 												<Prose
 													content={topic.body_html}
-													className="mt-1 line-clamp-1 w-full min-w-0 text-xs text-gray-600"
+													className="mt-1 w-full min-w-0 max-w-full overflow-hidden text-xs text-gray-600 [&>*:first-child]:whitespace-normal [&>*:first-child]:line-clamp-1 [&>*:not(:first-child)]:hidden"
 												/>
 											)}
 											<div className="mt-2 min-w-0">
@@ -235,83 +238,84 @@ const TopicList = ({
 						topic.is_unread ? 'bg-white' : 'bg-gray-100'
 					}`}
 				>
-					<div className="flex items-center gap-3">
-						<span className="w-5 shrink-0 text-center">
-							{topic.is_pinned && (
+					<div className="min-w-0">
+						{topic.is_pinned && (
+							<div className="mb-1">
 								<span
 									role="img"
 									aria-label="Pinned thread"
-									title="Pinned thread"
-									className="inline-block text-lg text-purple-600"
+									className="inline-flex items-center gap-1 text-xs font-medium text-purple-700"
 								>
 									<Icon icon="thumbtack" />
+									<span>Pinned</span>
 								</span>
-							)}
-						</span>
-						<div className="min-w-0 flex-1">
-							<div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-								{topic.author_avatar_url && (
-									<img
-										src={topic.author_avatar_url}
-										alt=""
-										className="h-6 w-6 rounded-full object-cover"
-									/>
-								)}
-								<MemberLink membershipId={topic.author_membership_id} className="font-medium">
-									{topic.author_name}
-								</MemberLink>
-								{showCategories && topic.category_id && topic.category_title && (
-									<>
-										<span aria-hidden="true">
-											<Icon icon="chevron-right" size="text-[10px]" className="text-gray-400" />
-										</span>
-										<Link
-											href={route('forum.categories.topics.index', {
-												forum_category: topic.category_id,
-											})}
-										>
-											<ChannelBadge
-												name={topic.category_title}
-												colourIndex={getChannelIndex(topic.category_id)}
-											/>
-										</Link>
-									</>
-								)}
 							</div>
-							<div className="mt-1 flex items-center gap-2">
-								{topic.is_unread && (
-									<span
-										role="img"
-										aria-label="Unread thread"
-										title="Unread thread"
-										className="h-2 w-2 shrink-0 rounded-full bg-purple-600"
-									/>
-								)}
-								<Link
-									href={route('forum.topics.show', { forum_topic: topic.id })}
-									className={`text-lg ${
-										topic.is_unread ? 'font-semibold' : 'font-normal'
-									} text-purple-700 hover:text-purple-900`}
-								>
-									{topic.title}
-								</Link>
-							</div>
-							{topic.body_html && (
-								<Prose content={topic.body_html} className="mt-2 line-clamp-3 text-sm text-gray-700" />
+						)}
+						<div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+							{topic.author_avatar_url && (
+								<img
+									src={topic.author_avatar_url}
+									alt=""
+									className="h-6 w-6 rounded-full object-cover"
+								/>
 							)}
-							<div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-								<time dateTime={topic.created_at} className="text-xs text-gray-500">
-									{formatRelativeDate(topic.created_at)}
-								</time>
-								<div className="flex flex-wrap items-center gap-3">
-									<span className="inline-flex items-center gap-1 text-sm text-gray-600">
-										<Icon icon="comments" className="text-purple-600" />
-										<span>
-											{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
-										</span>
+							<MemberLink membershipId={topic.author_membership_id} className="font-medium">
+								{topic.author_name}
+							</MemberLink>
+							{showCategories && topic.category_id && topic.category_title && (
+								<>
+									<span aria-hidden="true">
+										<Icon icon="chevron-right" size="text-[10px]" className="text-gray-400" />
 									</span>
-									<ReactionSummary reactions={topic.reactions} />
-								</div>
+									<Link
+										href={route('forum.categories.topics.index', {
+											forum_category: topic.category_id,
+										})}
+									>
+										<ChannelBadge
+											name={topic.category_title}
+											colourIndex={getChannelIndex(topic.category_id)}
+										/>
+									</Link>
+								</>
+							)}
+						</div>
+						<div className="mt-1 flex min-w-0 items-center gap-2">
+							{topic.is_unread && (
+								<span
+									role="img"
+									aria-label="Unread thread"
+									title="Unread thread"
+									className="h-2 w-2 shrink-0 rounded-full bg-purple-600"
+								/>
+							)}
+							<Link
+								href={route('forum.topics.show', { forum_topic: topic.id })}
+								className={`min-w-0 flex-1 truncate text-lg ${
+									topic.is_unread ? 'font-semibold' : 'font-normal'
+								} text-purple-700 hover:text-purple-900`}
+							>
+								{topic.title}
+							</Link>
+						</div>
+						{topic.body_html && (
+							<Prose
+								content={topic.body_html}
+								className="mt-2 w-full min-w-0 max-w-full overflow-hidden text-sm text-gray-700 [&>*:first-child]:line-clamp-1 [&>*:not(:first-child)]:hidden"
+							/>
+						)}
+						<div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+							<time dateTime={topic.created_at} className="text-xs text-gray-500">
+								{formatRelativeDate(topic.created_at)}
+							</time>
+							<div className="flex flex-wrap items-center gap-3">
+								<span className="inline-flex items-center gap-1 text-sm text-gray-600">
+									<Icon icon="comments" className="text-purple-600" />
+									<span>
+										{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
+									</span>
+								</span>
+								<ReactionSummary reactions={topic.reactions} />
 							</div>
 						</div>
 					</div>

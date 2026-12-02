@@ -5,7 +5,7 @@ import Button from '../../../components/inputs/ButtonV2';
 import ButtonLink from '../../../components/inputs/ButtonLinkV2';
 import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
-import { ChannelName } from '../ChannelBadge';
+import ChannelName from '../ChannelName';
 
 const ChannelsTableMobile = ({ categories, canManageCategories, showDeleteCategory }) => {
 	const { route } = useRoute();
@@ -38,7 +38,7 @@ const ChannelsTableMobile = ({ categories, canManageCategories, showDeleteCatego
 												</Link>
 											) : (
 												<ChannelName name={category.title} />
-												)}
+											)}
 										</p>
 										<p className="truncate text-xs text-gray-500">
 											{category.is_choir_wide

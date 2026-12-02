@@ -33,7 +33,7 @@ vi.mock('../ForumPageLayout', () => ({
 		</div>
 	),
 }));
-vi.mock('../ChannelBadge', () => ({ ChannelName: ({ name }) => <span>{name}</span> }));
+vi.mock('../ChannelName', () => ({ default: ({ name }) => <span>{name}</span> }));
 vi.mock('../Topics/TopicList', () => ({ default: () => null }));
 
 const categories = [

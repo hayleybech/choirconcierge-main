@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import TenantLayout from '../../../Layouts/TenantLayout';
 import AppHead from '../../../components/AppHead';
 import Badge from '../../../components/Badge';
 import Button from '../../../components/inputs/ButtonV2';
-import RichTextInput from '../../../components/inputs/RichTextInput';
 import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
 import useRoute from '../../../hooks/useRoute';
 import ChannelBadge from '../ChannelBadge';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
-import ReactionSummary from './ReactionSummary';
+import ReactionBar from './ReactionBar';
+import ReplyCard from './ReplyCard';
+import ReplyComposer from './ReplyComposer';
 import {
 	PageHeader,
 	PageHeaderActions,
@@ -56,17 +57,6 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 			? router.delete(route('forum.topics.unfollow', { forum_topic: topic.id }), { preserveScroll: true })
 			: router.put(route('forum.topics.follow', { forum_topic: topic.id }), {}, { preserveScroll: true });
 	const actions = [
-		...(!topic.is_deleted
-			? [
-					{
-						label: topic.is_following ? 'Unfollow' : 'Follow',
-						icon: 'bookmark',
-						intent: 'primary',
-						weight: topic.is_following ? 'solid' : 'clear',
-						onClick: toggleFollow,
-					},
-			  ]
-			: []),
 		...(topic.can_edit && !topic.is_deleted
 			? [
 					{
@@ -92,6 +82,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 					{
 						label: topic.is_pinned ? 'Unpin' : 'Pin',
 						icon: 'thumbtack',
+						iconType: topic.is_pinned ? 'solid' : 'light',
 						intent: topic.is_pinned ? 'primary' : 'secondary',
 						weight: 'clear',
 						onClick: togglePin,
@@ -115,7 +106,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 								method={action.method}
 								intent={action.intent}
 							>
-								<Icon icon={action.icon} mr />
+								<Icon icon={action.icon} type={action.iconType} mr />
 								{action.label}
 							</ActionMenuItem>
 						))}
@@ -123,13 +114,17 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 				</PageTopNavigation>
 			</PageTopBar>
 			<PageHeader>
-				<div className="flex w-full items-start justify-between gap-4">
+				<div className="w-full">
 					<PageHeaderContent>
 						<PageHeaderBreadcrumbs breadcrumbs={breadcrumbs} />
 						<PageHeaderTitleRow>
 							<PageHeaderTitle>
 								<span className="flex min-w-0 items-center gap-2">
-									{topic.is_pinned && <Icon icon="thumbtack" className="shrink-0 text-purple-700" />}
+									{topic.is_pinned && (
+										<span aria-hidden="true" className="shrink-0 text-purple-700">
+											<Icon icon="thumbtack" />
+										</span>
+									)}
 									<span className="min-w-0">{topic.title}</span>
 									{topic.is_locked && <Badge colour="bg-amber-100 text-amber-800">Locked</Badge>}
 									{topic.is_deleted && <Badge colour="bg-red-100 text-red-800">Removed</Badge>}
@@ -147,7 +142,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 										intent={action.intent ?? 'primary'}
 										weight={action.weight ?? 'solid'}
 									>
-										<Icon icon={action.icon} mr />
+										<Icon icon={action.icon} type={action.iconType} mr />
 										{action.label}
 									</Button>
 								))}
@@ -195,24 +190,22 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 						</PageHeaderMeta>
 						<Prose content={topic.body_html} className="mt-4 text-base text-gray-800" />
 						{!topic.is_deleted && (
-							<div className="border-t border-gray-100 pt-4">
+							<div className="mt-4 flex flex-wrap items-center gap-3">
 								<ReactionBar targetType="topics" targetId={topic.id} reactions={topic.reactions} />
+								<Button
+									aria-label={topic.is_following ? 'Unfollow thread' : 'Follow thread'}
+									aria-pressed={Boolean(topic.is_following)}
+									onClick={toggleFollow}
+									size="sm"
+									intent={topic.is_following ? 'selected' : 'secondary'}
+									weight="clear"
+								>
+									<Icon icon="bookmark" type={topic.is_following ? 'solid' : 'light'} />
+									{topic.is_following ? 'Unfollow' : 'Follow'}
+								</Button>
 							</div>
 						)}
 					</PageHeaderContent>
-					<div className="flex shrink-0 items-start gap-3 xl:flex-col xl:items-end xl:self-stretch">
-						{!topic.is_deleted && (
-							<Button
-								aria-label={topic.is_following ? 'Unfollow thread' : 'Follow thread'}
-								onClick={toggleFollow}
-								size="lg"
-								intent="primary"
-								weight="clear"
-							>
-								<Icon icon="bookmark" type={topic.is_following ? 'solid' : 'regular'} />
-							</Button>
-						)}
-					</div>
 				</div>
 			</PageHeader>
 
@@ -279,188 +272,6 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 		</>
 	);
 };
-
-const ReplyCard = ({ reply, canModerate, onReply }) => {
-	const { route } = useRoute();
-	const [isEditing, setIsEditing] = useState(false);
-
-	const removeReply = () => {
-		if (window.confirm('Remove this reply?')) {
-			router.delete(route('forum.replies.destroy', { forum_reply: reply.id }), { preserveScroll: true });
-		}
-	};
-
-	const restoreReply = () =>
-		router.post(route('forum.replies.restore', { forum_reply: reply.id }), {}, { preserveScroll: true });
-
-	return (
-		<article
-			className={`px-5 sm:px-6 py:2 sm:py-4 ${
-				reply.is_deleted ? 'border-dashed bg-gray-50 opacity-75' : ''
-			}`}
-		>
-			{isEditing ? (
-				<ReplyEditor reply={reply} onCancel={() => setIsEditing(false)} />
-			) : (
-				<>
-					<div className="flex items-start gap-3">
-						<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-100 text-sm font-semibold text-purple-800">
-							{reply.author_name?.charAt(0)?.toUpperCase()}
-						</div>
-						<div className="min-w-0 flex-1">
-							<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-								<p className="text-sm font-semibold">
-									<MemberLink
-										membershipId={reply.author_membership_id}
-										className="text-sm font-semibold"
-									>
-										{reply.author_name}
-									</MemberLink>
-								</p>
-								<time dateTime={reply.created_at} className="text-xs text-gray-500">
-									{formatRelativeDate(reply.created_at)}
-								</time>
-								{reply.is_deleted && <Badge colour="bg-gray-200">Removed</Badge>}
-							</div>
-							<Prose content={reply.body_html} className="mt-3 text-sm text-gray-800" />
-						</div>
-					</div>
-					<div className="mt-2 flex flex-col gap-3 pt-3 md:flex-row md:items-center md:justify-between">
-						{!reply.is_deleted && (
-							<ReactionBar targetType="replies" targetId={reply.id} reactions={reply.reactions} />
-						)}
-						<div className="flex flex-wrap items-center justify-start gap-1">
-							{onReply && !reply.is_deleted && (
-								<Button size="sm" weight="clear" onClick={onReply}>
-									<Icon icon="reply" /> Reply
-								</Button>
-							)}
-							{reply.can_edit && !reply.is_deleted && (
-								<Button size="sm" weight="clear" onClick={() => setIsEditing(true)}>
-									<Icon icon="pencil" /> Edit
-								</Button>
-							)}
-							{reply.can_edit && !reply.is_deleted && (
-								<Button intent="danger" size="sm" weight="clear" onClick={removeReply}>
-									<Icon icon="trash" /> Remove
-								</Button>
-							)}
-							{canModerate && reply.is_deleted && reply.can_restore && (
-								<Button size="sm" weight="clear" onClick={restoreReply}>
-									<Icon icon="undo" /> Restore
-								</Button>
-							)}
-						</div>
-					</div>
-				</>
-			)}
-		</article>
-	);
-};
-
-const ReactionBar = ({ targetType, targetId, reactions }) => {
-	const { route } = useRoute();
-	const availableEmojis = ['👍', '❤️', '😂', '🎉', '👀'];
-	const reactionRoute = `forum.${targetType}.reactions`;
-	const toggleReaction = emoji => {
-		const existingReaction = reactions.find(reaction => reaction.emoji === emoji && reaction.reacted);
-		const url = route(`${reactionRoute}.${existingReaction ? 'destroy' : 'store'}`, {
-			[targetType === 'topics' ? 'forum_topic' : 'forum_reply']: targetId,
-		});
-
-		if (existingReaction) {
-			router.delete(url, { data: { emoji }, preserveScroll: true });
-		} else {
-			router.post(url, { emoji }, { preserveScroll: true });
-		}
-	};
-
-	return <ReactionSummary reactions={reactions} availableEmojis={availableEmojis} onReaction={toggleReaction} />;
-};
-
-const ReplyEditor = ({ reply, onCancel }) => {
-	const { route } = useRoute();
-	const { data, setData, put, processing, errors } = useForm({ body: reply.body ?? '' });
-
-	const submit = event => {
-		event.preventDefault();
-		put(route('forum.replies.update', { forum_reply: reply.id }), {
-			preserveScroll: true,
-			onSuccess: onCancel,
-		});
-	};
-
-	return (
-		<form onSubmit={submit} className="space-y-4">
-			<label htmlFor={`edit-reply-${reply.id}`} className="block text-sm font-medium text-gray-700">
-				Edit reply (Markdown supported)
-			</label>
-			<textarea
-				id={`edit-reply-${reply.id}`}
-				value={data.body}
-				onChange={event => setData('body', event.target.value)}
-				className="block min-h-32 w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500"
-				maxLength={20000}
-				required
-			/>
-			{errors.body && <p className="text-sm text-red-700">{errors.body}</p>}
-			<div className="flex justify-end gap-2">
-				<Button weight="clear" onClick={onCancel}>
-					Cancel
-				</Button>
-				<Button type="submit" intent="primary" disabled={processing}>
-					Save reply
-				</Button>
-			</div>
-		</form>
-	);
-};
-
-const ReplyComposer = ({ topicId, parentId, onCancel }) => {
-	const { route } = useRoute();
-	const { data, setData, post, processing, errors } = useForm({ body: '', parent_id: parentId });
-
-	const submit = event => {
-		event.preventDefault();
-		post(route('forum.topics.replies.store', { forum_topic: topicId }), {
-			preserveScroll: true,
-			onSuccess: () => {
-				setData('body', '');
-				onCancel?.();
-			},
-		});
-	};
-
-	return (
-		<form onSubmit={submit} className="space-y-4 px-5 py-2 border-y border-gray-100 sm:px-6 py-4">
-			<label htmlFor={`reply-body-${parentId ?? 'topic'}`} className="block text-sm font-medium text-gray-700">
-				{parentId ? 'Reply to this message (Markdown supported)' : 'Add a reply (Markdown supported)'}
-			</label>
-			<RichTextInput
-				id={`reply-body-${parentId ?? 'topic'}`}
-				ariaLabel={parentId ? 'Reply to this message' : 'Add a reply'}
-				value={data.body}
-				updateFn={value => setData('body', value)}
-				max={20000}
-				required
-			/>
-			{errors.body && <p className="text-sm text-red-700">{errors.body}</p>}
-			{errors.parent_id && <p className="text-sm text-red-700">{errors.parent_id}</p>}
-			{errors.topic && <p className="text-sm text-red-700">{errors.topic}</p>}
-			<div className="flex justify-end gap-2">
-				{onCancel && (
-					<Button weight="clear" size="sm" onClick={onCancel}>
-						Cancel
-					</Button>
-				)}
-				<Button type="submit" intent="primary" size="sm" disabled={processing}>
-					Post reply
-				</Button>
-			</div>
-		</form>
-	);
-};
-
 Show.layout = page => <TenantLayout children={page} />;
 
 export default Show;

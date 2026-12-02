@@ -189,7 +189,7 @@ class Navigation
                     [
                         'name' => 'Channels',
                         'route' => 'forum.channels.index',
-                        'icon' => 'fa-comments',
+                        'icon' => 'fa-hashtag',
                         'can' => 'list_forum_categories',
                         'showAsActiveForRoutes' => ['forum.channels.*'],
                     ],

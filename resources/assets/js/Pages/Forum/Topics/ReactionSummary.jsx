@@ -1,5 +1,6 @@
 import React from 'react';
 import Tooltip from '../../../components/Tooltip';
+import Button from '../../../components/inputs/ButtonV2';
 import MemberLink from '../MemberLink';
 
 const ReactionSummary = ({ reactions = [], availableEmojis = [], onReaction, compact = false }) => {
@@ -52,14 +53,6 @@ const ReactionSummary = ({ reactions = [], availableEmojis = [], onReaction, com
 						? 'border-purple-300 bg-purple-50 text-purple-800'
 						: 'border-gray-200 bg-white text-gray-700'
 				}`;
-				const reactionButtonClassName = `inline-flex items-center gap-1 rounded-full border ${
-					compact ? 'px-1.5 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'
-				} font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-1 ${
-					reaction?.reacted
-						? 'border-purple-400 bg-purple-50 text-purple-800'
-						: 'border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:bg-gray-50'
-				}`;
-
 				return (
 					<React.Fragment key={emoji}>
 						<Tooltip
@@ -67,16 +60,19 @@ const ReactionSummary = ({ reactions = [], availableEmojis = [], onReaction, com
 							triggerProps={onReaction ? {} : { 'aria-label': label, 'className': reactionClassName }}
 						>
 							{onReaction ? (
-								<button
+								<Button
 									type="button"
+									intent={reaction?.reacted ? 'selected' : 'secondary'}
+									weight="outline"
+									size={compact ? 'xs' : 'sm'}
+									className="rounded-full"
 									aria-pressed={Boolean(reaction?.reacted)}
 									aria-label={`${emoji} reaction`}
-									className={reactionButtonClassName}
 									onClick={() => onReaction(emoji)}
 								>
 									{emoji}
 									{reaction && <span>{reaction.count}</span>}
-								</button>
+								</Button>
 							) : (
 								<span aria-hidden="true">
 									{emoji}

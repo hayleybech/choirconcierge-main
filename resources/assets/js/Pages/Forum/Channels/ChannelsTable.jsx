@@ -5,7 +5,7 @@ import Button from '../../../components/inputs/ButtonV2';
 import ButtonLink from '../../../components/inputs/ButtonLinkV2';
 import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
-import { ChannelName } from '../ChannelBadge';
+import ChannelName from '../ChannelName';
 
 const ChannelsTable = ({ categories, canManageCategories, showDeleteCategory }) => {
 	const { route } = useRoute();
