@@ -71,8 +71,8 @@ vi.mock('../../../hooks/useRoute', () => ({
 		route: (name, params) =>
 			`/${name}${params?.forum_topic ? `/${params.forum_topic}` : ''}${
 				params?.forum_category ? `/${params.forum_category}` : ''
-			}${
-				params?.forum_topic_follow ? `/${params.forum_topic_follow}` : ''
+			}${params?.forum_topic_follow ? `/${params.forum_topic_follow}` : ''}${
+				params?.forum_reply ? `/${params.forum_reply}` : ''
 			}${params?.reaction ? `/${params.reaction}` : ''}${params?.singer ? `/${params.singer}` : ''}`,
 	}),
 }));
@@ -142,9 +142,11 @@ describe('Forum thread show page', () => {
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
 		expect(within(overview).getByText('Sopranos')).toBeTruthy();
-		expect(within(overview).getByRole('link', { name: 'Announcements' }).getAttribute('href')).toBe(
-			'/forum.categories.topics.index/8'
-		);
+		expect(
+			within(overview)
+				.getByRole('link', { name: 'Announcements' })
+				.getAttribute('href')
+		).toBe('/forum.categories.topics.index/8');
 		expect(within(members).getByRole('link', { name: 'Thread author' })).toBeTruthy();
 	});
 
@@ -253,7 +255,7 @@ describe('Forum thread show page', () => {
 		const metadata = screen.getByTestId('thread-metadata');
 		const body = screen.getByText('Thread body copy');
 		const reactionSummary = screen.getAllByTestId('reaction-summary')[1];
-		const replyFooter = reactionSummary.parentElement;
+		const replyFooter = reactionSummary.parentElement.parentElement;
 
 		expect(within(pageHeader).getByRole('heading', { name: 'Pinned thread' })).toBeTruthy();
 		expect(
@@ -342,5 +344,26 @@ describe('Forum thread show page', () => {
 		const reply = screen.getByRole('article');
 		expect(within(headerActions).getByRole('button', { name: /restore thread/i })).toBeTruthy();
 		expect(within(reply).getByRole('button', { name: 'Restore' })).toBeTruthy();
+	});
+
+	it('lets users edit a reply from its actions menu', () => {
+		render(<Show {...createProps()} />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Open reply actions' }));
+		fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Edit' }));
+
+		expect(screen.getByRole('textbox', { name: 'Edit reply (Markdown supported)' })).toBeTruthy();
+	});
+
+	it('lets users remove a reply from its actions menu', () => {
+		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+		router.delete.mockClear();
+		render(<Show {...createProps()} />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Open reply actions' }));
+		fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Remove' }));
+
+		expect(router.delete).toHaveBeenCalledWith('/forum.replies.destroy/21', { preserveScroll: true });
+		confirm.mockRestore();
 	});
 });

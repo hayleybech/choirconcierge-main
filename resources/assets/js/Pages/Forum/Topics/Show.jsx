@@ -254,33 +254,67 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 							content: (
 								<div className="w-full min-w-0 space-y-8 bg-gray-50">
 									<section>
-										{rootReplies.map(reply => {
+										{rootReplies.map((reply, index) => {
 											const nestedReplies = replies.filter(
 												nestedReply => nestedReply.parent_id === reply.id
 											);
 
 											return (
-												<div key={reply.id}>
+												<div className="relative" key={reply.id}>
+													{rootReplies.length > 1 && (
+														<div
+															aria-hidden="true"
+															className={`pointer-events-none absolute left-[26px] w-px bg-purple-200 ${
+																index === 0 ? 'top-[26px] sm:top-8' : 'top-0'
+															} ${
+																index === rootReplies.length - 1
+																	? 'bottom-[calc(100%_-_1.625rem)] sm:bottom-[calc(100%_-_2rem)]'
+																	: 'bottom-0'
+															}`}
+														/>
+													)}
 													<ReplyCard
 														reply={reply}
 														canModerate={canModerate}
 														onReply={() => setReplyTo(reply.id)}
 													/>
 													{replyTo === reply.id && canReply && (
-														<ReplyComposer
-															topicId={topic.id}
-															parentId={reply.id}
-															onCancel={() => setReplyTo(null)}
-														/>
+														<div className="ml-3 pl-4 sm:ml-5">
+															<ReplyComposer
+																topicId={topic.id}
+																parentId={reply.id}
+																onCancel={() => setReplyTo(null)}
+															/>
+														</div>
 													)}
 													{nestedReplies.length > 0 && (
-														<div className="ml-2 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-5">
-															{nestedReplies.map(nestedReply => (
-																<ReplyCard
+														<div className="ml-3 pl-4 sm:ml-5">
+															{nestedReplies.map((nestedReply, nestedIndex) => (
+																<div
+																	className={`relative ${
+																		nestedIndex > 0 ? 'mt-3' : ''
+																	}`}
 																	key={nestedReply.id}
-																	reply={nestedReply}
-																	canModerate={canModerate}
-																/>
+																>
+																	{nestedReplies.length > 1 && (
+																		<div
+																			aria-hidden="true"
+																			className={`pointer-events-none absolute left-[26px] w-px bg-purple-200 sm:left-7 ${
+																				nestedIndex === 0
+																					? 'top-[26px] sm:top-8'
+																					: '-top-3'
+																			} ${
+																				nestedIndex === nestedReplies.length - 1
+																					? 'bottom-[calc(100%_-_1.625rem)] sm:bottom-[calc(100%_-_2rem)]'
+																					: 'bottom-0'
+																			}`}
+																		/>
+																	)}
+																	<ReplyCard
+																		reply={nestedReply}
+																		canModerate={canModerate}
+																	/>
+																</div>
 															))}
 														</div>
 													)}
