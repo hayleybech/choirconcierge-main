@@ -3,10 +3,12 @@ import { Link } from '@inertiajs/react';
 import EmptyState from '../../../components/EmptyState';
 import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
+import Tooltip from '../../../components/Tooltip';
 import Table, { TableCell, TableHeading, TBody, THead } from '../../../components/Table/Table';
 import TableHeadingSort from '../../../components/Table/TableHeadingSort';
 import useRoute from '../../../hooks/useRoute';
 import ChannelBadge from '../ChannelBadge';
+import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import ReactionSummary from './ReactionSummary';
@@ -34,7 +36,7 @@ const TopicList = ({
 
 	if (topics.length === 0) {
 		return (
-			<div className="rounded-lg border border-gray-200 bg-white shadow-sm">
+			<div className="bg-white">
 				<EmptyState title={emptyTitle} description={emptyDescription} icon="comments" />
 			</div>
 		);
@@ -171,7 +173,7 @@ const TopicList = ({
 										{topic.body_html && (
 											<Prose
 												content={topic.body_html}
-												className="mt-1 w-full min-w-0 max-w-full overflow-hidden text-xs text-gray-600 [&>*:first-child]:whitespace-normal [&>*:first-child]:line-clamp-1 [&>*:not(:first-child)]:hidden"
+												className="mt-1 w-full min-w-0 max-w-full overflow-hidden text-xs text-gray-600 [&>*:first-child]:whitespace-normal [&>*:first-child]:line-clamp-2 [&>*:not(:first-child)]:hidden"
 											/>
 										)}
 										<div className="mt-2 min-w-0">
@@ -184,7 +186,12 @@ const TopicList = ({
 								{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
 							</TableCell>
 							<TableCell>
-								<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
+								<Tooltip
+									content={formatFullDateTime(topic.created_at)}
+									triggerProps={{ className: 'cursor-help border-0 bg-transparent p-0 text-inherit' }}
+								>
+									<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
+								</Tooltip>
 							</TableCell>
 							<TableCell className="whitespace-normal">
 								{topic.latest_reply ? (
@@ -203,12 +210,14 @@ const TopicList = ({
 											>
 												{topic.latest_reply.author_name}
 											</MemberLink>
-											<time
-												className="text-xs text-gray-500"
-												dateTime={topic.latest_reply.created_at}
-											>
+										<Tooltip
+											content={formatFullDateTime(topic.latest_reply.created_at)}
+											triggerProps={{ className: 'cursor-help border-0 bg-transparent p-0 text-inherit' }}
+										>
+											<time className="text-xs text-gray-500" dateTime={topic.latest_reply.created_at}>
 												{formatRelativeDate(topic.latest_reply.created_at)}
 											</time>
+										</Tooltip>
 										</div>
 									</div>
 								) : (

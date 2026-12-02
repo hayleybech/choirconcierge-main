@@ -11,12 +11,14 @@ import FormWrapper from '../../components/FormWrapper';
 import Help from '../../components/inputs/Help';
 import Label from '../../components/inputs/Label';
 import TextInput from '../../components/inputs/TextInput';
+import TextareaInput from '../../components/inputs/TextareaInput';
 import useRoute from '../../hooks/useRoute';
 
 const CategoryForm = ({ category, ensembles }) => {
 	const { route } = useRoute();
 	const { data, setData, post, put, processing, errors } = useForm({
 		title: category?.title ?? '',
+		description: category?.description ?? '',
 		ensemble_ids: category?.ensembles?.map(ensemble => ensemble.id) ?? [],
 	});
 
@@ -46,6 +48,18 @@ const CategoryForm = ({ category, ensembles }) => {
 							required
 						/>
 						{errors.title && <Error>{errors.title}</Error>}
+					</div>
+					<div className="sm:col-span-6">
+						<Label label="Description" forInput="description" />
+						<TextareaInput
+							name="description"
+							value={data.description}
+							updateFn={value => setData('description', value)}
+							hasErrors={!!errors.description}
+							rows={3}
+							otherProps={{ maxLength: 1000 }}
+						/>
+						{errors.description && <Error>{errors.description}</Error>}
 					</div>
 					<fieldset className="sm:col-span-6">
 						<legend className="text-sm text-gray-700">Available to ensembles</legend>

@@ -6,8 +6,10 @@ import Badge from '../../../components/Badge';
 import Button from '../../../components/inputs/ButtonV2';
 import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
+import Tooltip from '../../../components/Tooltip';
 import useRoute from '../../../hooks/useRoute';
 import ChannelBadge from '../ChannelBadge';
+import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import ReactionBar from './ReactionBar';
@@ -198,7 +200,12 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 									)}
 								</div>
 								<span aria-hidden="true">·</span>
-								<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
+								<Tooltip
+									content={formatFullDateTime(topic.created_at)}
+									triggerProps={{ className: 'cursor-help border-0 bg-transparent p-0 text-inherit' }}
+								>
+									<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
+								</Tooltip>
 								<span aria-hidden="true">·</span>
 								<Badge colour="bg-gray-200">
 									{replies.filter(reply => !reply.is_deleted).length} Replies

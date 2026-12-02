@@ -66,6 +66,7 @@ class ForumCategoryController extends Controller
             'category' => [
                 'id' => $forum_category->id,
                 'title' => $forum_category->title,
+                'description' => $forum_category->description,
                 'is_choir_wide' => $forum_category->is_choir_wide,
                 'ensembles' => $forum_category->ensembles->map(fn(Ensemble $ensemble): array => [
                     'id' => $ensemble->id,
@@ -82,6 +83,7 @@ class ForumCategoryController extends Controller
         $ensembleIds = collect($data['ensemble_ids'] ?? []);
         $category = ForumCategory::create([
             'title' => $data['title'],
+            'description' => $data['description'] ?? null,
             'is_choir_wide' => $ensembleIds->isEmpty(),
         ]);
         $category->ensembles()->sync($ensembleIds->all());
@@ -95,6 +97,7 @@ class ForumCategoryController extends Controller
         $ensembleIds = collect($data['ensemble_ids'] ?? []);
         $forum_category->update([
             'title' => $data['title'],
+            'description' => $data['description'] ?? null,
             'is_choir_wide' => $ensembleIds->isEmpty(),
         ]);
         $forum_category->ensembles()->sync($ensembleIds->all());
@@ -120,6 +123,7 @@ class ForumCategoryController extends Controller
     {
         return [
             'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:1000'],
             'ensemble_ids' => ['sometimes', 'array'],
             'ensemble_ids.*' => [
                 'integer',

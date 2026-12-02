@@ -46,7 +46,7 @@ describe('CategoryForm ensemble selection', () => {
 		});
 	});
 
-	test('uses an empty ensemble selection to make a channel available to all active choir members', () => {
+test('uses an empty ensemble selection to make a channel available to all active choir members', () => {
 		render(
 			<CategoryForm
 				ensembles={[
@@ -69,5 +69,20 @@ describe('CategoryForm ensemble selection', () => {
 		fireEvent.click(sopranoCheckbox);
 		expect(sopranoCheckbox).not.toBeChecked();
 		expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+	});
+
+	test('allows channel managers to edit a channel description', () => {
+		render(
+			<CategoryForm
+				category={{ id: 8, title: 'Announcements', description: 'News for choir members.' }}
+				ensembles={[]}
+			/>
+		);
+
+		const description = screen.getByRole('textbox', { name: 'Description' });
+
+		expect(description).toHaveValue('News for choir members.');
+		fireEvent.change(description, { target: { value: 'Updated channel description.' } });
+		expect(description).toHaveValue('Updated channel description.');
 	});
 });

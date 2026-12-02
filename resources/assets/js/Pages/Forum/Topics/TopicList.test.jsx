@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import TopicList from './TopicList';
 
 vi.mock('../../../hooks/useRoute', () => ({
@@ -106,11 +106,12 @@ describe('TopicList', () => {
 		expect(unreadDot.compareDocumentPosition(threadTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(unreadDot.parentElement).toBe(threadTitle.parentElement);
 		expect(threadTitle.closest('td').contains(bodyPreview)).toBe(true);
-		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:line-clamp-1');
+		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:line-clamp-2');
 		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:whitespace-normal');
 		expect(bodyPreview.parentElement.className).toContain('[&>*:not(:first-child)]:hidden');
 		expect(threadTitle.closest('td').contains(createdAt)).toBe(false);
 		expect(createdAt.getAttribute('datetime')).toBe('2026-10-28T12:00:00Z');
+		expect(createdAt.getAttribute('title')).toBeNull();
 		expect(activityAuthor.compareDocumentPosition(latestReplyAt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(
 			activityAuthor
@@ -119,6 +120,18 @@ describe('TopicList', () => {
 				?.getAttribute('src')
 		).toBe('/jamie.jpg');
 		expect(latestReplyAt.getAttribute('datetime')).toBe('2026-10-29T13:30:00Z');
+		expect(latestReplyAt.getAttribute('title')).toBeNull();
+		[createdAt, latestReplyAt].forEach(timestamp => {
+			const tooltipTrigger = timestamp.closest('button').parentElement;
+
+			fireEvent.mouseEnter(tooltipTrigger);
+
+			const tooltip = screen.getByRole('tooltip');
+
+			expect(tooltip.textContent).toContain('2026');
+			expect(tooltip.textContent).toMatch(/\d{1,2}:\d{2}/);
+			fireEvent.mouseLeave(tooltipTrigger);
+		});
 		expect(threadTitle.closest('td').contains(reactions)).toBe(true);
 		expect(reaction.className).toContain('text-xs');
 		expect(threadTitle.closest('tr').className).not.toContain('bg-purple-50');

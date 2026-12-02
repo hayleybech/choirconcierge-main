@@ -22,6 +22,7 @@ const ChannelSidebar = ({ category, section }) => {
 			>
 				<ChannelName name={category.title} />
 			</Link>
+			{category.description && <p className="mt-2 text-sm text-gray-600">{category.description}</p>}
 			{category.is_choir_wide ? (
 				<p className="mt-2 text-sm text-gray-600">Available to all active choir members.</p>
 			) : (

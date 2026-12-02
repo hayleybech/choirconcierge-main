@@ -135,7 +135,10 @@ test('topic listings include the body and latest reply activity', function () {
 
 test('channel managers can manage channels from the channel page', function () {
     $manager = createForumTopicMember(['forum_categories_manage']);
-    $category = ForumCategory::factory()->create(['title' => 'Announcements']);
+    $category = ForumCategory::factory()->create([
+        'title' => 'Announcements',
+        'description' => 'News and announcements for members.',
+    ]);
 
     $this->actingAs($manager->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
@@ -143,6 +146,7 @@ test('channel managers can manage channels from the channel page', function () {
         ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Index')
             ->where('category.id', $category->id)
+            ->where('category.description', 'News and announcements for members.')
             ->where('canManageCategories', true)
         );
 });

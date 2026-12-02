@@ -93,20 +93,24 @@ test('members with the category management ability can create update and delete 
     $this->actingAs($membership->user)
         ->post(the_tenant_route('forum.categories.store'), [
             'title' => 'Rehearsal Planning',
+            'description' => 'Planning notes for rehearsals.',
             'ensemble_ids' => [$ensemble->id],
         ])
         ->assertRedirect();
 
     $category = ForumCategory::query()->where('title', 'Rehearsal Planning')->firstOrFail();
     expect($category->is_choir_wide)->toBeFalse()
+        ->and($category->description)->toBe('Planning notes for rehearsals.')
         ->and($category->ensembles->modelKeys())->toBe([$ensemble->id]);
 
     $this->put(the_tenant_route('forum.categories.update', ['forum_category' => $category]), [
         'title' => 'Performance Planning',
+        'description' => 'Plans for upcoming performances.',
         'ensemble_ids' => [],
     ])->assertRedirect();
 
     expect($category->refresh()->title)->toBe('Performance Planning')
+        ->and($category->description)->toBe('Plans for upcoming performances.')
         ->and($category->is_choir_wide)->toBeTrue()
         ->and($category->ensembles)->toBeEmpty();
 
@@ -246,7 +250,11 @@ test('active members can view channels without management actions', function () 
 test('channel managers can open dedicated create and edit pages', function () {
     $membership = createForumMember(['forum_categories_manage']);
     $ensemble = Ensemble::factory()->create(['name' => 'Sopranos']);
-    $category = ForumCategory::factory()->create(['title' => 'Announcements', 'is_choir_wide' => false]);
+    $category = ForumCategory::factory()->create([
+        'title' => 'Announcements',
+        'description' => 'News and announcements for members.',
+        'is_choir_wide' => false,
+    ]);
     $category->ensembles()->attach($ensemble);
 
     $this->actingAs($membership->user)
@@ -263,6 +271,7 @@ test('channel managers can open dedicated create and edit pages', function () {
             ->component('Forum/Channels/Edit')
             ->where('category.id', $category->id)
             ->where('category.title', 'Announcements')
+            ->where('category.description', 'News and announcements for members.')
             ->where('category.ensembles.0.id', $ensemble->id)
         );
 });

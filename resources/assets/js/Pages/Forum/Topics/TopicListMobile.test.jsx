@@ -1,0 +1,94 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import TopicListMobile from './TopicListMobile';
+
+vi.mock('@inertiajs/react', () => ({
+	Link: ({ children, href, ...props }) => (
+		<a href={href} {...props}>
+			{children}
+		</a>
+	),
+}));
+vi.mock('../../../hooks/useRoute', () => ({
+	default: () => ({
+		route: (name, params) => `/${name}/${params?.forum_topic ?? params?.forum_category ?? params?.singer ?? ''}`,
+	}),
+}));
+vi.mock('../../../components/Prose', () => ({ default: ({ content }) => <div>{content}</div> }));
+vi.mock('./ReactionSummary', () => ({ default: () => <div aria-label="Reactions" /> }));
+
+describe('TopicListMobile', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-10-31T13:30:00Z'));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('shows thread status, reply count, and a full date and time tooltip', () => {
+		render(
+			<TopicListMobile
+				topics={[
+					{
+						id: 1,
+						title: 'Rehearsal plans',
+						created_at: '2026-10-28T12:00:00Z',
+						author_name: 'Alex Singer',
+						is_unread: true,
+						replies_count: 1,
+						reactions: [],
+						latest_reply: {
+							author_name: 'Jamie Singer',
+							author_membership_id: 12,
+							created_at: '2026-10-29T13:30:00Z',
+						},
+					},
+				]}
+			/>
+		);
+
+		expect(screen.getByRole('link', { name: /Rehearsal plans/ }).getAttribute('href')).toBe(
+			'/forum.topics.show/1'
+		);
+		expect(screen.getByRole('img', { name: 'Unread thread' })).toBeTruthy();
+		expect(screen.getByText('1 reply')).toBeTruthy();
+
+		const timestamp = document.querySelector('time');
+		const tooltipTrigger = timestamp.closest('button').parentElement;
+
+		expect(timestamp.getAttribute('datetime')).toBe('2026-10-28T12:00:00Z');
+		expect(timestamp.getAttribute('title')).toBeNull();
+
+		fireEvent.mouseEnter(tooltipTrigger);
+
+		const tooltip = screen.getByRole('tooltip');
+
+		expect(tooltip.textContent).toContain('2026');
+		expect(tooltip.textContent).toMatch(/\d{1,2}:\d{2}/);
+	});
+
+	it('groups thread rows under their channel when channel grouping is active', () => {
+		render(
+			<TopicListMobile
+				channels={[{ id: 2, title: 'Music & Repertoire', topics_count: 1 }]}
+				groupByCategory
+				showCategories={false}
+				topics={[
+					{
+						id: 1,
+						title: 'Rehearsal plans',
+						created_at: '2026-10-28T12:00:00Z',
+						category_id: 2,
+						replies_count: 0,
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		expect(screen.getByRole('link', { name: /Music & Repertoire/ })).toBeTruthy();
+		expect(screen.getByRole('link', { name: /Rehearsal plans/ })).toBeTruthy();
+	});
+});

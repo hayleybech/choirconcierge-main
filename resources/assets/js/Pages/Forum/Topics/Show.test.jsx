@@ -272,6 +272,26 @@ describe('Forum thread show page', () => {
 		expect(screen.getByRole('main').contains(screen.getByRole('link', { name: 'Reply author' }))).toBe(true);
 	});
 
+	it('shows full date and time tooltips on thread and reply timestamps', () => {
+		render(<Show {...createProps()} />);
+
+		const timestamps = document.querySelectorAll('time[datetime="2026-10-28T12:00:00Z"]');
+
+		expect(timestamps.length).toBeGreaterThan(1);
+		timestamps.forEach(timestamp => {
+			const tooltipTrigger = timestamp.closest('button').parentElement;
+
+			expect(timestamp.getAttribute('title')).toBeNull();
+			fireEvent.mouseEnter(tooltipTrigger);
+
+			const tooltip = screen.getByRole('tooltip');
+
+			expect(tooltip.textContent).toContain('2026');
+			expect(tooltip.textContent).toMatch(/\d{1,2}:\d{2}/);
+			fireEvent.mouseLeave(tooltipTrigger);
+		});
+	});
+
 	it('uses secondary intents for edit, pin, and lock and primary intents for unpin and unlock', () => {
 		const props = createProps();
 		const { rerender } = render(<Show {...props} />);

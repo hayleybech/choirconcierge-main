@@ -19,6 +19,7 @@ describe('ChannelSidebar', () => {
 				category={{
 					id: 8,
 					title: 'Announcements',
+					description: 'News and announcements for members.',
 					is_choir_wide: false,
 					ensembles: [{ id: 2, name: 'Sopranos' }],
 					members: [{ id: 10, name: 'Alex Singer', avatar_url: '/alex.jpg' }],
@@ -29,6 +30,7 @@ describe('ChannelSidebar', () => {
 		const overview = screen.getByRole('region', { name: 'Channel overview' });
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
+		expect(within(overview).getByText('News and announcements for members.')).toBeTruthy();
 		expect(within(overview).getByText('Sopranos')).toBeTruthy();
 		expect(within(overview).getByRole('link', { name: 'Announcements' }).getAttribute('href')).toBe(
 			'/forum.categories.topics.index/8'

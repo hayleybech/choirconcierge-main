@@ -11,6 +11,7 @@ vi.mock('../../../hooks/useRoute', () => ({
 	}),
 }));
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
+vi.mock('react-responsive', () => ({ useMediaQuery: () => true }));
 vi.mock('../ForumPageLayout', () => ({
 	default: ({ actions = [], children }) => (
 		<div>
@@ -30,6 +31,7 @@ vi.mock('../ForumPageLayout', () => ({
 	),
 }));
 vi.mock('./TopicList', () => ({ default: () => null }));
+vi.mock('./TopicListMobile', () => ({ default: () => null }));
 
 describe('Forum topics index', () => {
 	test('shows channel overview and member details before the existing channel sidebar content', () => {
@@ -38,6 +40,7 @@ describe('Forum topics index', () => {
 				category={{
 					id: 8,
 					title: 'Announcements',
+					description: 'News and announcements for members.',
 					is_choir_wide: false,
 					ensembles: [{ id: 2, name: 'Sopranos' }],
 					members: [{ id: 10, name: 'Alex Singer', avatar_url: '/alex.jpg' }],
@@ -49,10 +52,9 @@ describe('Forum topics index', () => {
 		);
 
 		const overview = screen.getByRole('region', { name: 'Channel overview' });
-		const pinnedThreads = screen.getByRole('region', { name: 'Latest pinned thread' });
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
-		expect(overview.compareDocumentPosition(pinnedThreads) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(within(overview).getByText('News and announcements for members.')).toBeTruthy();
 		expect(within(overview).getByText('Sopranos')).toBeTruthy();
 		expect(within(members).getByRole('link', { name: 'Alex Singer' })).toBeTruthy();
 	});
@@ -79,7 +81,7 @@ describe('Forum topics index', () => {
 		);
 	});
 
-	test('shows the latest pinned thread with author, channel, and a short content preview', () => {
+	test('does not render a separate pinned-thread sidebar section', () => {
 		render(
 			<Index
 				category={null}
@@ -102,21 +104,7 @@ describe('Forum topics index', () => {
 			/>
 		);
 
-		const latestPinnedThread = screen.getByRole('region', { name: 'Latest pinned thread' });
-		const author = screen.getByText('Alex Singer');
-		const channel = within(latestPinnedThread).getByText('Announcements');
-		const channelLink = channel.closest('a');
-		const threadTitle = within(latestPinnedThread).getByRole('link', { name: 'Welcome to the forum' });
-		const bodyPreview = screen.getByText('Here are the first few lines of this thread.');
-
-		expect(latestPinnedThread.querySelector('img[src="/alex.jpg"]')).toBeTruthy();
-		expect(author.closest('a')?.getAttribute('href')).toBe('/singers.show/10');
-		expect(threadTitle.className).toContain('text-purple-700');
-		expect(threadTitle.className).toContain('font-normal');
-		expect(author.parentElement).toBe(channelLink.parentElement);
-		expect(channelLink.previousElementSibling.getAttribute('aria-hidden')).toBe('true');
-		expect(channelLink.previousElementSibling.querySelector('.fa-chevron-right')).toBeTruthy();
-		expect(bodyPreview.parentElement.className).toContain('line-clamp-3');
+		expect(screen.queryByRole('region', { name: 'Latest pinned thread' })).toBeNull();
 	});
 
 	test('shows channel counts without dividers and does not render the old thread filter links', () => {
@@ -133,7 +121,7 @@ describe('Forum topics index', () => {
 			/>
 		);
 
-		const channelsCard = screen.getByText('Channels').closest('section');
+		const channelsCard = screen.getByRole('region', { name: 'Channels' });
 		const channelList = channelsCard.querySelector('ul');
 
 		expect(screen.getByText('4 threads')).toBeTruthy();

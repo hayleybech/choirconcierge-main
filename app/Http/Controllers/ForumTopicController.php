@@ -324,6 +324,7 @@ class ForumTopicController extends Controller
      * @return array{
      *     id: int,
      *     title: string,
+     *     description: string|null,
      *     is_choir_wide: bool,
      *     ensembles: array<int, array{id: int, name: string}>,
      *     members: array<int, array{id: int, name: string, avatar_url: string|null}>
@@ -354,6 +355,7 @@ class ForumTopicController extends Controller
         return [
             'id' => $category->id,
             'title' => $category->title,
+            'description' => $category->description,
             'is_choir_wide' => $category->is_choir_wide,
             'ensembles' => $category->ensembles
                 ->map(fn(Ensemble $ensemble): array => [

@@ -5,7 +5,9 @@ import Badge from '../../../components/Badge';
 import Button from '../../../components/inputs/ButtonV2';
 import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
+import Tooltip from '../../../components/Tooltip';
 import useRoute from '../../../hooks/useRoute';
+import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import ReactionBar from './ReactionBar';
@@ -107,9 +109,14 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 										{reply.author_name}
 									</MemberLink>
 								</p>
-								<time dateTime={reply.created_at} className="text-xs text-gray-500">
-									{formatRelativeDate(reply.created_at)}
-								</time>
+								<Tooltip
+									content={formatFullDateTime(reply.created_at)}
+									triggerProps={{ className: 'cursor-help border-0 bg-transparent p-0 text-inherit' }}
+								>
+									<time className="text-xs text-gray-500" dateTime={reply.created_at}>
+										{formatRelativeDate(reply.created_at)}
+									</time>
+								</Tooltip>
 								{reply.is_deleted && <Badge colour="bg-gray-200">Removed</Badge>}
 							</div>
 							<Prose content={reply.body_html} className="mt-3 text-sm text-gray-800" />
