@@ -8,6 +8,7 @@ use App\Models\ForumTopic;
 use App\Models\Membership;
 use App\Models\Role;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Models\VoicePart;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -894,6 +895,48 @@ test('latest topics include visible categories, authors, and reaction details', 
             ->where('topics.0.reactions.0.count', 1)
             ->where('topics.0.reactions.0.reactors.0.name', $reactor->user->name)
             ->where('topics.0.reactions.0.reactors.0.avatar_url', $reactor->user->avatar_url)
+        );
+});
+
+test('latest topics can be filtered by author', function () {
+    User::factory()->create();
+    $member = createForumTopicMember();
+    $author = createForumTopicMember();
+    $otherAuthor = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $matchingTopic = createForumTopic($category, $author, ['title' => 'Matching topic']);
+    createForumTopic($category, $otherAuthor, ['title' => 'Other topic']);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.index') . '?author=' . $author->user->id)
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('author', $author->user->id)
+            ->where('selectedAuthor.value', $author->user->id)
+            ->where('selectedAuthor.name', $author->user->name)
+            ->has('topics', 1)
+            ->where('topics.0.id', $matchingTopic->id)
+        );
+});
+
+test('channel topics can be filtered by author', function () {
+    User::factory()->create();
+    $member = createForumTopicMember();
+    $author = createForumTopicMember();
+    $otherAuthor = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $matchingTopic = createForumTopic($category, $author, ['title' => 'Matching topic']);
+    createForumTopic($category, $otherAuthor, ['title' => 'Other topic']);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]) . '?author=' . $author->user->id)
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('author', $author->user->id)
+            ->where('selectedAuthor.value', $author->user->id)
+            ->where('selectedAuthor.name', $author->user->name)
+            ->has('topics', 1)
+            ->where('topics.0.id', $matchingTopic->id)
         );
 });
 

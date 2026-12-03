@@ -20,6 +20,8 @@ const ForumPageLayout = ({
 	breadcrumbs = [],
 	activeTab = 'latest',
 	filter = 'all',
+	author = '',
+	selectedAuthor = null,
 	sort = 'created_at',
 	sortDir = 'desc',
 	category = null,
@@ -86,7 +88,15 @@ const ForumPageLayout = ({
 			</PageHeader>
 
 			{showFilters ? (
-				<ForumFilters activeTab={activeTab} category={category} filter={filter} sort={sort} sortDir={sortDir}>
+				<ForumFilters
+					activeTab={activeTab}
+					category={category}
+					filter={filter}
+					author={author}
+					selectedAuthor={selectedAuthor}
+					sort={sort}
+					sortDir={sortDir}
+				>
 					{form => (
 						<div
 							className={`min-h-0 flex-1 bg-gray-100 ${flushContent ? '' : 'px-4 py-6 sm:px-6 md:px-8'}`}

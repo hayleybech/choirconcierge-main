@@ -48,6 +48,13 @@ class ForumTopicController extends Controller
             : ForumTopic::query();
         $topics = $this->orderedTopicQuery($topicQuery
             ->whereIn('forum_category_id', $categories->pluck('id'))
+            ->when(
+                $options['author'] !== null,
+                fn(EloquentBuilder $query): EloquentBuilder => $query->whereHas(
+                    'authorMembership',
+                    fn(EloquentBuilder $authorQuery): EloquentBuilder => $authorQuery->where('user_id', $options['author'])
+                )
+            )
             ->with([
                 'authorMembership.user',
                 'category',
@@ -65,6 +72,8 @@ class ForumTopicController extends Controller
             'topics' => $topics,
             'canCreateTopic' => $topicCategories->isNotEmpty(),
             'filter' => $options['filter'],
+            'author' => $options['author'] ?? '',
+            'selectedAuthor' => $this->selectedTopicAuthor($options['author']),
             'view' => $options['view'],
             'sort' => $options['sort'],
             'sortDir' => $options['sortDir'],
@@ -81,6 +90,13 @@ class ForumTopicController extends Controller
         $options = $this->validatedTopicOptions($request);
         $categories = $this->visibleCategories($user);
         $topics = $this->orderedTopicQuery($forumCategory->topics()->getQuery()
+            ->when(
+                $options['author'] !== null,
+                fn(EloquentBuilder $query): EloquentBuilder => $query->whereHas(
+                    'authorMembership',
+                    fn(EloquentBuilder $authorQuery): EloquentBuilder => $authorQuery->where('user_id', $options['author'])
+                )
+            )
             ->with([
                 'authorMembership.user',
                 'category',
@@ -105,6 +121,8 @@ class ForumTopicController extends Controller
             'canCreateTopic' => $user->can('create', [ForumTopic::class, $forumCategory]),
             'canManageCategories' => $user->can('create', ForumCategory::class),
             'filter' => $options['filter'],
+            'author' => $options['author'] ?? '',
+            'selectedAuthor' => $this->selectedTopicAuthor($options['author']),
             'view' => 'latest',
             'sort' => $options['sort'],
             'sortDir' => $options['sortDir'],
@@ -426,12 +444,13 @@ class ForumTopicController extends Controller
         ];
     }
 
-    /** @return array{view: string, filter: string, sort: string, sortDir: string} */
+    /** @return array{view: string, filter: string, author: int|null, sort: string, sortDir: string} */
     private function validatedTopicOptions(Request $request): array
     {
         $options = $request->validate([
             'view' => ['nullable', 'string', Rule::in(['latest', 'following', 'channels'])],
             'filter' => ['nullable', 'string', Rule::in(['all', 'unread'])],
+            'author' => ['nullable', 'integer', 'min:1'],
             'sort' => ['nullable', 'string', Rule::in(['created_at', 'activity'])],
             'sortDir' => ['nullable', 'string', Rule::in(['asc', 'desc'])],
         ]);
@@ -439,6 +458,7 @@ class ForumTopicController extends Controller
         return [
             'view' => $options['view'] ?? 'latest',
             'filter' => $options['filter'] ?? 'all',
+            'author' => isset($options['author']) ? (int)$options['author'] : null,
             'sort' => $options['sort'] ?? 'created_at',
             'sortDir' => $options['sortDir'] ?? 'desc',
         ];
@@ -471,6 +491,36 @@ class ForumTopicController extends Controller
                     "$qualifiedTopicTable.created_at $sortDir"
                 )
             );
+    }
+
+    /** @return array<string, mixed>|null */
+    private function selectedTopicAuthor(?int $authorUserId): ?array
+    {
+        if ($authorUserId === null) {
+            return null;
+        }
+
+        $membership = Membership::query()
+            ->forEnsembles()
+            ->with(['roles', 'user'])
+            ->where('user_id', $authorUserId)
+            ->first();
+        $user = $membership?->user;
+
+        if (!$user) {
+            return null;
+        }
+
+        $roleString = $membership->roles->count() ? ' [' . $membership->roles->implode('name', ', ') . ']' : '';
+
+        return [
+            'value' => $user->id,
+            'label' => $user->name . ' (' . $user->email . ')' . $roleString,
+            'name' => $user->name,
+            'avatarUrl' => $user->avatar_url,
+            'email' => $user->email,
+            'roles' => $membership->roles,
+        ];
     }
 
     /** @return array<string, mixed> */

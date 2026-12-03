@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { useMediaQuery } from 'react-responsive';
 import Filters from '../../components/Filters/Filters';
 import FilterDialog from '../../components/Filters/FilterDialog';
 import FilterDrawer from '../../components/Filters/FilterDrawer';
 import TableControls from '../../components/Table/TableControls';
+import SingerSelect from '../../components/inputs/SingerSelect';
 import Icon from '../../components/Icon';
 import useFilterPane from '../../hooks/useFilterPane';
 import useRoute from '../../hooks/useRoute';
@@ -14,6 +15,8 @@ const ForumFilters = ({
 	activeTab = 'latest',
 	category = null,
 	filter = 'all',
+	author = '',
+	selectedAuthor = null,
 	sort = 'created_at',
 	sortDir = 'desc',
 	children,
@@ -21,6 +24,30 @@ const ForumFilters = ({
 	const [showFilters, setShowFilters] = useFilterPane();
 	const isDesktop = useMediaQuery({ query: '(min-width: 1024px)' });
 	const { route } = useRoute();
+	const [selectedAuthorOption, setSelectedAuthorOption] = useState(selectedAuthor);
+
+	useEffect(() => {
+		setSelectedAuthorOption(selectedAuthor);
+	}, [selectedAuthor]);
+
+	const renderAuthorSelect = ({ value, onChange, surface }) => {
+		const selectedValue =
+			selectedAuthorOption && String(selectedAuthorOption.value) === String(value) ? selectedAuthorOption : null;
+
+		return (
+			<SingerSelect
+				ariaLabel="Author"
+				className={surface === 'drawer' ? 'mt-1 mb-3 w-full min-w-0 max-w-full' : 'w-auto shrink-0'}
+				isClearable
+				value={selectedValue}
+				prefixLabel={surface === 'toolbar' ? 'Author:' : undefined}
+				toolbarPill={surface === 'toolbar'}
+				updateFn={onChange}
+				onOptionChange={setSelectedAuthorOption}
+			/>
+		);
+	};
+
 	const filters = [
 		{
 			name: 'view',
@@ -56,16 +83,30 @@ const ForumFilters = ({
 			allowEmpty: false,
 			onChange: (value, form) => form.setData('read_status', value || 'all'),
 		},
+		{
+			name: 'author',
+			label: 'Author',
+			type: 'choice',
+			defaultValue: '',
+			toolbarMode: 'select',
+			toolbarAlwaysVisible: true,
+			showActions: true,
+			showDefaultMarker: true,
+			renderField: params => renderAuthorSelect({ ...params, surface: 'drawer' }),
+			renderToolbarField: params => renderAuthorSelect({ ...params, surface: 'toolbar' }),
+		},
 	];
 	const form = useForm({
 		view: activeTab,
 		read_status: filter === 'unread' ? 'unread' : 'all',
+		author: author ?? '',
 		sort,
 		sortDir,
 	});
 	form.transform(data => ({
 		...(data.view !== 'latest' ? { view: data.view } : {}),
 		...(data.read_status === 'unread' ? { filter: 'unread' } : {}),
+		...(data.author ? { author: data.author } : {}),
 		...(data.sort !== 'created_at' ? { sort: data.sort } : {}),
 		...(data.sortDir !== 'desc' ? { sortDir: data.sortDir } : {}),
 	}));

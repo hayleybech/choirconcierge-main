@@ -44,6 +44,33 @@ vi.mock('react-responsive', () => ({
 	useMediaQuery: () => mocks.isDesktop,
 }));
 
+vi.mock('../../components/inputs/SingerSelect', async () => {
+	const React = await vi.importActual('react');
+
+	return {
+		default: ({ ariaLabel, prefixLabel, toolbarPill, value, updateFn, onOptionChange }) => (
+			<button
+				type="button"
+				aria-label={ariaLabel}
+				data-toolbar-pill={toolbarPill}
+				onClick={() => {
+					const option = {
+						value: 42,
+						name: 'Avery Singer',
+						avatarUrl: '/avery.png',
+					};
+					onOptionChange(option);
+					updateFn(option.value);
+				}}
+			>
+				<span>{prefixLabel} </span>
+				{value?.avatarUrl && <img src={value.avatarUrl} alt={value.name} />}
+				{value?.name}
+			</button>
+		),
+	};
+});
+
 vi.mock('../../hooks/useRoute', () => ({
 	default: () => ({
 		route: (name, params = {}) => `/${name}${params.forum_category ? `/${params.forum_category}` : ''}`,
@@ -81,6 +108,31 @@ it('keeps the Channels choice on the threads index and groups by channel', async
 
 	await waitFor(() =>
 		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { view: 'channels' }, { preserveState: true })
+	);
+});
+
+it('shows the selected author as an avatar and name in the filter rail', () => {
+	render(
+		<ForumFilters
+			author="42"
+			selectedAuthor={{ value: 42, name: 'Avery Singer', avatarUrl: '/avery.png' }}
+		/>
+	);
+
+	const authorPill = screen.getByRole('button', { name: 'Author' });
+	expect(authorPill).toHaveTextContent('Author: Avery Singer');
+	expect(authorPill).toHaveAttribute('data-toolbar-pill', 'true');
+	expect(within(authorPill).getByRole('img', { name: 'Avery Singer' })).toHaveAttribute('src', '/avery.png');
+});
+
+it('submits the selected singer as the topic author filter', async () => {
+	const user = userEvent.setup();
+	render(<ForumFilters />);
+
+	await user.click(screen.getByRole('button', { name: 'Author' }));
+
+	await waitFor(() =>
+		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { author: 42 }, { preserveState: true })
 	);
 });
 

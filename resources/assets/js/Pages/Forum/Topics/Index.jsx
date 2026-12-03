@@ -21,6 +21,8 @@ const Index = ({
 	view = 'latest',
 	sort = 'created_at',
 	sortDir = 'desc',
+	author = '',
+	selectedAuthor = null,
 	groupByCategory = false,
 	setSidebarOpen,
 }) => {
@@ -111,6 +113,8 @@ const Index = ({
 				category={category}
 				activeTab={view}
 				filter={filter}
+				author={author}
+				selectedAuthor={selectedAuthor}
 				sort={sort}
 				sortDir={sortDir}
 				flushContent
