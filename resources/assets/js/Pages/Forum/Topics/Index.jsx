@@ -64,6 +64,7 @@ const Index = ({
 					id: 'channel-overview',
 					column: 'sidebar',
 					title: 'Channel overview',
+					headerBackgroundClassName: 'bg-gray-50',
 					headerHorizontalPadding: 'px-4',
 					content: (
 						<div className="p-4">
@@ -80,6 +81,7 @@ const Index = ({
 					id: 'channel-members',
 					column: 'sidebar',
 					title: 'Channel members',
+					headerBackgroundClassName: 'bg-gray-50',
 					headerHorizontalPadding: 'px-4',
 					className: 'flex min-h-0 flex-1 flex-col',
 					showOnMobile: false,
@@ -96,7 +98,8 @@ const Index = ({
 		<>
 			<AppHead title={category ? `# ${category.title}` : 'Threads'} />
 			<ForumPageLayout
-				title={category ? <ChannelName name={category.title} /> : 'Threads'}
+				titleIcon={category ? 'hashtag' : 'comments'}
+				title={category ? <ChannelName name={category.title} showHash={false} /> : 'Threads'}
 				description={
 					category ? 'Threads in this channel.' : 'Browse the latest threads from channels you can access.'
 				}
@@ -146,6 +149,8 @@ const Index = ({
 							id: 'threads',
 							column: 'main',
 							title: 'Threads',
+							hideTitleOnDesktop: true,
+							headerBackgroundClassName: 'bg-gray-50',
 							headerHorizontalPadding: 'px-4',
 							content: (
 								<div className="bg-white">
@@ -163,6 +168,8 @@ const Index = ({
 							id: 'channels',
 							column: 'sidebar',
 							title: 'Channels',
+							headerBackgroundClassName: 'bg-gray-50',
+							show: !category,
 							headerHorizontalPadding: 'px-4',
 							content: (
 								<section aria-label="Channels" className="p-4">

@@ -12,7 +12,7 @@ const SectionHeader = ({ section, mobile = false }) => {
 		<div
 			className={`${
 				section.headerHorizontalPadding ?? (mobile ? 'px-4' : 'px-8')
-			} py-2 bg-gray-100 border-b border-gray-200 flex gap-2 justify-between`}
+			} py-2 ${section.headerBackgroundClassName ?? 'bg-gray-100'} border-b border-gray-200 flex gap-2 justify-between`}
 		>
 			<h3 className="font-semibold text-gray-700">{section.title}</h3>
 			{section.action}

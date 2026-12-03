@@ -31,7 +31,7 @@ const Edit = ({ category, ensembles, roles, voiceParts, setSidebarOpen }) => {
 					<PageHeaderBreadcrumbs breadcrumbs={breadcrumbs} />
 					<PageHeaderTitleRow>
 						<PageHeaderTitle>
-							<Icon icon="comments" type="solid" className="mr-2" />
+							<Icon icon="hashtag" type="solid" className="mr-2" />
 							Edit Channel
 						</PageHeaderTitle>
 					</PageHeaderTitleRow>

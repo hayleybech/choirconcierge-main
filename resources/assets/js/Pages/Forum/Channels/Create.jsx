@@ -31,7 +31,7 @@ const Create = ({ ensembles, roles, voiceParts, setSidebarOpen }) => {
 					<PageHeaderBreadcrumbs breadcrumbs={breadcrumbs} />
 					<PageHeaderTitleRow>
 						<PageHeaderTitle>
-							<Icon icon="comments" type="solid" className="mr-2" />
+							<Icon icon="hashtag" type="solid" className="mr-2" />
 							Create Channel
 						</PageHeaderTitle>
 					</PageHeaderTitleRow>

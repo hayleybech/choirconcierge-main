@@ -20,6 +20,7 @@ const Index = ({ categories, canManageCategories, setSidebarOpen }) => {
 		<>
 			<AppHead title="Channels" />
 			<ForumPageLayout
+				titleIcon="hashtag"
 				title="Channels"
 				description="Manage discussion channels and their member access."
 				breadcrumbs={[{ name: 'Channels', url: route('forum.categories.index') }]}
