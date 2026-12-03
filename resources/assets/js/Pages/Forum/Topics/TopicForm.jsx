@@ -1,5 +1,6 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
+import Select from 'react-select';
 import Form from '../../../components/Form';
 import FormFooter from '../../../components/FormFooter';
 import FormSection from '../../../components/FormSection';
@@ -10,9 +11,11 @@ import Error from '../../../components/inputs/Error';
 import Label from '../../../components/inputs/Label';
 import TextInput from '../../../components/inputs/TextInput';
 import RichTextInput from '../../../components/inputs/RichTextInput';
+import reactSelectStyles from '../../../components/inputs/reactSelectStyles';
 import useRoute from '../../../hooks/useRoute';
+import ChannelName from '../ChannelName';
 
-const TopicForm = ({ topicCategories, category, topic }) => {
+const TopicForm = ({ topicCategories = [], category, topic }) => {
 	const { route } = useRoute();
 	const { data, setData, post, put, processing, errors } = useForm({
 		title: topic?.title ?? '',
@@ -40,32 +43,53 @@ const TopicForm = ({ topicCategories, category, topic }) => {
 		: category
 		? route('forum.categories.topics.index', { forum_category: category.id })
 		: route('forum.topics.index');
+	const selectedChannel = topicCategories.find(
+		topicCategory => String(topicCategory.id) === String(data.selectedCategoryId)
+	);
 
 	return (
 		<FormWrapper>
 			<Form onSubmit={submit}>
 				<FormSection
 					title="Thread Details"
-					description="Choose a channel and share a title and message with your choir."
+					description={
+						category
+							? 'Share a title and message with your choir in this channel.'
+							: 'Choose a channel and share a title and message with your choir.'
+					}
 				>
-					{!category && topicCategories.length > 1 && (
+					{category ? (
+						<div className="sm:col-span-6">
+							<Label label="Channel" />
+							<div className="mt-1 text-sm text-gray-700">
+								<ChannelName name={category.title} />
+							</div>
+						</div>
+					) : (
 						<div className="sm:col-span-6">
 							<Label label="Channel" forInput="channel_id" />
-							<select
-								id="channel_id"
+							<Select
+								inputId="channel_id"
 								name="channel_id"
-								value={data.selectedCategoryId}
-								onChange={event => setData('selectedCategoryId', event.target.value)}
+								aria-label="Channel"
+								options={topicCategories.map(topicCategory => ({
+									value: topicCategory.id,
+									label: topicCategory.title,
+								}))}
+								value={
+									selectedChannel
+										? { value: selectedChannel.id, label: selectedChannel.title }
+										: null
+								}
+								onChange={option => setData('selectedCategoryId', option?.value ?? '')}
+								formatOptionLabel={option => <ChannelName name={option.label} />}
+								styles={reactSelectStyles}
+								isSearchable
 								required
-								className="mt-1 block w-full rounded-md border-gray-300 text-gray-700 focus:border-purple-500 focus:ring-purple-500 sm:text-sm"
-							>
-								{topicCategories.map(topicCategory => (
-									<option key={topicCategory.id} value={topicCategory.id}>
-										{`# ${topicCategory.title}`}
-									</option>
-								))}
-							</select>
-							{errors.forum_category && <Error>{errors.forum_category}</Error>}
+							/>
+							{(errors.forum_category || errors.selectedCategoryId) && (
+								<Error>{errors.forum_category || errors.selectedCategoryId}</Error>
+							)}
 						</div>
 					)}
 					<div className="sm:col-span-6">

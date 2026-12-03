@@ -132,6 +132,26 @@ class ForumTopicController extends Controller
         ]);
     }
 
+    public function createGlobal(Request $request): Response
+    {
+        $this->authorize('viewAny', ForumTopic::class);
+
+        $topicCategories = $this->visibleCategories($request->user())
+            ->map(fn(ForumCategory $category): array => [
+                'id' => $category->id,
+                'title' => $category->title,
+                'topics_count' => $category->topics_count,
+            ])
+            ->values();
+
+        abort_if($topicCategories->isEmpty(), 403);
+
+        return Inertia::render('Forum/Topics/Create', [
+            'category' => null,
+            'topicCategories' => $topicCategories,
+        ]);
+    }
+
     public function store(Request $request, ForumCategory $forumCategory): RedirectResponse
     {
         $this->authorize('create', [ForumTopic::class, $forumCategory]);

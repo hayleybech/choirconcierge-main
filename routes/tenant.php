@@ -309,6 +309,7 @@ Route::middleware([
                 Route::resource('categories', ForumCategoryController::class)
                     ->except(['show'])
                     ->parameters(['categories' => 'forum_category']);
+                Route::get('topics/create', [ForumTopicController::class, 'createGlobal'])->name('topics.create');
                 Route::resource('categories.topics', ForumTopicController::class)
                     ->shallow()
                     ->parameters(['categories' => 'forum_category', 'topics' => 'forum_topic']);

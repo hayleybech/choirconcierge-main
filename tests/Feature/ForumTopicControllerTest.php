@@ -1016,6 +1016,24 @@ test('members can open dedicated thread creation pages with the selected channel
         );
 });
 
+test('members can open a channel-agnostic thread creation page with only accessible channels', function () {
+    $membership = createForumTopicMember();
+    $accessibleCategory = ForumCategory::factory()->create(['title' => 'Announcements']);
+    ForumCategory::factory()->create(['title' => 'Private rehearsals', 'is_choir_wide' => false]);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.create'))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->component('Forum/Topics/Create')
+            ->where('category', null)
+            ->has('topicCategories', 1)
+            ->where('topicCategories.0.id', $accessibleCategory->id)
+            ->where('topicCategories.0.title', 'Announcements')
+            ->missing('topicCategories.1')
+        );
+});
+
 test('members cannot open thread creation pages for inaccessible channels', function () {
     $membership = createForumTopicMember();
     $category = ForumCategory::factory()->create(['is_choir_wide' => false]);

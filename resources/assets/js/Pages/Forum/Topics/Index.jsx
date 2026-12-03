@@ -30,11 +30,11 @@ const Index = ({
 		...(canCreateTopic
 			? [
 					{
-						label: category ? 'Start a thread' : 'Choose a channel',
+						label: category ? 'Start a thread' : 'Create a Thread',
 						icon: 'plus',
 						url: category
 							? route('forum.categories.topics.create', { forum_category: category.id })
-							: route('forum.categories.index'),
+							: route('forum.topics.create'),
 					},
 			  ]
 			: []),

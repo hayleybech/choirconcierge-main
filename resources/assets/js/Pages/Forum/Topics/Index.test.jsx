@@ -67,7 +67,7 @@ describe('Forum topics index', () => {
 		);
 		expect(screen.getByRole('button', { name: 'Delete channel' })).toBeTruthy();
 	});
-	test('links thread creation to its channel or channel selection', () => {
+	test('links thread creation to its channel or the channel-agnostic create page', () => {
 		const { rerender } = render(<Index category={{ id: 8, title: 'Announcements' }} canCreateTopic />);
 
 		expect(screen.getByRole('link', { name: 'Start a thread' }).getAttribute('href')).toBe(
@@ -76,8 +76,8 @@ describe('Forum topics index', () => {
 
 		rerender(<Index category={null} topicCategories={[{ id: 2, title: 'Rehearsals' }]} canCreateTopic />);
 
-		expect(screen.getByRole('link', { name: 'Choose a channel' }).getAttribute('href')).toBe(
-			'/forum.categories.index'
+		expect(screen.getByRole('link', { name: 'Create a Thread' }).getAttribute('href')).toBe(
+			'/forum.topics.create'
 		);
 	});
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { useForm } from '@inertiajs/react';
 import TopicForm from './TopicForm';
@@ -36,7 +36,11 @@ vi.mock('../../../components/inputs/RichTextInput', async () => {
 	const React = await vi.importActual('react');
 	return { default: () => React.createElement('div', { 'data-testid': 'rich-text-input' }) };
 });
-vi.mock('../../../hooks/useRoute', () => ({ default: () => ({ route: name => `/${name}` }) }));
+vi.mock('../../../hooks/useRoute', () => ({
+	default: () => ({
+		route: (name, params) => `/${name}${params?.forum_category ? `/${params.forum_category}` : ''}`,
+	}),
+}));
 
 describe('TopicForm editing', () => {
 	beforeEach(() => {
@@ -62,5 +66,43 @@ describe('TopicForm editing', () => {
 		expect(screen.getByTestId('rich-text-input')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Save thread' })).not.toBeInTheDocument();
+	});
+
+	test('offers a channel selector rendered with the channel name component for global creation', () => {
+		render(<TopicForm topicCategories={[{ id: 8, title: 'Announcements' }]} />);
+
+		expect(screen.getByLabelText('Channel')).toBeInTheDocument();
+		expect(screen.getByText('#')).toBeInTheDocument();
+		expect(screen.getByText('Announcements')).toBeInTheDocument();
+	});
+
+	test('shows the fixed channel name instead of a selector for channel-specific creation', () => {
+		render(
+			<TopicForm
+				topicCategories={[{ id: 8, title: 'Announcements' }]}
+				category={{ id: 8, title: 'Announcements' }}
+			/>
+		);
+
+		expect(screen.queryByLabelText('Channel')).not.toBeInTheDocument();
+		expect(screen.getByText('#')).toBeInTheDocument();
+		expect(screen.getByText('Announcements')).toBeInTheDocument();
+	});
+
+	test('posts a globally created thread to the selected channel route', () => {
+		const post = vi.fn();
+		useForm.mockImplementation(initialData => ({
+			data: initialData,
+			setData: vi.fn(),
+			post,
+			put: vi.fn(),
+			processing: false,
+			errors: {},
+		}));
+		render(<TopicForm topicCategories={[{ id: 8, title: 'Announcements' }]} />);
+
+		fireEvent.submit(screen.getByRole('button', { name: 'Post thread' }).closest('form'));
+
+		expect(post).toHaveBeenCalledWith('/forum.categories.topics.store/8');
 	});
 });

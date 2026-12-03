@@ -15,21 +15,28 @@ import TopicForm from './TopicForm';
 
 const Create = ({ topicCategories, category, setSidebarOpen }) => {
 	const { route } = useRoute();
+	const title = category ? 'Start a thread' : 'Create a Thread';
 	const breadcrumbs = [
 		{ name: 'Discussions', url: route('forum.topics.index') },
+		...(category
+			? [
+					{
+						name: `# ${category.title}`,
+						url: route('forum.categories.topics.index', { forum_category: category.id }),
+					},
+			  ]
+			: []),
 		{
-			name: `# ${category.title}`,
-			url: route('forum.categories.topics.index', { forum_category: category.id }),
-		},
-		{
-			name: 'Start a thread',
-			url: route('forum.categories.topics.create', { forum_category: category.id }),
+			name: title,
+			url: category
+				? route('forum.categories.topics.create', { forum_category: category.id })
+				: route('forum.topics.create'),
 		},
 	];
 
 	return (
 		<>
-			<AppHead title="Start a thread" />
+			<AppHead title={title} />
 			<PageTopBar setSidebarOpen={setSidebarOpen}>
 				<PageTopNavigation title="Discussions" breadcrumbs={breadcrumbs} />
 			</PageTopBar>
@@ -39,7 +46,7 @@ const Create = ({ topicCategories, category, setSidebarOpen }) => {
 					<PageHeaderTitleRow>
 						<PageHeaderTitle>
 							<Icon icon="comments" type="solid" className="mr-2 text-purple-700" />
-							Start a thread
+							{title}
 						</PageHeaderTitle>
 					</PageHeaderTitleRow>
 				</PageHeaderContent>
