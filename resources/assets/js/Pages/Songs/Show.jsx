@@ -34,7 +34,7 @@ import { useInstrument } from '../../hooks/useInstrument';
 import Button from '../../components/inputs/ButtonV2';
 import ButtonLink from '../../components/inputs/ButtonLinkV2';
 
-const Show = ({ song, attachment_types, status_count, voice_parts_count, setSidebarOpen }) => {
+const Show = ({ song, attachment_types, status_count, voice_parts_count, setSidebarOpen, can }) => {
 	const { route } = useRoute();
 
 	const player = useContext(PlayerContext);
@@ -61,7 +61,7 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 			intent: 'danger',
 			can: 'delete_song',
 		},
-	].filter(action => song.can[action.can] || pageProps.can[action.can]);
+	].filter(action => song.can[action.can] || can[action.can]);
 	const [currentPdf, setCurrentPdf] = useState(() => {
 		if (isMobile || isCompactDesktop) {
 			return null;
