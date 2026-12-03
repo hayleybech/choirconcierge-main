@@ -34,6 +34,7 @@ import { DateTime } from 'luxon';
 import RsvpDropdown from '../../components/Event/RsvpDropdown';
 import AddToCalendarDropdown from '../../components/Event/AddToCalendarDropdown';
 import SelfCheckInDialog from '../../components/Event/SelfCheckInDialog';
+import Badge from '../../components/Badge';
 
 const Show = ({
 	event,
