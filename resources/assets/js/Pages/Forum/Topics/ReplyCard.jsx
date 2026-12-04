@@ -36,7 +36,7 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 				<ReplyEditor reply={reply} onCancel={() => setIsEditing(false)} />
 			) : (
 				<>
-					{reply.can_edit && !reply.is_deleted && (
+					{(reply.can_edit || reply.can_remove) && !reply.is_deleted && (
 						<Menu as="div" className="absolute right-5 top-2 z-20 md:hidden">
 							{({ open }) => (
 								<>
@@ -61,34 +61,38 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 										leaveTo="opacity-0 scale-95"
 									>
 										<Menu.Items className="absolute right-0 top-full mt-1 w-40 origin-top-right overflow-y-auto rounded-md bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none">
-											<Menu.Item>
-												{({ active }) => (
-													<button
-														type="button"
-														onClick={() => setIsEditing(true)}
-														className={`flex w-full items-center px-4 py-2 text-left text-sm text-gray-700 ${
-															active ? 'bg-gray-100' : ''
-														}`}
-													>
-														<Icon icon="pencil" mr />
-														Edit
-													</button>
-												)}
-											</Menu.Item>
-											<Menu.Item>
-												{({ active }) => (
-													<button
-														type="button"
-														onClick={removeReply}
-														className={`flex w-full items-center px-4 py-2 text-left text-sm text-red-500 ${
-															active ? 'bg-gray-100' : ''
-														}`}
-													>
-														<Icon icon="trash" mr />
-														Remove
-													</button>
-												)}
-											</Menu.Item>
+											{reply.can_edit && (
+												<Menu.Item>
+													{({ active }) => (
+														<button
+															type="button"
+															onClick={() => setIsEditing(true)}
+															className={`flex w-full items-center px-4 py-2 text-left text-sm text-gray-700 ${
+																active ? 'bg-gray-100' : ''
+															}`}
+														>
+															<Icon icon="pencil" mr />
+															Edit
+														</button>
+													)}
+												</Menu.Item>
+											)}
+											{reply.can_remove && (
+												<Menu.Item>
+													{({ active }) => (
+														<button
+															type="button"
+															onClick={removeReply}
+															className={`flex w-full items-center px-4 py-2 text-left text-sm text-red-500 ${
+																active ? 'bg-gray-100' : ''
+															}`}
+														>
+															<Icon icon="trash" mr />
+															Remove
+														</button>
+													)}
+												</Menu.Item>
+											)}
 										</Menu.Items>
 									</Transition>
 								</>
@@ -144,7 +148,7 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 									<Icon icon="pencil" /> Edit
 								</Button>
 							)}
-							{reply.can_edit && !reply.is_deleted && (
+							{reply.can_remove && !reply.is_deleted && (
 								<Button
 									intent="danger"
 									size="sm"

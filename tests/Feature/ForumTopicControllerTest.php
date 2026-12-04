@@ -380,7 +380,7 @@ test('members can reply one level deep but cannot reply to a nested reply', func
     expect(ForumReply::query()->count())->toBe(3);
 });
 
-test('authors manage their content and moderators can edit remove and restore topics and replies', function () {
+test('authors edit their replies while channel moderators can manage topics and moderate replies', function () {
     $author = createForumTopicMember();
     $otherMember = createForumTopicMember();
     $moderator = createForumTopicMember();
@@ -470,9 +470,9 @@ test('authors manage their content and moderators can edit remove and restore to
         ->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
             'body' => 'Edited by moderator',
         ])
-        ->assertRedirect();
+        ->assertForbidden();
 
-    expect($reply->fresh()->body)->toBe('Edited by moderator');
+    expect($reply->fresh()->body)->toBe('Edited author reply');
 
     $this->actingAs($author->user)
         ->delete(the_tenant_route('forum.replies.destroy', ['forum_reply' => $reply]))
@@ -556,7 +556,7 @@ test('only moderators lock and pin topics while locked topics remain readable', 
     expect($topic->fresh()->is_pinned)->toBeFalse();
 });
 
-test('channels without assigned moderators reserve moderation for the Admin role', function () {
+test('channels without assigned moderators reserve topic moderation for Admins while reply edits remain author-only', function () {
     $author = createForumTopicMember();
     $moderatorRole = createForumTopicMember(['forum_moderate']);
     $admin = createForumTopicMember();
@@ -584,7 +584,20 @@ test('channels without assigned moderators reserve moderation for the Admin role
 
     $this->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
         'body' => 'Admin moderation.',
-    ])->assertRedirect();
+    ])->assertForbidden();
+
+    expect($reply->fresh()->body)->toBe('A reply to moderate.');
+
+    $superAdmin = createForumTopicMember();
+    config(['app.super_admin_email' => $superAdmin->user->email]);
+
+    $this->actingAs($superAdmin->user)
+        ->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
+            'body' => 'Super-admin edit.',
+        ])
+        ->assertForbidden();
+
+    expect($reply->fresh()->body)->toBe('A reply to moderate.');
 });
 
 test('channel moderators can moderate discussions only in their assigned channel', function () {
@@ -634,13 +647,15 @@ test('channel moderators can moderate discussions only in their assigned channel
 
     $this->put(the_tenant_route('forum.replies.update', ['forum_reply' => $assignedReply]), [
         'body' => 'Edited by the local moderator',
-    ])->assertRedirect();
+    ])->assertForbidden();
+
+    expect($assignedReply->fresh()->body)->toBe('Assigned channel reply');
     $this->put(the_tenant_route('forum.replies.update', ['forum_reply' => $otherReply]), [
         'body' => 'Unauthorized edit',
     ])->assertForbidden();
 
     expect($assignedTopic->refresh()->is_locked)->toBeTrue()
-        ->and($assignedReply->refresh()->body)->toBe('Edited by the local moderator')
+        ->and($assignedReply->refresh()->body)->toBe('Assigned channel reply')
         ->and($otherReply->refresh()->body)->toBe('Other channel reply');
 });
 
@@ -786,6 +801,27 @@ test('members can add and remove distinct emoji reactions on accessible topics a
         ->and($topic->reactions()->where('emoji', '❤️')->count())->toBe(1);
 });
 
+test('members can store every supported forum reaction emoji', function () {
+    $member = createForumTopicMember();
+    $topic = createForumTopic(ForumCategory::factory()->create(), $member);
+    $emojis = ['👍', '❤️', '😂', '🎉', '👀'];
+
+    foreach ($emojis as $emoji) {
+        $this->actingAs($member->user)
+            ->post(the_tenant_route('forum.reactions.store'), [
+                'target_type' => 'topic',
+                'target_id' => $topic->id,
+                'emoji' => $emoji,
+            ])
+            ->assertRedirect();
+    }
+
+    $storedEmojis = $topic->reactions()->pluck('emoji')->sort()->values()->all();
+    sort($emojis);
+
+    expect($storedEmojis)->toEqual($emojis);
+});
+
 test('members can follow accessible topics and filter the global feed to accessible follows', function () {
     $member = createForumTopicMember();
     $reactor = createForumTopicMember();
@@ -873,7 +909,7 @@ test('members can follow accessible topics and filter the global feed to accessi
 test('latest topics include visible categories, authors, and reaction details', function () {
     $member = createForumTopicMember();
     $reactor = createForumTopicMember();
-    $category = ForumCategory::factory()->create(['title' => 'Choir news']);
+    $category = ForumCategory::factory()->create(['title' => 'Choir news', 'colour' => 'rose']);
     $topic = createForumTopic($category, $member, ['title' => 'Summer concert']);
     $topic->reactions()->create(['membership_id' => $reactor->id, 'emoji' => '🎉']);
 
@@ -890,6 +926,8 @@ test('latest topics include visible categories, authors, and reaction details', 
             ->has('topics', 1)
             ->where('topics.0.title', 'Summer concert')
             ->where('topics.0.category_title', 'Choir news')
+            ->where('topics.0.category_colour', 'rose')
+            ->where('topicCategories.0.colour', 'rose')
             ->where('topics.0.author_avatar_url', $member->user->avatar_url)
             ->where('topics.0.reactions.0.emoji', '🎉')
             ->where('topics.0.reactions.0.count', 1)

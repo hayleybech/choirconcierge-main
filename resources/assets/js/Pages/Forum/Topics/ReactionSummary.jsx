@@ -3,10 +3,10 @@ import Tooltip from '../../../components/Tooltip';
 import Button from '../../../components/inputs/ButtonV2';
 import MemberLink from '../MemberLink';
 
-const ReactionSummary = ({ reactions = [], availableEmojis = [], onReaction, compact = false }) => {
-	const emojis = onReaction
-		? [...new Set([...availableEmojis, ...reactions.map(reaction => reaction.emoji)])]
-		: reactions.map(reaction => reaction.emoji);
+export const reactionButtonClassName = 'h-[22px] min-w-[37px] rounded-full';
+
+const ReactionSummary = ({ reactions = [], onReaction, compact = false }) => {
+	const emojis = [...new Set(reactions.filter(reaction => reaction.count > 0).map(reaction => reaction.emoji))];
 
 	if (emojis.length === 0) {
 		return null;
@@ -65,7 +65,7 @@ const ReactionSummary = ({ reactions = [], availableEmojis = [], onReaction, com
 									intent={reaction?.reacted ? 'selected' : 'secondary'}
 									weight="outline"
 									size={compact ? 'xs' : 'sm'}
-									className="rounded-full"
+									className={reactionButtonClassName}
 									aria-pressed={Boolean(reaction?.reacted)}
 									aria-label={`${emoji} reaction`}
 									onClick={() => onReaction(emoji)}

@@ -87,24 +87,29 @@ beforeEach(() => {
 	localStorage.clear();
 });
 
-it('uses the desktop filter pills to switch between forum views', async () => {
+it('uses segmented buttons to switch between forum views', async () => {
 	const user = userEvent.setup();
 	render(<ForumFilters />);
 
-	await user.click(screen.getByRole('button', { name: 'View: Latest threads; open filter values' }));
-	await user.click(screen.getByLabelText('Followed threads'));
+	const viewSelector = screen.getByRole('group', { name: 'View' });
+	const latestThreadsButton = within(viewSelector).getByRole('button', { name: 'Latest threads' });
+	const subscribedThreadsButton = within(viewSelector).getByRole('button', { name: 'Subscribed threads' });
+
+	expect(latestThreadsButton).toHaveAttribute('aria-pressed', 'true');
+	expect(subscribedThreadsButton).toHaveAttribute('aria-pressed', 'false');
+	await user.click(subscribedThreadsButton);
 
 	await waitFor(() =>
 		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { view: 'following' }, { preserveState: true })
 	);
+	expect(screen.getByRole('button', { name: 'Subscribed threads' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('keeps the Channels choice on the threads index and groups by channel', async () => {
 	const user = userEvent.setup();
 	render(<ForumFilters />);
 
-	await user.click(screen.getByRole('button', { name: 'View: Latest threads; open filter values' }));
-	await user.click(screen.getByLabelText('Channels'));
+	await user.click(screen.getByRole('button', { name: 'Channels' }));
 
 	await waitFor(() =>
 		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { view: 'channels' }, { preserveState: true })
@@ -175,7 +180,8 @@ it('keeps unread filtering scoped to the current channel route', async () => {
 it('does not show thread read-status filters on the channels view', () => {
 	render(<ForumFilters activeTab="channels" />);
 
-	expect(screen.getByRole('button', { name: 'View: Channels; open filter values' })).toBeInTheDocument();
+	const viewSelector = screen.getByRole('group', { name: 'View' });
+	expect(within(viewSelector).getByRole('button', { name: 'Channels' })).toHaveAttribute('aria-pressed', 'true');
 	expect(screen.getByRole('button', { name: 'Read status: All threads; open filter values' })).toBeInTheDocument();
 	expect(screen.getByRole('button', { name: 'Sort options' })).toBeInTheDocument();
 });

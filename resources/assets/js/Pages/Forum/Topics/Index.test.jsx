@@ -43,6 +43,7 @@ describe('Forum topics index', () => {
 					description: 'News and announcements for members.',
 					is_choir_wide: false,
 					ensembles: [{ id: 2, name: 'Sopranos' }],
+					available_filters: [{ id: 'ensemble-2', label: 'Ensemble: Sopranos' }],
 					members: [{ id: 10, name: 'Alex Singer', avatar_url: '/alex.jpg' }],
 				}}
 				topicCategories={[]}
@@ -55,7 +56,7 @@ describe('Forum topics index', () => {
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
 		expect(within(overview).getByText('News and announcements for members.')).toBeTruthy();
-		expect(within(overview).getByText('Sopranos')).toBeTruthy();
+		expect(within(overview).getByText('Ensemble: Sopranos')).toBeTruthy();
 		expect(within(members).getByRole('link', { name: 'Alex Singer' })).toBeTruthy();
 	});
 

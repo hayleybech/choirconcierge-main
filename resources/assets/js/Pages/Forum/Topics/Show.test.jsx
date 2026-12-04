@@ -26,7 +26,9 @@ vi.mock('../../../Layouts/TenantLayout', () => ({ default: ({ children }) => <di
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
 vi.mock('../../../components/Badge', () => ({ default: ({ children }) => <span>{children}</span> }));
 vi.mock('../../../components/Icon', () => ({
-	default: ({ icon, type, className }) => <i className={`fa-${icon} ${className ?? ''}`} data-icon-type={type} />,
+	default: ({ icon, type, className }) => (
+		<i className={`fa-${icon} ${className ?? ''}`} data-icon={icon} data-icon-type={type} />
+	),
 }));
 vi.mock('../../../components/Prose', () => ({
 	default: ({ content, className }) => <div className={className} dangerouslySetInnerHTML={{ __html: content }} />,
@@ -35,11 +37,11 @@ vi.mock('../../../components/inputs/RichTextInput', () => ({
 	default: () => <div data-testid="rich-text-input" />,
 }));
 vi.mock('../../../components/inputs/ButtonV2', () => ({
-	default: ({ children, intent, weight, ...props }) => (
-		<button data-intent={intent} data-weight={weight} data-size={props.size} {...props}>
+	default: React.forwardRef(({ children, intent, weight, ...props }, ref) => (
+		<button ref={ref} data-intent={intent} data-weight={weight} data-size={props.size} {...props}>
 			{children}
 		</button>
-	),
+	)),
 }));
 vi.mock('../../../components/PageTopBar', () => ({
 	__esModule: true,
@@ -108,6 +110,7 @@ const createProps = overrides => ({
 			body_html: '<p>Reply body copy</p>',
 			is_deleted: false,
 			can_edit: true,
+			can_remove: true,
 			can_restore: true,
 			reactions: [],
 		},
@@ -132,6 +135,7 @@ describe('Forum thread show page', () => {
 						title: 'Announcements',
 						is_choir_wide: false,
 						ensembles: [{ id: 2, name: 'Sopranos' }],
+						available_filters: [{ id: 'ensemble-2', label: 'Ensemble: Sopranos' }],
 						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
 					},
 				})}
@@ -141,7 +145,7 @@ describe('Forum thread show page', () => {
 		const overview = screen.getByRole('region', { name: 'Channel overview' });
 		const members = screen.getByRole('region', { name: 'Channel members' });
 
-		expect(within(overview).getByText('Sopranos')).toBeTruthy();
+		expect(within(overview).getByText('Ensemble: Sopranos')).toBeTruthy();
 		expect(
 			within(overview)
 				.getByRole('link', { name: 'Announcements' })
@@ -171,6 +175,7 @@ describe('Forum thread show page', () => {
 						title: 'Announcements',
 						is_choir_wide: false,
 						ensembles: [{ id: 2, name: 'Sopranos' }],
+						available_filters: [{ id: 'ensemble-2', label: 'Ensemble: Sopranos' }],
 						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
 					},
 				})}
@@ -185,7 +190,7 @@ describe('Forum thread show page', () => {
 		fireEvent.click(tabs[1]);
 		expect(screen.getByRole('region', { name: 'Channel overview' })).toBeTruthy();
 		expect(screen.getByRole('region', { name: 'Channel members' })).toBeTruthy();
-		expect(screen.getByText('Sopranos')).toBeTruthy();
+		expect(screen.getByText('Ensemble: Sopranos')).toBeTruthy();
 		expect(
 			within(screen.getByRole('region', { name: 'Channel members' })).getByRole('link', {
 				name: 'Thread author',
@@ -213,23 +218,22 @@ describe('Forum thread show page', () => {
 		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/forum.topics.edit/5');
 	});
 
-	it('places the compact follow control beside the topic reactions', () => {
+	it('places the compact subscribe control beside the topic reactions', () => {
 		const props = createProps();
 		const { rerender } = render(<Show {...props} />);
 		const reactions = screen.getAllByTestId('reaction-summary')[0];
-		const followButton = screen.getByRole('button', { name: 'Follow thread' });
+		const followButton = screen.getByRole('button', { name: 'Subscribe to thread' });
 
 		expect(reactions.parentElement.contains(followButton)).toBe(true);
-		expect(followButton.getAttribute('data-size')).toBe('sm');
-		expect(followButton.getAttribute('data-weight')).toBe('clear');
-		expect(followButton.querySelector('.fa-bookmark')?.getAttribute('data-icon-type')).toBe('light');
-		expect(screen.getAllByRole('button', { name: 'Follow thread' })).toHaveLength(1);
+		expect(followButton.textContent).toContain('Subscribe');
+		expect(followButton.querySelector('[data-icon="bell"]')).toBeTruthy();
+		expect(screen.getAllByRole('button', { name: 'Subscribe to thread' })).toHaveLength(1);
 
 		rerender(<Show {...createProps({ topic: { ...props.topic, is_following: true } })} />);
 
-		const unfollowButton = screen.getByRole('button', { name: 'Unfollow thread' });
-		expect(unfollowButton.textContent).toContain('Unfollow');
-		expect(unfollowButton.querySelector('.fa-bookmark')?.getAttribute('data-icon-type')).toBe('solid');
+		const unfollowButton = screen.getByRole('button', { name: 'Unsubscribe from thread' });
+		expect(unfollowButton.textContent).toContain('Unsubscribe');
+		expect(unfollowButton.querySelector('[data-icon="bell"]')).toBeTruthy();
 	});
 
 	it('uses the nested followed-topic routes and current follow record ID', () => {
@@ -238,24 +242,23 @@ describe('Forum thread show page', () => {
 		const props = createProps();
 		const { rerender } = render(<Show {...props} />);
 
-		fireEvent.click(screen.getByRole('button', { name: 'Follow thread' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Subscribe to thread' }));
 
 		expect(router.post).toHaveBeenCalledWith('/forum.topics.followed.store/5', {}, { preserveScroll: true });
 
 		rerender(<Show {...createProps({ topic: { ...props.topic, is_following: true, follow_id: 17 } })} />);
-		fireEvent.click(screen.getByRole('button', { name: 'Unfollow thread' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Unsubscribe from thread' }));
 
 		expect(router.delete).toHaveBeenCalledWith('/forum.topics.followed.destroy/5/17', { preserveScroll: true });
 	});
 
-	it('renders thread content in its page header and aligns reply reactions with controls', () => {
+	it('renders thread content in its page header alongside reply actions', () => {
 		render(<Show {...createProps()} />);
 
 		const pageHeader = screen.getByTestId('thread-page-header');
 		const metadata = screen.getByTestId('thread-metadata');
 		const body = screen.getByText('Thread body copy');
-		const reactionSummary = screen.getAllByTestId('reaction-summary')[1];
-		const replyFooter = reactionSummary.parentElement.parentElement;
+		const replyCard = screen.getByRole('article');
 
 		expect(within(pageHeader).getByRole('heading', { name: 'Pinned thread' })).toBeTruthy();
 		expect(
@@ -265,10 +268,8 @@ describe('Forum thread show page', () => {
 		).toBe('/singers.show/10');
 		expect(within(metadata).getByText('#Announcements')).toBeTruthy();
 		expect(body.parentElement.previousElementSibling).toBe(metadata);
-		expect(body.parentElement.className).toContain('mt-4');
 		expect(screen.getByRole('link', { name: 'Reply author' }).getAttribute('href')).toBe('/singers.show/12');
-		expect(replyFooter.classList.contains('md:flex-row')).toBe(true);
-		expect(within(replyFooter).getByRole('button', { name: /reply/i })).toBeTruthy();
+		expect(within(replyCard).getByRole('button', { name: 'Reply', exact: true })).toBeTruthy();
 		expect(screen.getByRole('main').contains(screen.getByRole('link', { name: 'Reply author' }))).toBe(true);
 	});
 
@@ -373,6 +374,19 @@ describe('Forum thread show page', () => {
 		fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Edit' }));
 
 		expect(screen.getByRole('textbox', { name: 'Edit reply (Markdown supported)' })).toBeTruthy();
+	});
+
+	it('lets moderators remove another member’s reply without editing it', () => {
+		const reply = { ...createProps().replies[0], can_edit: false };
+		render(<Show {...createProps({ replies: [reply] })} />);
+
+		const replyCard = screen.getByRole('article');
+		expect(within(replyCard).queryByRole('button', { name: 'Edit' })).toBeNull();
+		fireEvent.click(within(replyCard).getByRole('button', { name: 'Open reply actions' }));
+
+		const actions = within(replyCard).getByRole('menu');
+		expect(within(actions).queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+		expect(within(actions).getByRole('menuitem', { name: 'Remove' })).toBeTruthy();
 	});
 
 	it('lets users remove a reply from its actions menu', () => {

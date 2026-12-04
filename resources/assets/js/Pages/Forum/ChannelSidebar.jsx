@@ -3,8 +3,8 @@ import { Link } from '@inertiajs/react';
 import Badge from '../../components/Badge';
 import VoicePartTag from '../../components/VoicePartTag';
 import useRoute from '../../hooks/useRoute';
-import ChannelName from './ChannelName';
 import MemberLink from './MemberLink';
+import ChannelName from './ChannelName';
 
 const ChannelSidebar = ({ category, section }) => {
 	const { route } = useRoute();
@@ -23,9 +23,9 @@ const ChannelSidebar = ({ category, section }) => {
 		<section aria-label="Channel overview">
 			<Link
 				href={route('forum.categories.topics.index', { forum_category: category.id })}
-				className="text-sm font-medium text-purple-800 hover:underline"
+				className="text-md font-medium text-purple-800 hover:underline"
 			>
-				<ChannelName name={category.title} />
+				<ChannelName name={category.title} colour={category.colour} />
 			</Link>
 			{category.description && <p className="mt-2 text-sm text-gray-600">{category.description}</p>}
 			<div className="mt-2">

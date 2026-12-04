@@ -62,7 +62,7 @@ const TopicForm = ({ topicCategories = [], category, topic }) => {
 						<div className="sm:col-span-6">
 							<Label label="Channel" />
 							<div className="mt-1 text-sm text-gray-700">
-								<ChannelName name={category.title} />
+								<ChannelName name={category.title} colour={category.colour} />
 							</div>
 						</div>
 					) : (
@@ -75,14 +75,19 @@ const TopicForm = ({ topicCategories = [], category, topic }) => {
 								options={topicCategories.map(topicCategory => ({
 									value: topicCategory.id,
 									label: topicCategory.title,
+									colour: topicCategory.colour,
 								}))}
 								value={
 									selectedChannel
-										? { value: selectedChannel.id, label: selectedChannel.title }
+										? {
+												value: selectedChannel.id,
+												label: selectedChannel.title,
+												colour: selectedChannel.colour,
+										  }
 										: null
 								}
 								onChange={option => setData('selectedCategoryId', option?.value ?? '')}
-								formatOptionLabel={option => <ChannelName name={option.label} />}
+								formatOptionLabel={option => <ChannelName name={option.label} colour={option.colour} />}
 								styles={reactSelectStyles}
 								isSearchable
 								required

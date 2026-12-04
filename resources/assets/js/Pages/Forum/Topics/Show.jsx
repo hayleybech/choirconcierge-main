@@ -8,7 +8,7 @@ import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
 import Tooltip from '../../../components/Tooltip';
 import useRoute from '../../../hooks/useRoute';
-import ChannelBadge from '../ChannelBadge';
+import ChannelName from '../ChannelName';
 import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
@@ -194,7 +194,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 													forum_category: category.id,
 												})}
 											>
-												<ChannelBadge name={category.title} />
+ 											<ChannelName name={category.title} colour={category.colour} />
 											</Link>
 										</>
 									)}
@@ -217,15 +217,15 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 							<div className="mt-4 flex flex-wrap items-center gap-3">
 								<ReactionBar targetType="topics" targetId={topic.id} reactions={topic.reactions} />
 								<Button
-									aria-label={topic.is_following ? 'Unfollow thread' : 'Follow thread'}
+									aria-label={topic.is_following ? 'Unsubscribe from thread' : 'Subscribe to thread'}
 									aria-pressed={Boolean(topic.is_following)}
 									onClick={toggleFollow}
 									size="sm"
 									intent={topic.is_following ? 'selected' : 'secondary'}
 									weight="clear"
 								>
-									<Icon icon="bookmark" type={topic.is_following ? 'solid' : 'light'} />
-									{topic.is_following ? 'Unfollow' : 'Follow'}
+									<Icon icon="bell" type={topic.is_following ? 'solid' : 'light'} />
+									{topic.is_following ? 'Unsubscribe' : 'Subscribe'}
 								</Button>
 							</div>
 						)}

@@ -34,10 +34,10 @@ const ChannelsTableMobile = ({ categories, canManageCategories, showDeleteCatego
 													})}
 													className="text-purple-800 hover:underline"
 												>
-													<ChannelName name={category.title} />
+													<ChannelName name={category.title} colour={category.colour} />
 												</Link>
 											) : (
-												<ChannelName name={category.title} />
+												<ChannelName name={category.title} colour={category.colour} />
 											)}
 										</p>
 										<p className="truncate text-xs text-gray-500">

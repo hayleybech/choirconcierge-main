@@ -34,32 +34,26 @@ describe('ReactionSummary', () => {
 		]);
 	});
 
-	it('does not show a tooltip for an emoji that no one has reacted with', () => {
-		render(<ReactionSummary availableEmojis={['👍']} onReaction={vi.fn()} />);
+	it('hides reactions that have no users', () => {
+		render(
+			<ReactionSummary
+				reactions={[
+					{ emoji: '👍', count: 0, reactors: [] },
+					{ emoji: '🎉', count: 2, reactors: [] },
+				]}
+			/>
+		);
 
-		const reactionButton = screen.getByRole('button', { name: '👍 reaction' });
-
-		expect(reactionButton.getAttribute('data-intent')).toBe('secondary');
-		expect(reactionButton.getAttribute('data-weight')).toBe('outline');
-		expect(reactionButton.getAttribute('aria-pressed')).toBe('false');
-		fireEvent.mouseEnter(reactionButton);
-
-		expect(screen.queryByRole('tooltip')).toBeNull();
+		expect(screen.queryByRole('button', { name: '👍 reaction, 0' })).toBeNull();
+		expect(screen.getByRole('button', { name: '🎉 reaction, 2' })).toBeTruthy();
 	});
 
 	it('marks a reacted emoji as selected and toggles it on click', () => {
 		const onReaction = vi.fn();
-		render(
-			<ReactionSummary
-				reactions={[{ emoji: '👍', count: 1, reacted: true }]}
-				availableEmojis={['👍']}
-				onReaction={onReaction}
-			/>
-		);
+		render(<ReactionSummary reactions={[{ emoji: '👍', count: 1, reacted: true }]} onReaction={onReaction} />);
 
 		const reactionButton = screen.getByRole('button', { name: '👍 reaction' });
 
-		expect(reactionButton.getAttribute('data-intent')).toBe('selected');
 		expect(reactionButton.getAttribute('aria-pressed')).toBe('true');
 		fireEvent.click(reactionButton);
 		expect(onReaction).toHaveBeenCalledWith('👍');

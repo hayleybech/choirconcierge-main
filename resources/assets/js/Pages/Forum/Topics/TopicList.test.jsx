@@ -141,9 +141,6 @@ describe('TopicList', () => {
 		expect(channelLink.previousElementSibling.getAttribute('aria-hidden')).toBe('true');
 		expect(channelLink.previousElementSibling.querySelector('.fa-chevron-right')).toBeTruthy();
 		expect(screen.queryByText('>')).toBeNull();
-		expect(channelName.previousElementSibling.textContent).toBe('#');
-		expect(channelName.parentElement.className).toContain('gap-1');
-		expect(channelName.parentElement.parentElement.className).toContain('bg-blue-100');
 	});
 
 	test('groups the table rows under their channel headings', () => {

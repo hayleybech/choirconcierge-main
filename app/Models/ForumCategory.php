@@ -15,6 +15,13 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
 
 class ForumCategory extends Model
 {
+    public const COLOURS = [
+        'slate', 'stone', 'red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald',
+        'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'fuchsia', 'pink', 'rose',
+    ];
+
+    public const DEFAULT_COLOUR = 'blue';
+
     /** @use HasFactory<\Database\Factories\ForumCategoryFactory> */
     use BelongsToTenant, HasFactory, SoftDeletes, SyncsPolymorphicRelationships;
 
@@ -22,6 +29,7 @@ class ForumCategory extends Model
 
     protected $attributes = [
         'is_choir_wide' => true,
+        'colour' => self::DEFAULT_COLOUR,
     ];
 
     protected $casts = [

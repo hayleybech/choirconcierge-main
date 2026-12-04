@@ -7,7 +7,7 @@ import Tooltip from '../../../components/Tooltip';
 import Table, { TableCell, TableHeading, TBody, THead } from '../../../components/Table/Table';
 import TableHeadingSort from '../../../components/Table/TableHeadingSort';
 import useRoute from '../../../hooks/useRoute';
-import ChannelBadge from '../ChannelBadge';
+import ChannelName from '../ChannelName';
 import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
@@ -21,18 +21,8 @@ const TopicList = ({
 	form = null,
 	emptyTitle = 'No threads yet',
 	emptyDescription = 'Start a thread and invite your choir to join in.',
-}) => {
+	}) => {
 	const { route } = useRoute();
-	const getChannelIndex = channelId => {
-		const channelIndex = channels.findIndex(channel => String(channel.id) === String(channelId));
-
-		return channelIndex >= 0
-			? channelIndex
-			: Math.max(
-					0,
-					topics.findIndex(topic => String(topic.category_id) === String(channelId))
-			  );
-	};
 
 	if (topics.length === 0) {
 		return (
@@ -84,9 +74,9 @@ const TopicList = ({
 												forum_category: channel.id,
 											})}
 										>
-											<ChannelBadge
-												name={channel.title}
-												colourIndex={getChannelIndex(channel.id)}
+    							<ChannelName
+    								name={channel.title}
+    								colour={channel.colour}
 											/>
 										</Link>
 										<span className="text-xs font-normal text-gray-500 ml-2">
@@ -145,9 +135,9 @@ const TopicList = ({
 															forum_category: topic.category_id,
 														})}
 													>
-														<ChannelBadge
-															name={topic.category_title}
-															colourIndex={getChannelIndex(topic.category_id)}
+     									<ChannelName
+									name={topic.category_title}
+									colour={topic.category_colour}
 														/>
 													</Link>
 												</>

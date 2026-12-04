@@ -18,6 +18,10 @@ class ForumReplyPolicy
         }
 
         if ($user->isSuperAdmin || $membership->hasRole('Admin')) {
+            if ($ability === 'update') {
+                return null;
+            }
+
             return true;
         }
 
@@ -41,8 +45,8 @@ class ForumReplyPolicy
     public function update(User $user, ForumReply $forumReply): bool
     {
         return ! $forumReply->trashed()
-            && ($this->canModerate($user, $forumReply)
-                || ($forumReply->membership_id === $user->membership->id && $user->can('view', $forumReply->topic)));
+            && $forumReply->membership_id === $user->membership->id
+            && $user->can('view', $forumReply->topic);
     }
 
     public function delete(User $user, ForumReply $forumReply): bool

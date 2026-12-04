@@ -94,6 +94,7 @@ test('members with the category management ability can create update and delete 
         ->post(the_tenant_route('forum.categories.store'), [
             'title' => 'Rehearsal Planning',
             'description' => 'Planning notes for rehearsals.',
+            'colour' => 'teal',
             'ensemble_ids' => [$ensemble->id],
         ])
         ->assertRedirect();
@@ -101,16 +102,19 @@ test('members with the category management ability can create update and delete 
     $category = ForumCategory::query()->where('title', 'Rehearsal Planning')->firstOrFail();
     expect($category->is_choir_wide)->toBeFalse()
         ->and($category->description)->toBe('Planning notes for rehearsals.')
+        ->and($category->colour)->toBe('teal')
         ->and($category->ensembles->modelKeys())->toBe([$ensemble->id]);
 
     $this->put(the_tenant_route('forum.categories.update', ['forum_category' => $category]), [
         'title' => 'Performance Planning',
         'description' => 'Plans for upcoming performances.',
+        'colour' => 'rose',
         'ensemble_ids' => [],
     ])->assertRedirect();
 
     expect($category->refresh()->title)->toBe('Performance Planning')
         ->and($category->description)->toBe('Plans for upcoming performances.')
+        ->and($category->colour)->toBe('rose')
         ->and($category->is_choir_wide)->toBeTrue()
         ->and($category->ensembles)->toBeEmpty();
 
@@ -120,6 +124,20 @@ test('members with the category management ability can create update and delete 
         ->assertRedirect();
 
     expect(ForumCategory::withTrashed()->findOrFail($category->id)->trashed())->toBeTrue();
+});
+
+test('channel managers cannot save a colour outside the picker palette', function () {
+    $membership = createForumMember(['forum_categories_manage']);
+    $category = ForumCategory::factory()->create(['title' => 'Announcements', 'colour' => 'blue']);
+
+    $this->actingAs($membership->user)
+        ->put(the_tenant_route('forum.categories.update', ['forum_category' => $category]), [
+            'title' => 'Announcements',
+            'colour' => 'not-a-picker-option',
+        ])
+        ->assertSessionHasErrors(['colour' => 'The selected colour is invalid.']);
+
+    expect($category->refresh()->colour)->toBe('blue');
 });
 
 test('creating a category without selected ensembles makes it choir-wide', function () {
@@ -497,6 +515,7 @@ test('channel managers can open dedicated create and edit pages', function () {
     $category = ForumCategory::factory()->create([
         'title' => 'Announcements',
         'description' => 'News and announcements for members.',
+        'colour' => 'cyan',
         'is_choir_wide' => false,
     ]);
     $category->ensembles()->attach($ensemble);
@@ -520,6 +539,7 @@ test('channel managers can open dedicated create and edit pages', function () {
             ->where('category.id', $category->id)
             ->where('category.title', 'Announcements')
             ->where('category.description', 'News and announcements for members.')
+            ->where('category.colour', 'cyan')
             ->where('category.ensembles.0.id', $ensemble->id)
             ->where('voiceParts', fn($voiceParts): bool => $voiceParts->contains(
                 fn(array $voicePartOption): bool => $voicePartOption['id'] === $voicePart->id

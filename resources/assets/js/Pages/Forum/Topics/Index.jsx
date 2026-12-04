@@ -6,10 +6,10 @@ import SectionLayout from '../../../components/SectionLayout';
 import useRoute from '../../../hooks/useRoute';
 import ForumPageLayout from '../ForumPageLayout';
 import DeleteChannelDialog from '../DeleteChannelDialog';
-import ChannelName from '../ChannelName';
 import ChannelSidebar from '../ChannelSidebar';
 import TopicList from './TopicList';
 import TopicListMobile from './TopicListMobile';
+import ChannelName from '../ChannelName';
 
 const Index = ({
 	category,
@@ -98,8 +98,8 @@ const Index = ({
 		<>
 			<AppHead title={category ? `# ${category.title}` : 'Threads'} />
 			<ForumPageLayout
-				titleIcon={category ? 'hashtag' : 'comments'}
-				title={category ? <ChannelName name={category.title} showHash={false} /> : 'Threads'}
+				titleIcon={category ? '' : 'comments'}
+				title={category ? <ChannelName name={category.title} colour={category.colour} /> : 'Threads'}
 				description={
 					category ? 'Threads in this channel.' : 'Browse the latest threads from channels you can access.'
 				}
@@ -107,7 +107,7 @@ const Index = ({
 					category
 						? [
 								{
-									name: `# ${category.title}`,
+									name: <ChannelName name={category.title} colour={category.colour} />,
 									url: route('forum.categories.topics.index', { forum_category: category.id }),
 								},
 						  ]
@@ -174,30 +174,37 @@ const Index = ({
 							content: (
 								<section aria-label="Channels" className="p-4">
 									{topicCategories.length > 0 ? (
-										<ul className="space-y-2">
-											{topicCategories.map(topicCategory => (
-												<li key={topicCategory.id}>
-													<Link
-														href={route('forum.categories.topics.index', {
-															forum_category: topicCategory.id,
-														})}
-														aria-current={
-															category?.id === topicCategory.id ? 'page' : undefined
-														}
-														className={`flex items-center justify-between gap-2 px-2 py-2 ${
-															category?.id === topicCategory.id ? 'bg-purple-50' : ''
-														}`}
-													>
-														<span className="text-sm">
-															<ChannelName name={topicCategory.title} />
-														</span>
-														<span className="shrink-0 text-xs text-gray-500">
-															{topicCategory.topics_count ?? 0}{' '}
-															{topicCategory.topics_count === 1 ? 'thread' : 'threads'}
-														</span>
-													</Link>
-												</li>
-											))}
+										<ul className="space-y-6">
+											{topicCategories.map((topicCategory, index) => {
+
+												return (
+													<li key={topicCategory.id}>
+														<Link
+															href={route('forum.categories.topics.index', {
+																forum_category: topicCategory.id,
+															})}
+															aria-current={
+																category?.id === topicCategory.id ? 'page' : undefined
+															}
+															className={`flex items-center justify-between gap-2 ${
+																category?.id === topicCategory.id ? 'bg-purple-50' : ''
+															}`}
+														>
+															<span
+																className="text-sm gap-x-1 flex items-center hover:text-purple-600 font-bold"
+															>
+     											<ChannelName name={topicCategory.title} colour={topicCategory.colour} />
+															</span>
+															<span className="shrink-0 text-xs text-gray-500">
+																{topicCategory.topics_count ?? 0}{' '}
+																{topicCategory.topics_count === 1
+																	? 'thread'
+																	: 'threads'}
+															</span>
+														</Link>
+													</li>
+												);
+											})}
 										</ul>
 									) : (
 										<p className="text-sm text-gray-500">No channels available.</p>

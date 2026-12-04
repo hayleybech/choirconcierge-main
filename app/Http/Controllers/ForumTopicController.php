@@ -40,6 +40,7 @@ class ForumTopicController extends Controller
             ->map(fn(ForumCategory $category): array => [
                 'id' => $category->id,
                 'title' => $category->title,
+                'colour' => $category->colour,
                 'topics_count' => $category->topics_count,
             ])
             ->values();
@@ -114,6 +115,7 @@ class ForumTopicController extends Controller
                 ->map(fn(ForumCategory $category): array => [
                     'id' => $category->id,
                     'title' => $category->title,
+                    'colour' => $category->colour,
                     'topics_count' => $category->topics_count,
                 ])
                 ->values(),
@@ -138,6 +140,7 @@ class ForumTopicController extends Controller
             ->map(fn(ForumCategory $category): array => [
                 'id' => $category->id,
                 'title' => $category->title,
+                'colour' => $category->colour,
                 'topics_count' => $category->topics_count,
             ])
             ->values();
@@ -145,7 +148,11 @@ class ForumTopicController extends Controller
         abort_if($topicCategories->isEmpty(), 403);
 
         return Inertia::render('Forum/Topics/Create', [
-            'category' => ['id' => $forumCategory->id, 'title' => $forumCategory->title],
+            'category' => [
+                'id' => $forumCategory->id,
+                'title' => $forumCategory->title,
+                'colour' => $forumCategory->colour,
+            ],
             'topicCategories' => $topicCategories,
         ]);
     }
@@ -158,6 +165,7 @@ class ForumTopicController extends Controller
             ->map(fn(ForumCategory $category): array => [
                 'id' => $category->id,
                 'title' => $category->title,
+                'colour' => $category->colour,
                 'topics_count' => $category->topics_count,
             ])
             ->values();
@@ -215,6 +223,7 @@ class ForumTopicController extends Controller
             ->map(function (ForumReply $reply) use ($canModerate, $user): array {
                 $bodyHtml = $reply->body_html;
                 $canEditReply = $user->can('update', $reply);
+                $canRemoveReply = $user->can('delete', $reply);
                 $canRestoreReply = $user->can('restore', $reply);
 
                 if ($reply->trashed() && !$canModerate) {
@@ -231,6 +240,7 @@ class ForumTopicController extends Controller
                     'created_at' => $reply->created_at->toIso8601String(),
                     'is_deleted' => $reply->trashed(),
                     'can_edit' => $canEditReply,
+                    'can_remove' => $canRemoveReply,
                     'can_restore' => $canRestoreReply,
                     'reactions' => $this->reactionsFor($reply, $user->membership->id),
                 ];
@@ -365,6 +375,7 @@ class ForumTopicController extends Controller
      * @return array{
      *     id: int,
      *     title: string,
+     *     colour: string,
      *     description: string|null,
      *     is_choir_wide: bool,
      *     ensembles: array<int, array{id: int, name: string}>,
@@ -429,6 +440,7 @@ class ForumTopicController extends Controller
         return [
             'id' => $category->id,
             'title' => $category->title,
+            'colour' => $category->colour,
             'description' => $category->description,
             'is_choir_wide' => $category->is_choir_wide,
             'available_to_all' => $category->is_choir_wide && ! $hasMemberTargets,
@@ -537,6 +549,7 @@ class ForumTopicController extends Controller
             'created_at' => $topic->created_at->toIso8601String(),
             'category_id' => $topic->category?->id,
             'category_title' => $topic->category?->title,
+            'category_colour' => $topic->category?->colour,
             'author_name' => $author?->name ?? 'Former member',
             'author_membership_id' => $author ? $topic->authorMembership?->id : null,
             'author_avatar_url' => $author?->avatar_url,

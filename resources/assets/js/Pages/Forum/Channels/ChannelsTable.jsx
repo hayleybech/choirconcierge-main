@@ -30,10 +30,10 @@ const ChannelsTable = ({ categories, canManageCategories, showDeleteCategory }) 
 										href={route('forum.categories.topics.index', { forum_category: category.id })}
 										className="text-purple-800 hover:underline"
 									>
-										<ChannelName name={category.title} />
+										<ChannelName name={category.title} colour={category.colour} />
 									</Link>
 								) : (
-									<ChannelName name={category.title} />
+									<ChannelName name={category.title} colour={category.colour} />
 								)}
 							</TableCell>
 							<TableCell>

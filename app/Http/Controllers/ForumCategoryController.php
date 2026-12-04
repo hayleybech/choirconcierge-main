@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,6 +38,7 @@ class ForumCategoryController extends Controller
             ->map(fn(ForumCategory $category): array => [
                 'id' => $category->id,
                 'title' => $category->title,
+                'colour' => $category->colour,
                 'is_choir_wide' => $category->is_choir_wide,
                 'ensembles' => $category->ensembles->map(fn(Ensemble $ensemble): array => [
                     'id' => $ensemble->id,
@@ -78,6 +80,7 @@ class ForumCategoryController extends Controller
                 'id' => $forum_category->id,
                 'title' => $forum_category->title,
                 'description' => $forum_category->description,
+                'colour' => $forum_category->colour,
                 'is_choir_wide' => $forum_category->is_choir_wide,
                 'ensembles' => $forum_category->ensembles->map(fn(Ensemble $ensemble): array => [
                     'id' => $ensemble->id,
@@ -103,6 +106,7 @@ class ForumCategoryController extends Controller
             $category = ForumCategory::create([
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
+                'colour' => $data['colour'] ?? ForumCategory::DEFAULT_COLOUR,
                 'is_choir_wide' => $ensembleIds->isEmpty(),
             ]);
             $category->ensembles()->sync($ensembleIds->all());
@@ -121,6 +125,7 @@ class ForumCategoryController extends Controller
             $forum_category->update([
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
+                'colour' => $data['colour'] ?? $forum_category->colour,
                 'is_choir_wide' => $ensembleIds->isEmpty(),
             ]);
             $forum_category->ensembles()->sync($ensembleIds->all());
@@ -149,6 +154,7 @@ class ForumCategoryController extends Controller
         return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'colour' => ['sometimes', 'required', Rule::in(ForumCategory::COLOURS)],
             ...$audience->validationRules(),
         ];
     }

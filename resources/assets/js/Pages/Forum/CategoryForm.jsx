@@ -6,6 +6,7 @@ import VoicePartTag from '../../components/VoicePartTag';
 import Button from '../../components/inputs/ButtonV2';
 import ButtonLink from '../../components/inputs/ButtonLinkV2';
 import CheckboxGroup from '../../components/inputs/CheckboxGroup';
+import ColourPicker from '../../components/inputs/ColourPicker';
 import Error from '../../components/inputs/Error';
 import Form from '../../components/Form';
 import FormFooter from '../../components/FormFooter';
@@ -27,6 +28,7 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 	];
 	const { data, setData, post, put, processing, errors } = useForm({
 		title: category?.title ?? '',
+		colour: category?.colour ?? 'blue',
 		description: category?.description ?? '',
 		ensemble_ids: category?.ensembles?.map(ensemble => ensemble.id) ?? [],
 		member_singer_ids: category?.member_users?.map(singer => singer.id) ?? [],
@@ -76,7 +78,9 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 		event.preventDefault();
 		const options = {
 			onError: validationErrors => {
-				setActiveTab(validationErrors.title || validationErrors.description ? 'about' : 'members');
+				setActiveTab(
+					validationErrors.title || validationErrors.colour || validationErrors.description ? 'about' : 'members'
+				);
 			},
 		};
 
@@ -133,6 +137,11 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 								required={activeTab === 'about'}
 							/>
 							{errors.title && <Error>{errors.title}</Error>}
+						</div>
+						<div className="sm:col-span-6">
+							<Label label="Colour" forInput="colour" />
+							<ColourPicker value={data.colour} updateFn={value => setData('colour', value)} />
+							{errors.colour && <Error>{errors.colour}</Error>}
 						</div>
 						<div className="sm:col-span-6">
 							<Label label="Description" forInput="description" />

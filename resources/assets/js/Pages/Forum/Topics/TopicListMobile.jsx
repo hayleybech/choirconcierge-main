@@ -6,7 +6,7 @@ import Prose from '../../../components/Prose';
 import Tooltip from '../../../components/Tooltip';
 import TableMobile, { TableMobileLink, TableMobileListItem } from '../../../components/Table/TableMobile';
 import useRoute from '../../../hooks/useRoute';
-import ChannelBadge from '../ChannelBadge';
+import ChannelName from '../ChannelName';
 import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
@@ -21,16 +21,6 @@ const TopicListMobile = ({
 	emptyDescription = 'Start a thread and invite your choir to join in.',
 }) => {
 	const { route } = useRoute();
-	const getChannelIndex = channelId => {
-		const channelIndex = channels.findIndex(channel => String(channel.id) === String(channelId));
-
-		return channelIndex >= 0
-			? channelIndex
-			: Math.max(
-					0,
-					topics.findIndex(topic => String(topic.category_id) === String(channelId))
-			  );
-	};
 
 	if (topics.length === 0) {
 		return (
@@ -59,7 +49,7 @@ const TopicListMobile = ({
 									href={route('forum.categories.topics.index', { forum_category: channel.id })}
 									className="flex items-center justify-between gap-2 px-4 py-3 sm:px-6"
 								>
-									<ChannelBadge name={channel.title} colourIndex={getChannelIndex(channel.id)} />
+									<ChannelName name={channel.title} colour={channel.colour} />
 									<span className="shrink-0 text-xs text-gray-500">
 										{channel.topics_count ?? groupTopics.length}{' '}
 										{(channel.topics_count ?? groupTopics.length) === 1 ? 'thread' : 'threads'}
@@ -100,9 +90,9 @@ const TopicListMobile = ({
 											<Icon icon="chevron-right" size="text-[10px]" className="text-gray-400" />
 										</span>
 										{showCategories && topic.category_id && topic.category_title && (
-											<ChannelBadge
-												name={topic.category_title}
-												colourIndex={getChannelIndex(topic.category_id)}
+ 										<ChannelName
+										name={topic.category_title}
+										colour={topic.category_colour}
 											/>
 										)}
 									</div>

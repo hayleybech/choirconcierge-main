@@ -53,10 +53,11 @@ const ForumFilters = ({
 			name: 'view',
 			label: 'View',
 			type: 'choice',
+			toolbarMode: 'segmented',
 			options: [
-				{ id: 'latest', name: 'Latest threads' },
-				{ id: 'following', name: 'Followed threads' },
-				{ id: 'channels', name: 'Channels' },
+				{ id: 'latest', name: 'Latest' },
+				{ id: 'following', name: 'Subscribed' },
+				{ id: 'channels', name: 'By Channel' },
 			],
 			defaultValue: activeTab,
 			toolbarAlwaysVisible: true,
@@ -68,7 +69,7 @@ const ForumFilters = ({
 			label: 'Read status',
 			type: 'choice',
 			options: [
-				{ id: 'all', name: 'All threads', icon: 'comments' },
+				{ id: 'all', name: 'Read & Unread', icon: 'comments' },
 				{ id: 'unread', name: 'Unread', icon: 'envelope' },
 			],
 			renderOption: option => (

@@ -64,7 +64,7 @@ const ForumPageLayout = ({
 					{breadcrumbs.length > 0 && <PageHeaderBreadcrumbs breadcrumbs={pageBreadcrumbs} />}
 					<PageHeaderTitleRow>
 						<PageHeaderTitle>
-							<Icon icon={titleIcon} type="solid" className="mr-2 text-purple-700" />
+							{titleIcon && <Icon icon={titleIcon} type="solid" className="mr-2 text-purple-700" />}
 							{title}
 						</PageHeaderTitle>
 						<PageHeaderActions>
