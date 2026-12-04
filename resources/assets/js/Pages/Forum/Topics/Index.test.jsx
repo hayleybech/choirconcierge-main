@@ -152,7 +152,12 @@ describe('Forum topics index', () => {
 			<Index
 				category={null}
 				topicCategories={[
-					{ id: 1, title: 'Announcements', topics_count: 4 },
+					{
+						id: 1,
+						title: 'Announcements',
+						description: 'News for everyone in the choir.',
+						topics_count: 4,
+					},
 					{ id: 2, title: 'Rehearsals', topics_count: 1 },
 				]}
 				topics={[]}
@@ -164,6 +169,7 @@ describe('Forum topics index', () => {
 		const channelsCard = screen.getByRole('region', { name: 'Channels' });
 		const channelList = channelsCard.querySelector('ul');
 
+		expect(within(channelsCard).getByText('News for everyone in the choir.')).toBeTruthy();
 		expect(screen.getByText('4 threads')).toBeTruthy();
 		expect(screen.getByText('1 thread')).toBeTruthy();
 		expect(channelList.className).not.toContain('divide-y');

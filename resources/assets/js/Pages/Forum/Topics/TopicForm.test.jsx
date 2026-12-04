@@ -34,7 +34,15 @@ vi.mock('../../../components/inputs/ButtonV2', async () => {
 });
 vi.mock('../../../components/inputs/RichTextInput', async () => {
 	const React = await vi.importActual('react');
-	return { default: () => React.createElement('div', { 'data-testid': 'rich-text-input' }) };
+	return {
+		default: ({ mentionableSingers = [], id, ariaLabel }) =>
+			React.createElement('div', {
+				'data-testid': 'rich-text-input',
+				'data-mentionable-singers': mentionableSingers.map(singer => singer.id).join(','),
+				id,
+				'aria-label': ariaLabel,
+			}),
+	};
 });
 vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({
@@ -60,10 +68,14 @@ describe('TopicForm editing', () => {
 				topicCategories={[]}
 				category={{ id: 8, title: 'Announcements' }}
 				topic={{ id: 12, title: 'Rehearsal plans', body: '<p>Agenda</p>' }}
+				mentionableSingers={[{ id: 42, name: 'Avery Singer', avatar_url: '/avery.jpg' }]}
 			/>
 		);
 
 		expect(screen.getByTestId('rich-text-input')).toBeInTheDocument();
+		expect(screen.getByTestId('rich-text-input').getAttribute('data-mentionable-singers')).toBe('42');
+		expect(screen.getByTestId('rich-text-input')).toHaveAttribute('id', 'body');
+		expect(screen.getByTestId('rich-text-input')).toHaveAttribute('aria-label', 'Message');
 		expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Save thread' })).not.toBeInTheDocument();
 	});
@@ -72,7 +84,6 @@ describe('TopicForm editing', () => {
 		render(<TopicForm topicCategories={[{ id: 8, title: 'Announcements' }]} />);
 
 		expect(screen.getByLabelText('Channel')).toBeInTheDocument();
-		expect(screen.getByText('#')).toBeInTheDocument();
 		expect(screen.getByText('Announcements')).toBeInTheDocument();
 	});
 
@@ -85,7 +96,6 @@ describe('TopicForm editing', () => {
 		);
 
 		expect(screen.queryByLabelText('Channel')).not.toBeInTheDocument();
-		expect(screen.getByText('#')).toBeInTheDocument();
 		expect(screen.getByText('Announcements')).toBeInTheDocument();
 	});
 

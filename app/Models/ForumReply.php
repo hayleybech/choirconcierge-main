@@ -2,13 +2,13 @@
 
 namespace App\Models;
 
+use App\Services\ForumBodyRenderer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
 use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
 
 class ForumReply extends Model
@@ -52,11 +52,6 @@ class ForumReply extends Model
 
     public function getBodyHtmlAttribute(): string
     {
-        return Str::markdown($this->body, [
-            'html_input' => 'strip',
-            'allow_unsafe_links' => false,
-            'max_nesting_level' => 100,
-            'max_delimiters_per_line' => 500,
-        ]);
+        return ForumBodyRenderer::render($this->body);
     }
 }

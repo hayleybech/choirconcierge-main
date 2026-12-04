@@ -1,18 +1,17 @@
 import React, { useState } from 'react';
-import { Link } from '@inertiajs/react';
 import TenantLayout from '../../../Layouts/TenantLayout';
 import AppHead from '../../../components/AppHead';
 import SectionLayout from '../../../components/SectionLayout';
 import useRoute from '../../../hooks/useRoute';
 import ForumPageLayout from '../ForumPageLayout';
 import DeleteChannelDialog from '../DeleteChannelDialog';
-import ChannelSidebar from '../ChannelSidebar';
-import Icon from '../../../components/Icon';
 import TopicList from './TopicList';
 import TopicListMobile from './TopicListMobile';
 import ChannelName from '../ChannelName';
-import Prose from '../../../components/Prose';
-import ReactionSummary from './ReactionSummary';
+import ChannelOverviewSidebarSection from './ChannelOverviewSidebarSection';
+import ChannelMembersSidebarSection from './ChannelMembersSidebarSection';
+import PinnedPostSidebarSection from './PinnedPostSidebarSection';
+import ChannelsSidebarSection from './ChannelsSidebarSection';
 
 const Index = ({
 	category,
@@ -21,6 +20,7 @@ const Index = ({
 	canCreateTopic,
 	canManageCategories = false,
 	filter = 'all',
+	search = '',
 	view = 'latest',
 	sort = 'created_at',
 	sortDir = 'desc',
@@ -70,16 +70,8 @@ const Index = ({
 					title: 'Channel overview',
 					headerBackgroundClassName: 'bg-gray-50',
 					headerHorizontalPadding: 'px-4',
-					content: (
-						<div className="p-4">
-							<ChannelSidebar category={category} section="overview" />
-						</div>
-					),
-					mobileContent: (
-						<div className="p-4">
-							<ChannelSidebar category={category} section="mobile" />
-						</div>
-					),
+					content: <ChannelOverviewSidebarSection category={category} />,
+					mobileContent: <ChannelOverviewSidebarSection category={category} mobile />,
 				},
 				{
 					id: 'channel-members',
@@ -89,11 +81,7 @@ const Index = ({
 					headerHorizontalPadding: 'px-4',
 					className: 'flex min-h-0 flex-1 flex-col',
 					showOnMobile: false,
-					content: (
-						<div className="flex min-h-0 flex-1 flex-col p-4">
-							<ChannelSidebar category={category} section="members" />
-						</div>
-					),
+					content: <ChannelMembersSidebarSection category={category} />,
 				},
 		  ]
 		: [];
@@ -106,64 +94,7 @@ const Index = ({
 						title: 'Pinned post',
 						headerBackgroundClassName: 'bg-gray-50',
 						headerHorizontalPadding: 'px-4',
-						content: (
-							<section aria-label="Pinned post" className="p-4">
-								<div className="flex items-start gap-2">
-									<div className="min-w-0">
-										<Link
-											className="font-medium text-purple-800 hover:underline"
-											href={route('forum.topics.show', { forum_topic: latestPinnedTopic.id })}
-										>
-											<span aria-hidden="true" className="mr-1 shrink-0 text-purple-700">
-												<Icon icon="thumbtack" />
-											</span>
-											{latestPinnedTopic.title}
-										</Link>
-										{latestPinnedTopic.body_html && (
-											<Prose
-												content={latestPinnedTopic.body_html}
-												className="mt-1 w-full min-w-0 max-w-full overflow-hidden text-xs text-gray-600"
-											/>
-										)}
-										<div className="flex items-center gap-1 mt-1">
-											{latestPinnedTopic.author_avatar_url && (
-												<img
-													src={latestPinnedTopic.author_avatar_url}
-													alt=""
-													className="h-5 w-5 rounded-full object-cover"
-												/>
-											)}
-											<span className="text-xs text-gray-500">
-												{latestPinnedTopic.author_name}
-											</span>
-											{latestPinnedTopic.category_id && latestPinnedTopic.category_title && (
-												<div className="flex items-center">
-													<Icon
-														icon="chevron-right"
-														size="text-[10px] w-4"
-														className="text-gray-400"
-													/>
-													<Link
-														className="block text-xs text-gray-600 hover:text-purple-700"
-														href={route('forum.categories.topics.index', {
-															forum_category: latestPinnedTopic.category_id,
-														})}
-													>
-														<ChannelName
-															name={latestPinnedTopic.category_title}
-															colour={latestPinnedTopic.category_colour}
-														/>
-													</Link>
-												</div>
-											)}
-										</div>
-										<div className="mt-2 min-w-0">
-											<ReactionSummary reactions={latestPinnedTopic.reactions} compact />
-										</div>
-									</div>
-								</div>
-							</section>
-						),
+						content: <PinnedPostSidebarSection topic={latestPinnedTopic} />,
 					},
 			  ]
 			: [];
@@ -190,6 +121,7 @@ const Index = ({
 				category={category}
 				activeTab={view}
 				filter={filter}
+				search={search}
 				author={author}
 				selectedAuthor={selectedAuthor}
 				sort={sort}
@@ -246,46 +178,7 @@ const Index = ({
 							headerBackgroundClassName: 'bg-gray-50',
 							show: !category,
 							headerHorizontalPadding: 'px-4',
-							content: (
-								<section aria-label="Channels" className="p-4">
-									{topicCategories.length > 0 ? (
-										<ul className="space-y-6">
-											{topicCategories.map((topicCategory, index) => {
-												return (
-													<li key={topicCategory.id}>
-														<Link
-															href={route('forum.categories.topics.index', {
-																forum_category: topicCategory.id,
-															})}
-															aria-current={
-																category?.id === topicCategory.id ? 'page' : undefined
-															}
-															className={`flex items-center justify-between gap-2 ${
-																category?.id === topicCategory.id ? 'bg-purple-50' : ''
-															}`}
-														>
-															<span className="text-sm gap-x-1 flex items-center hover:text-purple-600 font-bold">
-																<ChannelName
-																	name={topicCategory.title}
-																	colour={topicCategory.colour}
-																/>
-															</span>
-															<span className="shrink-0 text-xs text-gray-500">
-																{topicCategory.topics_count ?? 0}{' '}
-																{topicCategory.topics_count === 1
-																	? 'thread'
-																	: 'threads'}
-															</span>
-														</Link>
-													</li>
-												);
-											})}
-										</ul>
-									) : (
-										<p className="text-sm text-gray-500">No channels available.</p>
-									)}
-								</section>
-							),
+							content: <ChannelsSidebarSection category={category} topicCategories={topicCategories} />,
 						},
 					];
 

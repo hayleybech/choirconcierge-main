@@ -13,7 +13,7 @@ import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 import TopicForm from './TopicForm';
 
-const Edit = ({ category, topic, setSidebarOpen }) => {
+const Edit = ({ category, topic, mentionableSingers = [], setSidebarOpen }) => {
 	const { route } = useRoute();
 	const breadcrumbs = [
 		{ name: 'Discussions', url: route('forum.topics.index') },
@@ -42,7 +42,12 @@ const Edit = ({ category, topic, setSidebarOpen }) => {
 					</PageHeaderTitleRow>
 				</PageHeaderContent>
 			</PageHeader>
-			<TopicForm topicCategories={[]} category={category} topic={topic} />
+			<TopicForm
+				topicCategories={[]}
+				category={category}
+				topic={topic}
+				mentionableSingers={mentionableSingers}
+			/>
 		</>
 	);
 };

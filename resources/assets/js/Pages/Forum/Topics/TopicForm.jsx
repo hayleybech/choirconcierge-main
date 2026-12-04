@@ -15,7 +15,7 @@ import reactSelectStyles from '../../../components/inputs/reactSelectStyles';
 import useRoute from '../../../hooks/useRoute';
 import ChannelName from '../ChannelName';
 
-const TopicForm = ({ topicCategories = [], category, topic }) => {
+const TopicForm = ({ topicCategories = [], category, topic, mentionableSingers = [] }) => {
 	const { route } = useRoute();
 	const { data, setData, post, put, processing, errors } = useForm({
 		title: topic?.title ?? '',
@@ -111,7 +111,14 @@ const TopicForm = ({ topicCategories = [], category, topic }) => {
 					</div>
 					<div className="sm:col-span-6">
 						<Label label="Message" forInput="body" />
-						<RichTextInput value={data.body} updateFn={value => setData('body', value)} max={20000} />
+						<RichTextInput
+							id="body"
+							ariaLabel="Message"
+							value={data.body}
+							updateFn={value => setData('body', value)}
+							mentionableSingers={mentionableSingers}
+							max={20000}
+						/>
 						{errors.body && <Error>{errors.body}</Error>}
 					</div>
 				</FormSection>

@@ -4,7 +4,7 @@ import Button from '../../../components/inputs/ButtonV2';
 import RichTextInput from '../../../components/inputs/RichTextInput';
 import useRoute from '../../../hooks/useRoute';
 
-const ReplyComposer = ({ topicId, parentId, onCancel }) => {
+const ReplyComposer = ({ topicId, parentId, onCancel, mentionableSingers = [] }) => {
 	const { route } = useRoute();
 	const { data, setData, post, processing, errors } = useForm({ body: '', parent_id: parentId });
 
@@ -29,6 +29,7 @@ const ReplyComposer = ({ topicId, parentId, onCancel }) => {
 				ariaLabel={parentId ? 'Reply to this message' : 'Add a reply'}
 				value={data.body}
 				updateFn={value => setData('body', value)}
+				mentionableSingers={mentionableSingers}
 				max={20000}
 				required
 			/>

@@ -90,6 +90,11 @@ body,
     color: var(--color-purple-500);
 }
 
+.singer-mention {
+    color: var(--color-purple-700);
+    font-weight: 700;
+}
+
 .prose h1,
 .prose h2,
 .prose h3 {

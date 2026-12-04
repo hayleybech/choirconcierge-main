@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VoicePart;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
@@ -303,6 +304,61 @@ test('active members create accessible topics and safely rendered replies', func
     expect($reply->body_html)
         ->toContain('<em>emphasis</em>')
         ->not->toContain('<script>');
+});
+
+test('rich text reply content remains visible after posting', function () {
+    $membership = createForumTopicMember();
+    $topic = createForumTopic(ForumCategory::factory()->create(), $membership);
+    $body = '<p>Reply <strong>text from the rich text editor</strong> <span data-mention-id="42" data-mention-name="Avery Singer">@Avery Singer</span><script>alert(1)</script><a href="javascript:alert(2)">unsafe link</a></p>';
+
+    $this->actingAs($membership->user)
+        ->post(the_tenant_route('forum.topics.replies.store', ['forum_topic' => $topic]), [
+            'body' => $body,
+        ])
+        ->assertRedirect();
+
+    $reply = ForumReply::query()->where('forum_topic_id', $topic->id)->firstOrFail();
+
+    expect($reply->body)->toBe($body);
+    expect($reply->body_html)
+        ->toContain('Reply ')
+        ->toContain('<strong>text from the rich text editor</strong>')
+        ->toContain('data-mention-id="42"')
+        ->not->toContain('<script>')
+        ->not->toContain('javascript:');
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('replies.0.body_html', fn(string $bodyHtml): bool => str_contains($bodyHtml, 'text from the rich text editor'))
+        );
+});
+
+test('rich text thread content remains visible after editing', function () {
+    $membership = createForumTopicMember();
+    $topic = createForumTopic(ForumCategory::factory()->create(), $membership);
+    $body = '<p>Updated <em>thread</em> text from the rich text editor</p>';
+
+    $this->actingAs($membership->user)
+        ->put(the_tenant_route('forum.topics.update', ['forum_topic' => $topic]), [
+            'title' => 'Updated rehearsal plans',
+            'body' => $body,
+        ])
+        ->assertRedirect();
+
+    expect($topic->refresh()->body)->toBe($body);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.edit', ['forum_topic' => $topic]))
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topic.body', $body)
+        );
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topic.body_html', fn(string $bodyHtml): bool => str_contains($bodyHtml, 'text from the rich text editor'))
+        );
 });
 
 test('members cannot create topics in categories they cannot access', function () {
@@ -909,7 +965,11 @@ test('members can follow accessible topics and filter the global feed to accessi
 test('latest topics include visible categories, authors, and reaction details', function () {
     $member = createForumTopicMember();
     $reactor = createForumTopicMember();
-    $category = ForumCategory::factory()->create(['title' => 'Choir news', 'colour' => 'rose']);
+    $category = ForumCategory::factory()->create([
+        'title' => 'Choir news',
+        'colour' => 'rose',
+        'description' => 'Updates and announcements for the choir.',
+    ]);
     $topic = createForumTopic($category, $member, ['title' => 'Summer concert']);
     $topic->reactions()->create(['membership_id' => $reactor->id, 'emoji' => '🎉']);
 
@@ -928,11 +988,63 @@ test('latest topics include visible categories, authors, and reaction details', 
             ->where('topics.0.category_title', 'Choir news')
             ->where('topics.0.category_colour', 'rose')
             ->where('topicCategories.0.colour', 'rose')
+            ->where('topicCategories.0.description', 'Updates and announcements for the choir.')
             ->where('topics.0.author_avatar_url', $member->user->avatar_url)
             ->where('topics.0.reactions.0.emoji', '🎉')
             ->where('topics.0.reactions.0.count', 1)
             ->where('topics.0.reactions.0.reactors.0.name', $reactor->user->name)
             ->where('topics.0.reactions.0.reactors.0.avatar_url', $reactor->user->avatar_url)
+        );
+});
+
+test('latest topics can be searched by title and description', function () {
+    $member = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $descriptionMatch = createForumTopic($category, $member, [
+        'title' => 'Rehearsal plans',
+        'body' => 'Concert details will be shared here.',
+    ]);
+    $titleMatch = createForumTopic($category, $member, [
+        'title' => 'Concert schedule',
+        'body' => 'Details for the next gathering.',
+    ]);
+    createForumTopic($category, $member, [
+        'title' => 'Other news',
+        'body' => 'No matching terms are in this thread.',
+    ]);
+    $descriptionMatch->forceFill(['created_at' => now()->subMinute()])->save();
+    $titleMatch->forceFill(['created_at' => now()])->save();
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.index') . '?search=Concert')
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('search', 'Concert')
+            ->has('topics', 2)
+            ->where('topics.0.id', $titleMatch->id)
+            ->where('topics.1.id', $descriptionMatch->id)
+        );
+});
+
+test('channel topics can be searched by title and description', function () {
+    $member = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $matchingTopic = createForumTopic($category, $member, [
+        'title' => 'Rehearsal plans',
+        'body' => 'Chorus members should bring their folders.',
+    ]);
+    createForumTopic($category, $member, [
+        'title' => 'Other news',
+        'body' => 'Nothing to search here.',
+    ]);
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]) . '?search=Chorus')
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('search', 'Chorus')
+            ->has('topics', 1)
+            ->where('topics.0.id', $matchingTopic->id)
         );
 });
 
@@ -1152,6 +1264,40 @@ test('members can open a channel-agnostic thread creation page with only accessi
             ->where('topicCategories.0.id', $accessibleCategory->id)
             ->where('topicCategories.0.title', 'Announcements')
             ->missing('topicCategories.1')
+        );
+});
+
+test('thread and reply editors receive only other active singers for mentions', function () {
+    $member = createForumTopicMember();
+    $mentionableSinger = createForumTopicMember();
+    $inactiveSinger = createForumTopicMember();
+    $inactiveSinger->statuses()->update(['status' => SingerStatus::INACTIVE_MEMBERS->value]);
+    expect($inactiveSinger->fresh()->status->status)->toBe(SingerStatus::INACTIVE_MEMBERS);
+    $category = ForumCategory::factory()->create();
+    $topic = createForumTopic($category, $member);
+    $assertMentionableSingers = fn(Collection $singers): bool => $singers
+        ->contains(fn(array $singer): bool => $singer['id'] === $mentionableSinger->id
+            && $singer['name'] === $mentionableSinger->user->name
+            && $singer['avatar_url'] === $mentionableSinger->user->avatar_url)
+        && $singers->doesntContain(fn(array $singer): bool => in_array($singer['id'], [
+            $member->id,
+            $inactiveSinger->id,
+        ], true));
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.create'))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->component('Forum/Topics/Create')
+            ->where('mentionableSingers', $assertMentionableSingers)
+        );
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->component('Forum/Topics/Show')
+            ->where('mentionableSingers', $assertMentionableSingers)
         );
 });
 

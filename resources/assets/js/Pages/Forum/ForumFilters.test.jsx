@@ -92,8 +92,8 @@ it('uses segmented buttons to switch between forum views', async () => {
 	render(<ForumFilters />);
 
 	const viewSelector = screen.getByRole('group', { name: 'View' });
-	const latestThreadsButton = within(viewSelector).getByRole('button', { name: 'Latest threads' });
-	const subscribedThreadsButton = within(viewSelector).getByRole('button', { name: 'Subscribed threads' });
+	const latestThreadsButton = within(viewSelector).getByRole('button', { name: 'Latest' });
+	const subscribedThreadsButton = within(viewSelector).getByRole('button', { name: 'Subscribed' });
 
 	expect(latestThreadsButton).toHaveAttribute('aria-pressed', 'true');
 	expect(subscribedThreadsButton).toHaveAttribute('aria-pressed', 'false');
@@ -102,14 +102,34 @@ it('uses segmented buttons to switch between forum views', async () => {
 	await waitFor(() =>
 		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { view: 'following' }, { preserveState: true })
 	);
-	expect(screen.getByRole('button', { name: 'Subscribed threads' })).toHaveAttribute('aria-pressed', 'true');
+	expect(screen.getByRole('button', { name: 'Subscribed' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('searches threads by title or description', async () => {
+	const user = userEvent.setup();
+	render(<ForumFilters />);
+
+	await user.type(
+		within(screen.getByTestId('desktop-index-table-controls')).getByRole('searchbox', {
+			name: 'Search threads by title or description',
+		}),
+		'concert'
+	);
+
+	await waitFor(() =>
+		expect(mocks.get).toHaveBeenLastCalledWith(
+			'/forum.topics.index',
+			{ search: 'concert' },
+			{ preserveState: true }
+		)
+	);
 });
 
 it('keeps the Channels choice on the threads index and groups by channel', async () => {
 	const user = userEvent.setup();
 	render(<ForumFilters />);
 
-	await user.click(screen.getByRole('button', { name: 'Channels' }));
+	await user.click(screen.getByRole('button', { name: 'By Channel' }));
 
 	await waitFor(() =>
 		expect(mocks.get).toHaveBeenCalledWith('/forum.topics.index', { view: 'channels' }, { preserveState: true })
@@ -163,7 +183,7 @@ it('keeps unread filtering scoped to the current channel route', async () => {
 	const user = userEvent.setup();
 	render(<ForumFilters category={{ id: 42 }} />);
 
-	await user.click(screen.getByRole('button', { name: 'Read status: All threads; open filter values' }));
+	await user.click(screen.getByRole('button', { name: 'Read status: Read & Unread; open filter values' }));
 	await user.click(screen.getByLabelText('Unread'));
 
 	await waitFor(() =>
@@ -181,8 +201,8 @@ it('does not show thread read-status filters on the channels view', () => {
 	render(<ForumFilters activeTab="channels" />);
 
 	const viewSelector = screen.getByRole('group', { name: 'View' });
-	expect(within(viewSelector).getByRole('button', { name: 'Channels' })).toHaveAttribute('aria-pressed', 'true');
-	expect(screen.getByRole('button', { name: 'Read status: All threads; open filter values' })).toBeInTheDocument();
+	expect(within(viewSelector).getByRole('button', { name: 'By Channel' })).toHaveAttribute('aria-pressed', 'true');
+	expect(screen.getByRole('button', { name: 'Read status: Read & Unread; open filter values' })).toBeInTheDocument();
 	expect(screen.getByRole('button', { name: 'Sort options' })).toBeInTheDocument();
 });
 
@@ -190,7 +210,7 @@ it('renders styled read-status choices with icons in the desktop pill', async ()
 	const user = userEvent.setup();
 	render(<ForumFilters />);
 
-	const readStatusPill = screen.getByRole('button', { name: 'Read status: All threads; open filter values' });
+	const readStatusPill = screen.getByRole('button', { name: 'Read status: Read & Unread; open filter values' });
 	expect(readStatusPill).not.toHaveTextContent('Read status:');
 	await user.click(readStatusPill);
 

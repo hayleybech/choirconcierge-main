@@ -34,7 +34,15 @@ vi.mock('../../../components/Prose', () => ({
 	default: ({ content, className }) => <div className={className} dangerouslySetInnerHTML={{ __html: content }} />,
 }));
 vi.mock('../../../components/inputs/RichTextInput', () => ({
-	default: () => <div data-testid="rich-text-input" />,
+	default: ({ mentionableSingers = [], ariaLabel, id }) => (
+		<div
+			data-testid="rich-text-input"
+			data-mentionable-singers={mentionableSingers.map(singer => singer.id).join(',')}
+			id={id}
+			role="textbox"
+			aria-label={ariaLabel}
+		/>
+	),
 }));
 vi.mock('../../../components/inputs/ButtonV2', () => ({
 	default: React.forwardRef(({ children, intent, weight, ...props }, ref) => (
@@ -120,6 +128,7 @@ const createProps = overrides => ({
 	],
 	canModerate: true,
 	canReply: true,
+	mentionableSingers: [{ id: 14, name: 'Avery Singer', avatar_url: '/avery.jpg' }],
 	setSidebarOpen: vi.fn(),
 	...overrides,
 });
@@ -370,13 +379,28 @@ describe('Forum thread show page', () => {
 		expect(within(reply).getByRole('button', { name: 'Restore' })).toBeTruthy();
 	});
 
-	it('lets users edit a reply from its actions menu', () => {
+	it('keeps reply details visible while editing the body', () => {
 		render(<Show {...createProps()} />);
 
-		fireEvent.click(screen.getByRole('button', { name: 'Open reply actions' }));
-		fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Edit' }));
+		const replyCard = screen.getByRole('article');
+		fireEvent.click(within(replyCard).getByRole('button', { name: 'Edit reply' }));
 
-		expect(screen.getByRole('textbox', { name: 'Edit reply (Markdown supported)' })).toBeTruthy();
+		expect(within(replyCard).getByRole('textbox', { name: 'Edit reply (Markdown supported)' })).toBeTruthy();
+		expect(within(replyCard).getByText('Reply author')).toBeTruthy();
+	});
+
+	it('offers active singer mentions in reply composers and reply editing', () => {
+		render(<Show {...createProps()} />);
+
+		expect(screen.getAllByTestId('rich-text-input')).toHaveLength(1);
+		expect(screen.getAllByTestId('rich-text-input')[0].getAttribute('data-mentionable-singers')).toBe('14');
+
+		fireEvent.click(within(screen.getByRole('article')).getByRole('button', { name: 'Edit reply' }));
+
+		expect(screen.getAllByTestId('rich-text-input')).toHaveLength(2);
+		screen
+			.getAllByTestId('rich-text-input')
+			.forEach(input => expect(input.getAttribute('data-mentionable-singers')).toBe('14'));
 	});
 
 	it('lets moderators remove another member’s reply without editing it', () => {

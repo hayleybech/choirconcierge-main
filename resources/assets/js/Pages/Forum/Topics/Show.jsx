@@ -27,9 +27,10 @@ import {
 import PageTopBar, { PageActionsMenu, PageTopNavigation } from '../../../components/PageTopBar';
 import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
 import SectionLayout from '../../../components/SectionLayout';
-import ChannelSidebar from '../ChannelSidebar';
+import ChannelOverviewSidebarSection from './ChannelOverviewSidebarSection';
+import ChannelMembersSidebarSection from './ChannelMembersSidebarSection';
 
-const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen }) => {
+const Show = ({ category, topic, replies, canModerate, canReply, mentionableSingers = [], setSidebarOpen }) => {
 	const { route } = useRoute();
 	const [replyTo, setReplyTo] = useState(null);
 	const rootReplies = replies.filter(reply => reply.parent_id === null);
@@ -194,7 +195,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 													forum_category: category.id,
 												})}
 											>
- 											<ChannelName name={category.title} colour={category.colour} />
+												<ChannelName name={category.title} colour={category.colour} />
 											</Link>
 										</>
 									)}
@@ -283,6 +284,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 													<ReplyCard
 														reply={reply}
 														canModerate={canModerate}
+														mentionableSingers={mentionableSingers}
 														onReply={() => setReplyTo(reply.id)}
 													/>
 													{replyTo === reply.id && canReply && (
@@ -290,6 +292,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 															<ReplyComposer
 																topicId={topic.id}
 																parentId={reply.id}
+																mentionableSingers={mentionableSingers}
 																onCancel={() => setReplyTo(null)}
 															/>
 														</div>
@@ -320,6 +323,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 																	<ReplyCard
 																		reply={nestedReply}
 																		canModerate={canModerate}
+																		mentionableSingers={mentionableSingers}
 																	/>
 																</div>
 															))}
@@ -335,7 +339,13 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 										)}
 									</section>
 
-									{canReply && !replyTo && <ReplyComposer topicId={topic.id} parentId={null} />}
+									{canReply && !replyTo && (
+										<ReplyComposer
+											topicId={topic.id}
+											parentId={null}
+											mentionableSingers={mentionableSingers}
+										/>
+									)}
 									{!canReply && topic.is_locked && (
 										<p className="m-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
 											This thread is locked.
@@ -351,16 +361,8 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 										column: 'sidebar',
 										title: 'Channel overview',
 										headerHorizontalPadding: 'px-4',
-										content: (
-											<div className="p-4">
-												<ChannelSidebar category={category} section="overview" />
-											</div>
-										),
-										mobileContent: (
-											<div className="p-4">
-												<ChannelSidebar category={category} section="mobile" />
-											</div>
-										),
+										content: <ChannelOverviewSidebarSection category={category} />,
+										mobileContent: <ChannelOverviewSidebarSection category={category} mobile />,
 									},
 									{
 										id: 'channel-members',
@@ -369,11 +371,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 										headerHorizontalPadding: 'px-4',
 										className: 'flex min-h-0 flex-1 flex-col',
 										showOnMobile: false,
-										content: (
-											<div className="flex min-h-0 flex-1 flex-col p-4">
-												<ChannelSidebar category={category} section="members" />
-											</div>
-										),
+										content: <ChannelMembersSidebarSection category={category} />,
 									},
 							  ]
 							: []),

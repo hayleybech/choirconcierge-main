@@ -15,6 +15,7 @@ const ForumFilters = ({
 	activeTab = 'latest',
 	category = null,
 	filter = 'all',
+	search = '',
 	author = '',
 	selectedAuthor = null,
 	sort = 'created_at',
@@ -49,6 +50,12 @@ const ForumFilters = ({
 	};
 
 	const filters = [
+		{
+			name: 'search',
+			label: 'title or description',
+			type: 'text',
+			defaultValue: '',
+		},
 		{
 			name: 'view',
 			label: 'View',
@@ -100,6 +107,7 @@ const ForumFilters = ({
 	const form = useForm({
 		view: activeTab,
 		read_status: filter === 'unread' ? 'unread' : 'all',
+		search,
 		author: author ?? '',
 		sort,
 		sortDir,
@@ -107,6 +115,7 @@ const ForumFilters = ({
 	form.transform(data => ({
 		...(data.view !== 'latest' ? { view: data.view } : {}),
 		...(data.read_status === 'unread' ? { filter: 'unread' } : {}),
+		...(data.search ? { search: data.search } : {}),
 		...(data.author ? { author: data.author } : {}),
 		...(data.sort !== 'created_at' ? { sort: data.sort } : {}),
 		...(data.sortDir !== 'desc' ? { sortDir: data.sortDir } : {}),

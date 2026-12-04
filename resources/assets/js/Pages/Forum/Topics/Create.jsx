@@ -13,7 +13,7 @@ import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 import TopicForm from './TopicForm';
 
-const Create = ({ topicCategories, category, setSidebarOpen }) => {
+const Create = ({ topicCategories, category, mentionableSingers = [], setSidebarOpen }) => {
 	const { route } = useRoute();
 	const title = category ? 'Start a thread' : 'Create a Thread';
 	const breadcrumbs = [
@@ -51,7 +51,11 @@ const Create = ({ topicCategories, category, setSidebarOpen }) => {
 					</PageHeaderTitleRow>
 				</PageHeaderContent>
 			</PageHeader>
-			<TopicForm topicCategories={topicCategories} category={category} />
+			<TopicForm
+				topicCategories={topicCategories}
+				category={category}
+				mentionableSingers={mentionableSingers}
+			/>
 		</>
 	);
 };

@@ -41,13 +41,14 @@ class ForumTopicController extends Controller
                 'id' => $category->id,
                 'title' => $category->title,
                 'colour' => $category->colour,
+                'description' => $category->description,
                 'topics_count' => $category->topics_count,
             ])
             ->values();
         $topicQuery = $options['view'] === 'following'
             ? $user->membership->followedForumTopics()->getQuery()->select('forum_topics.*')
             : ForumTopic::query();
-        $topics = $this->orderedTopicQuery($topicQuery
+        $topics = $this->orderedTopicQuery($this->filterTopicsBySearch($topicQuery, $options['search'])
             ->whereIn('forum_category_id', $categories->pluck('id'))
             ->when(
                 $options['author'] !== null,
@@ -88,6 +89,7 @@ class ForumTopicController extends Controller
             'topics' => $topics,
             'canCreateTopic' => $topicCategories->isNotEmpty(),
             'filter' => $options['filter'],
+            'search' => $options['search'],
             'author' => $options['author'] ?? '',
             'selectedAuthor' => $this->selectedTopicAuthor($options['author']),
             'latestPinnedTopic' => $latestPinnedTopic ? $this->topicListItem($latestPinnedTopic, $membershipId) : null,
@@ -106,7 +108,7 @@ class ForumTopicController extends Controller
         $membershipId = $user->membership->id;
         $options = $this->validatedTopicOptions($request);
         $categories = $this->visibleCategories($user);
-        $topics = $this->orderedTopicQuery($forumCategory->topics()->getQuery()
+        $topics = $this->orderedTopicQuery($this->filterTopicsBySearch($forumCategory->topics()->getQuery(), $options['search'])
             ->when(
                 $options['author'] !== null,
                 fn(EloquentBuilder $query): EloquentBuilder => $query->whereHas(
@@ -132,6 +134,7 @@ class ForumTopicController extends Controller
                     'id' => $category->id,
                     'title' => $category->title,
                     'colour' => $category->colour,
+                    'description' => $category->description,
                     'topics_count' => $category->topics_count,
                 ])
                 ->values(),
@@ -139,6 +142,7 @@ class ForumTopicController extends Controller
             'canCreateTopic' => $user->can('create', [ForumTopic::class, $forumCategory]),
             'canManageCategories' => $user->can('create', ForumCategory::class),
             'filter' => $options['filter'],
+            'search' => $options['search'],
             'author' => $options['author'] ?? '',
             'selectedAuthor' => $this->selectedTopicAuthor($options['author']),
             'view' => 'latest',
@@ -170,6 +174,7 @@ class ForumTopicController extends Controller
                 'colour' => $forumCategory->colour,
             ],
             'topicCategories' => $topicCategories,
+            'mentionableSingers' => $this->mentionableSingers($request->user()),
         ]);
     }
 
@@ -191,6 +196,7 @@ class ForumTopicController extends Controller
         return Inertia::render('Forum/Topics/Create', [
             'category' => null,
             'topicCategories' => $topicCategories,
+            'mentionableSingers' => $this->mentionableSingers($request->user()),
         ]);
     }
 
@@ -285,12 +291,13 @@ class ForumTopicController extends Controller
             ],
             'replies' => $replies,
             'canModerate' => $canModerate,
+            'mentionableSingers' => $this->mentionableSingers($user),
             'canReply' => !$topic->is_locked && !$topic->trashed()
                 && $user->can('create', [ForumReply::class, $topic]),
         ]);
     }
 
-    public function edit(ForumTopic $forumTopic): Response
+    public function edit(Request $request, ForumTopic $forumTopic): Response
     {
         $this->authorize('update', $forumTopic);
         $forumTopic->load('category');
@@ -305,6 +312,7 @@ class ForumTopicController extends Controller
                 'title' => $forumTopic->title,
                 'body' => $forumTopic->body,
             ],
+            'mentionableSingers' => $this->mentionableSingers($request->user()),
         ]);
     }
 
@@ -472,12 +480,13 @@ class ForumTopicController extends Controller
         ];
     }
 
-    /** @return array{view: string, filter: string, author: int|null, sort: string, sortDir: string} */
+    /** @return array{view: string, filter: string, search: string, author: int|null, sort: string, sortDir: string} */
     private function validatedTopicOptions(Request $request): array
     {
         $options = $request->validate([
             'view' => ['nullable', 'string', Rule::in(['latest', 'following', 'channels'])],
             'filter' => ['nullable', 'string', Rule::in(['all', 'unread'])],
+            'search' => ['nullable', 'string', 'max:255'],
             'author' => ['nullable', 'integer', 'min:1'],
             'sort' => ['nullable', 'string', Rule::in(['created_at', 'activity'])],
             'sortDir' => ['nullable', 'string', Rule::in(['asc', 'desc'])],
@@ -486,10 +495,39 @@ class ForumTopicController extends Controller
         return [
             'view' => $options['view'] ?? 'latest',
             'filter' => $options['filter'] ?? 'all',
+            'search' => trim($options['search'] ?? ''),
             'author' => isset($options['author']) ? (int)$options['author'] : null,
             'sort' => $options['sort'] ?? 'created_at',
             'sortDir' => $options['sortDir'] ?? 'desc',
         ];
+    }
+
+    private function filterTopicsBySearch(EloquentBuilder $query, string $search): EloquentBuilder
+    {
+        return $query->when($search !== '', fn(EloquentBuilder $query): EloquentBuilder => $query->where(
+            fn(EloquentBuilder $searchQuery): EloquentBuilder => $searchQuery
+                ->where('title', 'like', "%{$search}%")
+                ->orWhere('body', 'like', "%{$search}%")
+        ));
+    }
+
+    /** @return array<int, array{id: int, name: string, avatar_url: string|null}> */
+    private function mentionableSingers(User $user): array
+    {
+        return Membership::query()
+            ->active()
+            ->where('user_id', '!=', $user->id)
+            ->with('user')
+            ->get()
+            ->sortBy(fn(Membership $membership): string => $membership->user?->name ?? '')
+            ->map(fn(Membership $membership): ?array => $membership->user ? [
+                'id' => $membership->id,
+                'name' => $membership->user->name,
+                'avatar_url' => $membership->user->avatar_url,
+            ] : null)
+            ->filter()
+            ->values()
+            ->all();
     }
 
     private function orderedTopicQuery(

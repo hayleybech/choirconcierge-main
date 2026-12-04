@@ -1,9 +1,10 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import Button from '../../../components/inputs/ButtonV2';
+import RichTextInput from '../../../components/inputs/RichTextInput';
 import useRoute from '../../../hooks/useRoute';
 
-const ReplyEditor = ({ reply, onCancel }) => {
+const ReplyEditor = ({ reply, onCancel, mentionableSingers = [] }) => {
 	const { route } = useRoute();
 	const { data, setData, put, processing, errors } = useForm({ body: reply.body ?? '' });
 
@@ -20,12 +21,13 @@ const ReplyEditor = ({ reply, onCancel }) => {
 			<label htmlFor={`edit-reply-${reply.id}`} className="block text-sm font-medium text-gray-700">
 				Edit reply (Markdown supported)
 			</label>
-			<textarea
+			<RichTextInput
 				id={`edit-reply-${reply.id}`}
+				ariaLabel="Edit reply (Markdown supported)"
 				value={data.body}
-				onChange={event => setData('body', event.target.value)}
-				className="block min-h-32 w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500"
-				maxLength={20000}
+				updateFn={value => setData('body', value)}
+				mentionableSingers={mentionableSingers}
+				max={20000}
 				required
 			/>
 			{errors.body && <p className="text-sm text-red-700">{errors.body}</p>}
