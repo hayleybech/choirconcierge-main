@@ -7,9 +7,12 @@ import useRoute from '../../../hooks/useRoute';
 import ForumPageLayout from '../ForumPageLayout';
 import DeleteChannelDialog from '../DeleteChannelDialog';
 import ChannelSidebar from '../ChannelSidebar';
+import Icon from '../../../components/Icon';
 import TopicList from './TopicList';
 import TopicListMobile from './TopicListMobile';
 import ChannelName from '../ChannelName';
+import Prose from '../../../components/Prose';
+import ReactionSummary from './ReactionSummary';
 
 const Index = ({
 	category,
@@ -24,6 +27,7 @@ const Index = ({
 	author = '',
 	selectedAuthor = null,
 	groupByCategory = false,
+	latestPinnedTopic = null,
 	setSidebarOpen,
 }) => {
 	const { route } = useRoute();
@@ -93,6 +97,76 @@ const Index = ({
 				},
 		  ]
 		: [];
+	const pinnedPostSections =
+		!category && latestPinnedTopic && (view === 'latest' || view === 'channels')
+			? [
+					{
+						id: 'pinned-post',
+						column: 'sidebar',
+						title: 'Pinned post',
+						headerBackgroundClassName: 'bg-gray-50',
+						headerHorizontalPadding: 'px-4',
+						content: (
+							<section aria-label="Pinned post" className="p-4">
+								<div className="flex items-start gap-2">
+									<div className="min-w-0">
+										<Link
+											className="font-medium text-purple-800 hover:underline"
+											href={route('forum.topics.show', { forum_topic: latestPinnedTopic.id })}
+										>
+											<span aria-hidden="true" className="mr-1 shrink-0 text-purple-700">
+												<Icon icon="thumbtack" />
+											</span>
+											{latestPinnedTopic.title}
+										</Link>
+										{latestPinnedTopic.body_html && (
+											<Prose
+												content={latestPinnedTopic.body_html}
+												className="mt-1 w-full min-w-0 max-w-full overflow-hidden text-xs text-gray-600"
+											/>
+										)}
+										<div className="flex items-center gap-1 mt-1">
+											{latestPinnedTopic.author_avatar_url && (
+												<img
+													src={latestPinnedTopic.author_avatar_url}
+													alt=""
+													className="h-5 w-5 rounded-full object-cover"
+												/>
+											)}
+											<span className="text-xs text-gray-500">
+												{latestPinnedTopic.author_name}
+											</span>
+											{latestPinnedTopic.category_id && latestPinnedTopic.category_title && (
+												<div className="flex items-center">
+													<Icon
+														icon="chevron-right"
+														size="text-[10px] w-4"
+														className="text-gray-400"
+													/>
+													<Link
+														className="block text-xs text-gray-600 hover:text-purple-700"
+														href={route('forum.categories.topics.index', {
+															forum_category: latestPinnedTopic.category_id,
+														})}
+													>
+														<ChannelName
+															name={latestPinnedTopic.category_title}
+															colour={latestPinnedTopic.category_colour}
+														/>
+													</Link>
+												</div>
+											)}
+										</div>
+										<div className="mt-2 min-w-0">
+											<ReactionSummary reactions={latestPinnedTopic.reactions} compact />
+										</div>
+									</div>
+								</div>
+							</section>
+						),
+					},
+			  ]
+			: [];
 
 	return (
 		<>
@@ -130,7 +204,7 @@ const Index = ({
 						channels: topicCategories,
 						form,
 						groupByCategory,
-						showCategories: !groupByCategory,
+						showCategories: !category && !groupByCategory,
 						emptyTitle:
 							filter === 'unread'
 								? 'No unread threads'
@@ -164,6 +238,7 @@ const Index = ({
 							),
 						},
 						...sidebarSections,
+						...pinnedPostSections,
 						{
 							id: 'channels',
 							column: 'sidebar',
@@ -176,7 +251,6 @@ const Index = ({
 									{topicCategories.length > 0 ? (
 										<ul className="space-y-6">
 											{topicCategories.map((topicCategory, index) => {
-
 												return (
 													<li key={topicCategory.id}>
 														<Link
@@ -190,10 +264,11 @@ const Index = ({
 																category?.id === topicCategory.id ? 'bg-purple-50' : ''
 															}`}
 														>
-															<span
-																className="text-sm gap-x-1 flex items-center hover:text-purple-600 font-bold"
-															>
-     											<ChannelName name={topicCategory.title} colour={topicCategory.colour} />
+															<span className="text-sm gap-x-1 flex items-center hover:text-purple-600 font-bold">
+																<ChannelName
+																	name={topicCategory.title}
+																	colour={topicCategory.colour}
+																/>
 															</span>
 															<span className="shrink-0 text-xs text-gray-500">
 																{topicCategory.topics_count ?? 0}{' '}

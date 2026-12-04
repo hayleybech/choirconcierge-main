@@ -78,8 +78,11 @@ vi.mock('../../../hooks/useRoute', () => ({
 			}${params?.reaction ? `/${params.reaction}` : ''}${params?.singer ? `/${params.singer}` : ''}`,
 	}),
 }));
-vi.mock('../ChannelBadge', () => ({ default: ({ name }) => <span>#{name}</span> }));
-vi.mock('./ReactionSummary', () => ({ default: () => <div data-testid="reaction-summary" /> }));
+vi.mock('../ChannelName', () => ({ default: ({ name }) => <span>#{name}</span> }));
+vi.mock('./ReactionSummary', () => ({
+	default: () => <div data-testid="reaction-summary" />,
+	reactionButtonClassName: 'reaction-button',
+}));
 
 const createProps = overrides => ({
 	category: { id: 8, title: 'Announcements' },
@@ -148,7 +151,7 @@ describe('Forum thread show page', () => {
 		expect(within(overview).getByText('Ensemble: Sopranos')).toBeTruthy();
 		expect(
 			within(overview)
-				.getByRole('link', { name: 'Announcements' })
+				.getByRole('link', { name: '#Announcements' })
 				.getAttribute('href')
 		).toBe('/forum.categories.topics.index/8');
 		expect(within(members).getByRole('link', { name: 'Thread author' })).toBeTruthy();

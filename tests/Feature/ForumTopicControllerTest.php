@@ -1007,6 +1007,46 @@ test('channels forum view groups visible topics by category', function () {
         );
 });
 
+test('latest and by-channel forum views include the latest pinned topic from an accessible channel', function (string $view) {
+    $member = createForumTopicMember();
+    $category = ForumCategory::factory()->create(['title' => 'Choir news']);
+    $olderPinnedTopic = createForumTopic($category, $member, [
+        'title' => 'Older pinned thread',
+        'is_pinned' => true,
+    ]);
+    $latestPinnedTopic = createForumTopic($category, $member, [
+        'title' => 'Latest pinned thread',
+        'is_pinned' => true,
+    ]);
+    $olderPinnedTopic->forceFill(['created_at' => now()->subDay()])->save();
+    $latestPinnedTopic->forceFill(['created_at' => now()])->save();
+
+    $restrictedCategory = ForumCategory::factory()->create([
+        'title' => 'Private rehearsals',
+        'is_choir_wide' => false,
+    ]);
+    $restrictedPinnedTopic = createForumTopic($restrictedCategory, $member, [
+        'title' => 'Restricted pinned thread',
+        'is_pinned' => true,
+    ]);
+    $restrictedPinnedTopic->forceFill(['created_at' => now()->addDay()])->save();
+
+    $url = the_tenant_route('forum.topics.index') . ($view === 'channels' ? '?view=channels' : '');
+
+    $this->actingAs($member->user)
+        ->get($url)
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('view', $view)
+            ->has('latestPinnedTopic')
+            ->where('latestPinnedTopic.id', $latestPinnedTopic->id)
+            ->where('latestPinnedTopic.title', 'Latest pinned thread')
+            ->where('latestPinnedTopic.category_title', 'Choir news')
+        );
+})->with([
+    'latest view' => 'latest',
+    'by-channel view' => 'channels',
+]);
+
 test('forum topic views use the latest list and keep pinned threads above the selected sort', function () {
     $member = createForumTopicMember();
     $replyAuthor = createForumTopicMember();

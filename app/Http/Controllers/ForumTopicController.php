@@ -67,6 +67,21 @@ class ForumTopicController extends Controller
             ->map(fn(ForumTopic $topic): array => $this->topicListItem($topic, $membershipId))
             ->when($options['filter'] === 'unread', fn(Collection $topics): Collection => $topics->where('is_unread', true)->values());
 
+        $latestPinnedTopic = in_array($options['view'], ['latest', 'channels'], true)
+            ? ForumTopic::query()
+                ->whereIn('forum_category_id', $categories->pluck('id'))
+                ->where('is_pinned', true)
+                ->with([
+                    'authorMembership.user',
+                    'category',
+                    'latestReply.authorMembership.user',
+                    'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
+                    'reactions.membership.user',
+                ])
+                ->latest()
+                ->first()
+            : null;
+
         return Inertia::render('Forum/Topics/Index', [
             'category' => null,
             'topicCategories' => $topicCategories,
@@ -75,6 +90,7 @@ class ForumTopicController extends Controller
             'filter' => $options['filter'],
             'author' => $options['author'] ?? '',
             'selectedAuthor' => $this->selectedTopicAuthor($options['author']),
+            'latestPinnedTopic' => $latestPinnedTopic ? $this->topicListItem($latestPinnedTopic, $membershipId) : null,
             'view' => $options['view'],
             'sort' => $options['sort'],
             'sortDir' => $options['sortDir'],

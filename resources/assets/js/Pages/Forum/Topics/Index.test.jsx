@@ -6,8 +6,8 @@ vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({
 		route: (name, params) =>
 			`/${name}${params?.forum_category ? `/${params.forum_category}` : ''}${
-				params?.singer ? `/${params.singer}` : ''
-			}${params?.filter ? `?filter=${params.filter}` : ''}`,
+				params?.forum_topic ? `/${params.forum_topic}` : ''
+			}${params?.singer ? `/${params.singer}` : ''}${params?.filter ? `?filter=${params.filter}` : ''}`,
 	}),
 }));
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
@@ -77,35 +77,74 @@ describe('Forum topics index', () => {
 
 		rerender(<Index category={null} topicCategories={[{ id: 2, title: 'Rehearsals' }]} canCreateTopic />);
 
-		expect(screen.getByRole('link', { name: 'Create a Thread' }).getAttribute('href')).toBe(
-			'/forum.topics.create'
-		);
+		expect(screen.getByRole('link', { name: 'Create a Thread' }).getAttribute('href')).toBe('/forum.topics.create');
 	});
 
-	test('does not render a separate pinned-thread sidebar section', () => {
-		render(
+	test('shows the latest pinned post before channels on latest and by-channel views only', () => {
+		const latestPinnedTopic = {
+			id: 1,
+			title: 'Welcome to the forum',
+			category_id: 1,
+			category_title: 'Announcements',
+			category_colour: 'blue',
+			author_name: 'Alex Singer',
+		};
+		const { rerender } = render(
 			<Index
 				category={null}
+				view="latest"
+				latestPinnedTopic={latestPinnedTopic}
 				topicCategories={[{ id: 1, title: 'Announcements', topics_count: 1 }]}
-				topics={[
-					{
-						id: 1,
-						title: 'Welcome to the forum',
-						created_at: '2026-10-28T12:00:00Z',
-						author_name: 'Alex Singer',
-						author_membership_id: 10,
-						author_avatar_url: '/alex.jpg',
-						body_html: '<p>Here are the first few lines of this thread.</p>',
-						category_id: 1,
-						category_title: 'Announcements',
-						is_pinned: true,
-					},
-				]}
+				topics={[]}
 				canCreateTopic={false}
 			/>
 		);
 
-		expect(screen.queryByRole('region', { name: 'Latest pinned thread' })).toBeNull();
+		const pinnedPost = screen.getByRole('region', { name: 'Pinned post' });
+		const channels = screen.getByRole('region', { name: 'Channels' });
+		expect(
+			within(pinnedPost)
+				.getByRole('link', { name: 'Welcome to the forum' })
+				.getAttribute('href')
+		).toBe('/forum.topics.show/1');
+		expect(within(pinnedPost).getByRole('link', { name: 'Announcements' })).toBeTruthy();
+		expect(pinnedPost.compareDocumentPosition(channels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+		rerender(
+			<Index
+				category={null}
+				view="channels"
+				latestPinnedTopic={latestPinnedTopic}
+				topicCategories={[{ id: 1, title: 'Announcements', topics_count: 1 }]}
+				topics={[]}
+				canCreateTopic={false}
+			/>
+		);
+		expect(screen.getByRole('region', { name: 'Pinned post' })).toBeTruthy();
+
+		rerender(
+			<Index
+				category={null}
+				view="following"
+				latestPinnedTopic={latestPinnedTopic}
+				topicCategories={[{ id: 1, title: 'Announcements', topics_count: 1 }]}
+				topics={[]}
+				canCreateTopic={false}
+			/>
+		);
+		expect(screen.queryByRole('region', { name: 'Pinned post' })).toBeNull();
+
+		rerender(
+			<Index
+				category={{ id: 1, title: 'Announcements' }}
+				view="latest"
+				latestPinnedTopic={latestPinnedTopic}
+				topicCategories={[]}
+				topics={[]}
+				canCreateTopic={false}
+			/>
+		);
+		expect(screen.queryByRole('region', { name: 'Pinned post' })).toBeNull();
 	});
 
 	test('shows channel counts without dividers and does not render the old thread filter links', () => {

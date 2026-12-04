@@ -175,6 +175,27 @@ describe('TopicList', () => {
 		expect(screen.queryByRole('link', { name: /Music & Repertoire/ })).not.toBeNull();
 	});
 
+	test('omits the channel name from topic rows when viewing a single channel', () => {
+		render(
+			<TopicList
+				showCategories={false}
+				topics={[
+					{
+						id: 1,
+						title: 'Music plans',
+						created_at: '2026-10-28T12:00:00Z',
+						category_id: 2,
+						category_title: 'Music & Repertoire',
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		expect(screen.queryByText('Music & Repertoire')).toBeNull();
+		expect(screen.getByRole('link', { name: 'Music plans' })).toBeTruthy();
+	});
+
 	test('uses regular purple text for read thread titles', () => {
 		render(
 			<TopicList

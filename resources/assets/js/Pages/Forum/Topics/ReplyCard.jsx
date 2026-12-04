@@ -137,7 +137,11 @@ const ReplyCard = ({ reply, canModerate, onReply }) => {
 								)}
 							</div>
 						)}
-						<div className="flex flex-wrap items-center justify-start gap-1">
+						<div
+							className={`ml-auto flex flex-wrap items-center gap-1 ${
+								reply.is_deleted ? 'justify-end' : 'justify-start'
+							}`}
+						>
 							{reply.can_edit && !reply.is_deleted && (
 								<Button
 									size="sm"

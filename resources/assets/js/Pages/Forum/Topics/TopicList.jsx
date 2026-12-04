@@ -21,7 +21,7 @@ const TopicList = ({
 	form = null,
 	emptyTitle = 'No threads yet',
 	emptyDescription = 'Start a thread and invite your choir to join in.',
-	}) => {
+}) => {
 	const { route } = useRoute();
 
 	if (topics.length === 0) {
@@ -74,10 +74,7 @@ const TopicList = ({
 												forum_category: channel.id,
 											})}
 										>
-    							<ChannelName
-    								name={channel.title}
-    								colour={channel.colour}
-											/>
+											<ChannelName name={channel.title} colour={channel.colour} />
 										</Link>
 										<span className="text-xs font-normal text-gray-500 ml-2">
 											{channel.topics_count ?? groupTopics.length}{' '}
@@ -135,9 +132,9 @@ const TopicList = ({
 															forum_category: topic.category_id,
 														})}
 													>
-     									<ChannelName
-									name={topic.category_title}
-									colour={topic.category_colour}
+														<ChannelName
+															name={topic.category_title}
+															colour={topic.category_colour}
 														/>
 													</Link>
 												</>
@@ -200,14 +197,19 @@ const TopicList = ({
 											>
 												{topic.latest_reply.author_name}
 											</MemberLink>
-										<Tooltip
-											content={formatFullDateTime(topic.latest_reply.created_at)}
-											triggerProps={{ className: 'cursor-help border-0 bg-transparent p-0 text-inherit' }}
-										>
-											<time className="text-xs text-gray-500" dateTime={topic.latest_reply.created_at}>
-												{formatRelativeDate(topic.latest_reply.created_at)}
-											</time>
-										</Tooltip>
+											<Tooltip
+												content={formatFullDateTime(topic.latest_reply.created_at)}
+												triggerProps={{
+													className: 'cursor-help border-0 bg-transparent p-0 text-inherit',
+												}}
+											>
+												<time
+													className="text-xs text-gray-500"
+													dateTime={topic.latest_reply.created_at}
+												>
+													{formatRelativeDate(topic.latest_reply.created_at)}
+												</time>
+											</Tooltip>
 										</div>
 									</div>
 								) : (

@@ -38,7 +38,7 @@ const Show = ({ category, topic, replies, canModerate, canReply, setSidebarOpen 
 		...(category.id
 			? [
 					{
-						name: `# ${category.title}`,
+						name: <ChannelName name={category.title} colour={category.colour} />,
 						url: route('forum.categories.topics.index', { forum_category: category.id }),
 					},
 			  ]

@@ -2,16 +2,15 @@ import React from 'react';
 import CheckboxWithLabel from './CheckboxWithLabel';
 import classNames from '../../classNames';
 import CheckboxInput from './CheckboxInput';
- 
+
 const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOption }) => (
-	<div className="mt-4 grid grid-cols-2 gap-x-4 md:gap-x-8 gap-y-2 md:gap-y-4 md:flex md:flex-wrap">
+	<div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 md:gap-x-8 md:gap-y-4 lg:grid-cols-3">
 		{options.map((option, key) => {
 			const isChanged =
-				defaultValue !== undefined &&
-				(value ?? []).includes(option.id) !== defaultValue.includes(option.id);
+				defaultValue !== undefined && (value ?? []).includes(option.id) !== defaultValue.includes(option.id);
 
 			return (
-				<React.Fragment key={key}>
+				<div key={key} className="min-w-0">
 					<CheckboxWithLabel
 						label={renderOption ? renderOption(option, isChanged) : option.name}
 						id={`${name}_${option.id}`}
@@ -20,10 +19,14 @@ const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOpt
 						checked={(value ?? []).includes(option.id)}
 						isChanged={renderOption ? false : isChanged}
 						onChange={e =>
-							updateFn(e.target.checked ? addToArray(option.id, value ?? []) : deleteFromArray(option.id, value ?? []))
+							updateFn(
+								e.target.checked
+									? addToArray(option.id, value ?? [])
+									: deleteFromArray(option.id, value ?? [])
+							)
 						}
 					/>
-				</React.Fragment>
+				</div>
 			);
 		})}
 	</div>
