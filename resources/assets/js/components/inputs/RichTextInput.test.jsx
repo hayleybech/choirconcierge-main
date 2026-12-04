@@ -4,8 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, vi } from 'vitest';
 import RichTextInput from './RichTextInput';
 
-vi.mock('./RichTextMenu', () => ({ default: () => null }));
-
 beforeAll(() => {
 	document.elementFromPoint = () => null;
 	Range.prototype.getBoundingClientRect = () => ({ top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 });
@@ -41,4 +39,46 @@ it('loads saved rich text into the editor when editing', async () => {
 	render(<RichTextInput value="<p>Previously saved thread text</p>" updateFn={vi.fn()} ariaLabel="Message" />);
 
 	expect(await screen.findByText('Previously saved thread text')).toBeTruthy();
+});
+
+it('inserts a markdown image from the shared toolbar', async () => {
+	const user = userEvent.setup();
+	const updateFn = vi.fn();
+	render(<RichTextInput value="" updateFn={updateFn} ariaLabel="Message" />);
+
+	await user.click(screen.getByRole('button', { name: 'Insert markdown image' }));
+	await user.type(screen.getByRole('textbox', { name: 'Image URL' }), 'https://images.example.test/choir.jpg');
+	await user.type(screen.getByRole('textbox', { name: 'Image description' }), 'Choir rehearsal');
+	await user.click(screen.getByRole('button', { name: 'Insert image' }));
+
+	expect(await screen.findByRole('img', { name: 'Choir rehearsal' })).toBeTruthy();
+	await waitFor(() => expect(updateFn).toHaveBeenLastCalledWith(expect.stringContaining('![Choir rehearsal](https://images.example.test/choir.jpg)')));
+});
+
+it('renders pasted markdown images instead of turning their URLs into links', async () => {
+	const user = userEvent.setup();
+	const updateFn = vi.fn();
+	const markdownImage = '![Choir rehearsal](https://images.example.test/choir.jpg)';
+	render(<RichTextInput value="" updateFn={updateFn} ariaLabel="Message" />);
+
+	const editor = screen.getByRole('textbox', { name: 'Message' });
+	await user.click(editor);
+	await user.paste(markdownImage);
+
+	const image = await screen.findByRole('img', { name: 'Choir rehearsal' });
+	expect(image.getAttribute('src')).toBe('https://images.example.test/choir.jpg');
+	expect(screen.queryByRole('link')).toBeNull();
+	await waitFor(() => expect(updateFn).toHaveBeenLastCalledWith(expect.stringContaining(markdownImage)));
+});
+
+it('renders saved markdown images in the editor', async () => {
+	render(
+		<RichTextInput
+			value="<p>![Choir rehearsal](https://images.example.test/choir.jpg)</p>"
+			updateFn={vi.fn()}
+			ariaLabel="Message"
+		/>
+	);
+
+	expect(await screen.findByRole('img', { name: 'Choir rehearsal' })).toBeTruthy();
 });

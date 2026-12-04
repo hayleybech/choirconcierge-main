@@ -306,6 +306,36 @@ test('active members create accessible topics and safely rendered replies', func
         ->not->toContain('<script>');
 });
 
+test('members can view markdown images in threads and replies without converting image links', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $threadImageUrl = 'https://images.example.test/thread-photo.jpg?size=large';
+    $replyImageUrl = 'https://images.example.test/reply-photo.webp';
+    $linkedImageUrl = 'https://images.example.test/linked-photo.png';
+    $topic = createForumTopic($category, $membership, [
+        'body' => '<p>![Thread photo](' . $threadImageUrl . ')</p>'
+            . '<p><a href="' . $linkedImageUrl . '">Image link</a></p>'
+            . '<p><a href="javascript:alert(1)">unsafe link</a></p>',
+    ]);
+    ForumReply::create([
+        'forum_topic_id' => $topic->id,
+        'membership_id' => $membership->id,
+        'body' => '<p>![Choir rehearsal photo](' . $replyImageUrl . ')</p>',
+    ]);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topic.body_html', fn(string $html): bool => str_contains($html, '<img src="' . $threadImageUrl . '"')
+                && str_contains($html, 'alt="Thread photo"')
+                && str_contains($html, 'href="' . $linkedImageUrl . '"')
+                && !str_contains($html, '<img src="' . $linkedImageUrl . '"')
+                && !str_contains($html, 'javascript:'))
+            ->where('replies.0.body_html', fn(string $html): bool => str_contains($html, '<img src="' . $replyImageUrl . '"')
+                && str_contains($html, 'alt="Choir rehearsal photo"'))
+        );
+});
+
 test('rich text reply content remains visible after posting', function () {
     $membership = createForumTopicMember();
     $topic = createForumTopic(ForumCategory::factory()->create(), $membership);

@@ -1,19 +1,19 @@
 import React, { cloneElement, isValidElement, useEffect, useRef, useState } from 'react';
 
 const placements = {
-	top: 'bottom-full left-1/2 mb-2 -translate-x-1/2',
+	'top': 'bottom-full left-1/2 mb-2 -translate-x-1/2',
 	'top-start': 'bottom-full left-0 mb-2',
 	'top-end': 'bottom-full right-0 mb-2',
-	bottom: 'left-1/2 top-full mt-2 -translate-x-1/2',
+	'bottom': 'left-1/2 top-full mt-2 -translate-x-1/2',
 	'bottom-start': 'left-0 top-full mt-2',
 	'bottom-end': 'right-0 top-5',
-	left: 'right-full top-1/2 mr-2 -translate-y-1/2',
-	right: 'left-full top-1/2 ml-2 -translate-y-1/2',
+	'left': 'right-full top-1/2 mr-2 -translate-y-1/2',
+	'right': 'left-full top-1/2 ml-2 -translate-y-1/2',
 };
 
 let nextTooltipId = 0;
 
-const Tooltip = ({ children, content, placement = 'top', className = '', triggerProps = {} }) => {
+const Tooltip = ({ children, content, placement = 'top', className = '', triggerProps = {}, as: Wrapper = 'div' }) => {
 	const [isHovered, setIsHovered] = useState(false);
 	const [isFocused, setIsFocused] = useState(false);
 	const [isClickOpen, setIsClickOpen] = useState(false);
@@ -80,11 +80,12 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 	const isButtonChild = child?.type === 'button' || child?.props.type === 'button';
 	const {
 		'aria-describedby': triggerDescription,
-		className: triggerClassName = '',
-		onClick: onTriggerClick,
+		'className': triggerClassName = '',
+		'onClick': onTriggerClick,
 		...additionalTriggerProps
 	} = triggerProps;
-	const existingDescription = [child?.props['aria-describedby'], triggerDescription].filter(Boolean).join(' ') || undefined;
+	const existingDescription =
+		[child?.props['aria-describedby'], triggerDescription].filter(Boolean).join(' ') || undefined;
 	const describedBy = isOpen
 		? [existingDescription, tooltipId.current].filter(Boolean).join(' ')
 		: existingDescription;
@@ -142,7 +143,7 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 	);
 
 	return (
-		<div
+		<Wrapper
 			ref={tooltipRef}
 			className={`relative inline-flex ${className}`.trim()}
 			onMouseDown={() => {
@@ -181,12 +182,14 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 				<span
 					id={tooltipId.current}
 					role="tooltip"
-					className={`absolute z-20 w-max max-w-xs whitespace-normal break-words rounded bg-gray-800 px-2 py-1.5 text-left text-[11px] font-normal leading-tight text-white shadow-lg ${placements[placement] ?? placements.top}`}
+					className={`absolute z-20 w-max max-w-xs whitespace-normal break-words rounded bg-gray-800 px-2 py-1.5 text-left text-[11px] font-normal leading-tight text-white shadow-lg ${placements[
+						placement
+					] ?? placements.top}`}
 				>
 					{content}
 				</span>
 			)}
-		</div>
+		</Wrapper>
 	);
 };
 

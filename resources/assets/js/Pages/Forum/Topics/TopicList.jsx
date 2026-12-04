@@ -85,10 +85,7 @@ const TopicList = ({
 						  ]
 						: []),
 					...groupTopics.map(topic => (
-						<tr
-							key={topic.id}
-							className={topic.is_pinned ? 'bg-purple-100' : topic.is_unread ? undefined : 'bg-gray-100'}
-						>
+						<tr key={topic.id} className={topic.is_pinned ? 'bg-purple-100' : 'bg-white'}>
 							<TableCell className="min-w-0 whitespace-normal">
 								<div className="min-w-0 w-full">
 									<div className="min-w-0 w-full">
@@ -151,8 +148,8 @@ const TopicList = ({
 											<Link
 												href={route('forum.topics.show', { forum_topic: topic.id })}
 												className={`min-w-0 ${
-													topic.is_unread ? 'font-semibold' : 'font-normal'
-												} flex-1 truncate text-purple-700 hover:text-purple-900`}
+													topic.is_unread ? 'font-semibold ' : 'font-normal'
+												} flex-1 truncate text-gray-800 text-purple-700 hover:text-purple-900`}
 											>
 												{topic.title}
 											</Link>

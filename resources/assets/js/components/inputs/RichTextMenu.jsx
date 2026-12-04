@@ -164,6 +164,13 @@ const RichTextMenu = ({editor}) => {
                 />
             </div>
             <div>
+                <MarkdownImagePopover
+                    onSave={(src, alt) =>
+                        editor.chain().focus().insertContent({type: 'markdownImage', attrs: {src, alt}}).run()
+                    }
+                />
+            </div>
+            <div>
                 <MenuButton
                     title="Horizontal Rule"
                     onClick={() =>
@@ -270,6 +277,65 @@ const LinkPopover = props => {
             </Popover.Panel>
         </Popover>
     );
+};
+
+const MarkdownImagePopover = props => {
+    const [url, setUrl] = useState('');
+    const [description, setDescription] = useState('');
+    const imageUrl = url.trim();
+    const imageDescription = description.replace(/[\r\n]+/g, ' ');
+
+    return (
+        <Popover className="relative">
+            <Popover.Button
+                as={ButtonV2}
+                intent="secondary"
+                weight="clear"
+                size="sm"
+                title="Insert markdown image"
+                aria-label="Insert markdown image"
+            >
+                <Icon icon="image" type="regular"/>
+            </Popover.Button>
+            <Popover.Panel as={PopoverPanel} className="w-72 flex-col">
+                <TextInput
+                    name="markdown-image-url"
+                    type="url"
+                    aria-label="Image URL"
+                    placeholder="https://example.com/image.jpg"
+                    value={url}
+                    updateFn={value => setUrl(value)}
+                    required
+                />
+                <TextInput
+                    name="markdown-image-description"
+                    aria-label="Image description"
+                    placeholder="Image description"
+                    value={description}
+                    updateFn={value => setDescription(value)}
+                />
+                <ButtonV2
+                    intent="primary"
+                    weight="solid"
+                    size="sm"
+                    type="button"
+                    disabled={!isValidImageUrl(imageUrl)}
+                    onClick={() => props.onSave(imageUrl, imageDescription)}
+                >
+                    Insert image
+                </ButtonV2>
+            </Popover.Panel>
+        </Popover>
+    );
+};
+
+const isValidImageUrl = url => {
+    try {
+        const parsedUrl = new URL(url);
+        return ['http:', 'https:'].includes(parsedUrl.protocol) && parsedUrl.hostname !== '';
+    } catch {
+        return false;
+    }
 };
 
 const PopoverPanel = React.forwardRef((props, ref) => (

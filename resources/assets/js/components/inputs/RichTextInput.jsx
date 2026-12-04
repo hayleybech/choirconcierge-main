@@ -1,11 +1,154 @@
 import React, { useRef, useState } from 'react';
 import { nl2br } from '../../util';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { mergeAttributes, Node } from '@tiptap/core';
+import { mergeAttributes, Node, nodeInputRule, nodePasteRule } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import RichTextMenu from './RichTextMenu';
 import { Underline } from '@tiptap/extension-underline';
 import { Link } from '@tiptap/extension-link';
+
+const markdownImagePattern = /!\[((?:\\.|[^\]])*)\]\((https?:\/\/[^)\s]+)\)/gi;
+const markdownImageInputPattern = /!\[((?:\\.|[^\]])*)\]\((https?:\/\/[^)\s]+)\)$/i;
+
+const isSafeMarkdownImageUrl = url => {
+	try {
+		const parsedUrl = new URL(url);
+
+		return ['http:', 'https:'].includes(parsedUrl.protocol) && parsedUrl.hostname !== '';
+	} catch {
+		return false;
+	}
+};
+
+const getMarkdownImageAttributes = match => {
+	const [, description, url] = match;
+
+	return isSafeMarkdownImageUrl(url)
+		? { src: url, alt: description.replace(/\\([\\\]])/g, '$1') }
+		: false;
+};
+
+const MarkdownImage = Node.create({
+	name: 'markdownImage',
+	priority: 1001,
+	group: 'inline',
+	inline: true,
+	atom: true,
+	addAttributes() {
+		return {
+			src: { default: null },
+			alt: { default: '' },
+		};
+	},
+	parseHTML() {
+		return [
+			{
+				tag: 'img[data-markdown-image]',
+				getAttrs: element => (isSafeMarkdownImageUrl(element.getAttribute('src')) ? null : false),
+			},
+		];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return [
+			'img',
+			mergeAttributes(HTMLAttributes, {
+				'data-markdown-image': 'true',
+				'class': 'not-prose my-0',
+				'loading': 'lazy',
+				'decoding': 'async',
+				'referrerpolicy': 'no-referrer',
+			}),
+		];
+	},
+	addInputRules() {
+		return [
+			nodeInputRule({
+				find: markdownImageInputPattern,
+				type: this.type,
+				getAttributes: getMarkdownImageAttributes,
+			}),
+		];
+	},
+	addPasteRules() {
+		return [
+			nodePasteRule({
+				find: markdownImagePattern,
+				type: this.type,
+				getAttributes: getMarkdownImageAttributes,
+			}),
+		];
+	},
+});
+
+const convertMarkdownImagesToEditorHtml = content => {
+	if (typeof content !== 'string' || !content.includes('![') || typeof DOMParser === 'undefined') {
+		return content;
+	}
+
+	const parsedDocument = new DOMParser().parseFromString(content, 'text/html');
+	const textNodeWalker = parsedDocument.createTreeWalker(parsedDocument.body, NodeFilter.SHOW_TEXT);
+	const textNodes = [];
+	let textNode = textNodeWalker.nextNode();
+
+	while (textNode) {
+		if (!textNode.parentElement?.closest('pre, code') && markdownImagePattern.test(textNode.nodeValue ?? '')) {
+			textNodes.push(textNode);
+		}
+
+		markdownImagePattern.lastIndex = 0;
+		textNode = textNodeWalker.nextNode();
+	}
+
+	textNodes.forEach(node => {
+		const text = node.nodeValue ?? '';
+		const matches = [...text.matchAll(markdownImagePattern)];
+		const fragment = parsedDocument.createDocumentFragment();
+		let offset = 0;
+
+		matches.forEach(match => {
+			const [markdownImage, description, url] = match;
+			const matchOffset = match.index;
+			fragment.append(parsedDocument.createTextNode(text.slice(offset, matchOffset)));
+
+			if (isSafeMarkdownImageUrl(url)) {
+				const image = parsedDocument.createElement('img');
+				image.setAttribute('src', url);
+				image.setAttribute('alt', description.replace(/\\([\\\]])/g, '$1'));
+				image.setAttribute('data-markdown-image', 'true');
+				fragment.append(image);
+			} else {
+				fragment.append(parsedDocument.createTextNode(markdownImage));
+			}
+
+			offset = matchOffset + markdownImage.length;
+		});
+
+		fragment.append(parsedDocument.createTextNode(text.slice(offset)));
+		node.replaceWith(fragment);
+	});
+
+	return parsedDocument.body.innerHTML;
+};
+
+const serializeMarkdownImages = content => {
+	if (typeof content !== 'string' || !content.includes('data-markdown-image') || typeof DOMParser === 'undefined') {
+		return content;
+	}
+
+	const parsedDocument = new DOMParser().parseFromString(content, 'text/html');
+	parsedDocument.querySelectorAll('img[data-markdown-image]').forEach(image => {
+		const src = image.getAttribute('src') ?? '';
+
+		if (!isSafeMarkdownImageUrl(src)) {
+			return;
+		}
+
+		const description = (image.getAttribute('alt') ?? '').replace(/\\/g, '\\\\').replace(/\]/g, '\\]');
+		image.replaceWith(parsedDocument.createTextNode(`![${description}](${src})`));
+	});
+
+	return parsedDocument.body.innerHTML;
+};
 
 const SingerMention = Node.create({
 	name: 'singerMention',
@@ -83,10 +226,11 @@ const RichTextInput = ({
 	};
 
 	const editor = useEditor({
-		extensions: [
+			extensions: [
 			StarterKit,
 			Underline,
 			SingerMention,
+			MarkdownImage,
 			Link.configure({
 				HTMLAttributes: {
 					class: 'text-purple-700',
@@ -94,9 +238,9 @@ const RichTextInput = ({
 				openOnClick: false,
 			}),
 		],
-		content: nl2br(value),
+		content: convertMarkdownImagesToEditorHtml(nl2br(value)),
 		onUpdate({ editor }) {
-			updateFn(editor.getHTML());
+			updateFn(serializeMarkdownImages(editor.getHTML()));
 			updateMentionContext(editor);
 		},
 		onSelectionUpdate({ editor }) {

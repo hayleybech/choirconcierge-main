@@ -12,6 +12,8 @@ class ForumBodyRenderer
 {
     private const string TIPTAP_HTML_PATTERN = '/^\s*<(?:p|h[1-6]|ul|ol|blockquote|pre|hr)\b/i';
 
+    private const string MARKDOWN_IMAGE_PATTERN = '/!\[((?:\\\\.|[^\]])*)\]\((https?:\/\/[^)\s]+)\)/i';
+
     private const array ALLOWED_ELEMENTS = [
         'p',
         'h1',
@@ -87,21 +89,21 @@ class ForumBodyRenderer
         }
     }
 
-    private static function renderChildren(DOMNode $node): string
+    private static function renderChildren(DOMNode $node, bool $renderMarkdownImages = true): string
     {
         $html = '';
 
         foreach ($node->childNodes as $childNode) {
-            $html .= self::renderNode($childNode);
+            $html .= self::renderNode($childNode, $renderMarkdownImages);
         }
 
         return $html;
     }
 
-    private static function renderNode(DOMNode $node): string
+    private static function renderNode(DOMNode $node, bool $renderMarkdownImages = true): string
     {
         if ($node instanceof DOMText) {
-            return htmlspecialchars($node->nodeValue ?? '', ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            return self::renderText($node->nodeValue ?? '', $renderMarkdownImages);
         }
 
         if (! $node instanceof DOMElement) {
@@ -114,7 +116,10 @@ class ForumBodyRenderer
             return '';
         }
 
-        $content = self::renderChildren($node);
+        $content = self::renderChildren(
+            $node,
+            $renderMarkdownImages && ! in_array($tag, ['code', 'pre'], true),
+        );
 
         if ($tag === 'span') {
             return self::renderMention($node, $content);
@@ -148,6 +153,35 @@ class ForumBodyRenderer
             . '" data-mention-name="' . self::escapeAttribute($name) . '">' . $content . '</span>';
     }
 
+    private static function renderText(string $text, bool $renderMarkdownImages): string
+    {
+        if (! $renderMarkdownImages || preg_match_all(self::MARKDOWN_IMAGE_PATTERN, $text, $matches, PREG_OFFSET_CAPTURE) === 0) {
+            return htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        $html = '';
+        $offset = 0;
+
+        foreach ($matches[0] as $index => [$imageMarkdown, $imageOffset]) {
+            $html .= htmlspecialchars(substr($text, $offset, $imageOffset - $offset), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+            $alt = preg_replace('/\\\\([\\\\\]])/', '$1', $matches[1][$index][0]) ?? $matches[1][$index][0];
+            $url = $matches[2][$index][0];
+
+            if (self::isSafeImageUrl($url)) {
+                $html .= '<img src="' . self::escapeAttribute($url)
+                    . '" alt="' . self::escapeAttribute($alt)
+                    . '" loading="lazy" decoding="async" referrerpolicy="no-referrer">';
+            } else {
+                $html .= htmlspecialchars($imageMarkdown, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            }
+
+            $offset = $imageOffset + strlen($imageMarkdown);
+        }
+
+        return $html . htmlspecialchars(substr($text, $offset), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
     private static function renderLink(DOMElement $element, string $content): string
     {
         $href = trim($element->getAttribute('href'));
@@ -165,6 +199,21 @@ class ForumBodyRenderer
 
         return '<a href="' . self::escapeAttribute($href)
             . '" class="text-purple-700" target="_blank" rel="noopener noreferrer">' . $content . '</a>';
+    }
+
+    private static function isSafeImageUrl(string $url): bool
+    {
+        $parts = parse_url($url);
+
+        if (! is_array($parts)
+            || ! is_string($parts['scheme'] ?? null)
+            || ! is_string($parts['host'] ?? null)
+            || $parts['host'] === ''
+            || ! in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
+            return false;
+        }
+
+        return true;
     }
 
     private static function escapeAttribute(string $value): string
