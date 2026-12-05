@@ -22,7 +22,7 @@ const ReplyComposer = ({ topicId, parentId, onCancel, mentionableSingers = [] })
 	return (
 		<form onSubmit={submit} className="space-y-4 px-5 py-2 border-y border-gray-100 sm:px-6 py-4">
 			<label htmlFor={`reply-body-${parentId ?? 'topic'}`} className="block text-sm font-medium text-gray-700">
-				{parentId ? 'Reply to this message (Markdown supported)' : 'Add a reply (Markdown supported)'}
+				{parentId ? 'Reply to this message (Markdown supported)' : 'Add a reply'}
 			</label>
 			<RichTextInput
 				id={`reply-body-${parentId ?? 'topic'}`}
@@ -32,6 +32,7 @@ const ReplyComposer = ({ topicId, parentId, onCancel, mentionableSingers = [] })
 				mentionableSingers={mentionableSingers}
 				max={20000}
 				required
+				compact
 			/>
 			{errors.body && <p className="text-sm text-red-700">{errors.body}</p>}
 			{errors.parent_id && <p className="text-sm text-red-700">{errors.parent_id}</p>}

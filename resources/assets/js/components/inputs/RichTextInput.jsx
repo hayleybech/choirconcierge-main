@@ -6,6 +6,8 @@ import StarterKit from '@tiptap/starter-kit';
 import RichTextMenu from './RichTextMenu';
 import { Underline } from '@tiptap/extension-underline';
 import { Link } from '@tiptap/extension-link';
+import Button from './ButtonV2';
+import Icon from '../Icon';
 
 const markdownImagePattern = /!\[((?:\\.|[^\]])*)\]\((https?:\/\/[^)\s]+)\)/gi;
 const markdownImageInputPattern = /!\[((?:\\.|[^\]])*)\]\((https?:\/\/[^)\s]+)\)$/i;
@@ -213,7 +215,9 @@ const RichTextInput = ({
 	compact = false,
 }) => {
 	const [mentionContext, setMentionContext] = useState(null);
+	const [showCompactControls, setShowCompactControls] = useState(false);
 	const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
+	const showEditorControls = !compact || showCompactControls;
 	const mentionContextRef = useRef(mentionContext);
 	const mentionableSingersRef = useRef(mentionableSingers);
 	const selectedMentionIndexRef = useRef(selectedMentionIndex);
@@ -284,7 +288,7 @@ const RichTextInput = ({
 				return false;
 			},
 			attributes: {
-				'class': `prose sm:max-w-none ${compact ? 'p-2' : 'p-4'} bg-white focus:outline-none rounded-bl-md rounded-br-md`,
+				'class': `prose sm:max-w-none ${compact ? 'p-2' : 'p-4'} bg-white focus:outline-none rounded-md`,
 				id,
 				'role': 'textbox',
 				'aria-label': ariaLabel,
@@ -315,8 +319,8 @@ const RichTextInput = ({
 
 	let charsUsed = editor?.getHTML()?.length ?? 0;
 	return (
-		<div className="relative rounded-md border border-gray-300 ring-1 ring-transparent focus-within:ring-purple-500 focus-within:border-purple-500">
-			<RichTextMenu editor={editor} compact={compact} />
+		<div className="relative rounded-md border border-gray-300 ring-1 ring-transparent focus-within:ring-purple-500 focus-within:border-purple-500 bg-white">
+			{showEditorControls && <RichTextMenu editor={editor} compact={compact} />}
 			<EditorContent editor={editor} className="" />
 			{mentionOptions.length > 0 && (
 				<div
@@ -328,7 +332,9 @@ const RichTextInput = ({
 						<button
 							aria-selected={index === selectedMentionIndex}
 							className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm ${
-								index === selectedMentionIndex ? 'bg-purple-50 text-purple-900' : 'text-gray-700 hover:bg-gray-50'
+								index === selectedMentionIndex
+									? 'bg-purple-50 text-purple-900'
+									: 'text-gray-700 hover:bg-gray-50'
 							}`}
 							key={singer.id}
 							onClick={() => selectMention(singer)}
@@ -337,7 +343,11 @@ const RichTextInput = ({
 							type="button"
 						>
 							{singer.avatar_url ? (
-								<img alt={singer.name} className="h-7 w-7 rounded-full object-cover" src={singer.avatar_url} />
+								<img
+									alt={singer.name}
+									className="h-7 w-7 rounded-full object-cover"
+									src={singer.avatar_url}
+								/>
 							) : (
 								<span
 									aria-label={`${singer.name} avatar`}
@@ -353,8 +363,31 @@ const RichTextInput = ({
 				</div>
 			)}
 
-			<div className={`text-xs py-0.5 px-2 ${charsUsed >= max ? 'text-red-500' : 'text-gray-500'}`}>
-				{charsUsed} / {max} (Includes HTML)
+			<div className="flex items-center justify-between px-2 py-1">
+				<div>
+					{compact && (
+						<Button
+							intent={showCompactControls ? 'selected' : 'secondary'}
+							weight="clear"
+							size="sm"
+							aria-expanded={showCompactControls}
+							className="rounded-full"
+							onClick={() => setShowCompactControls(visible => !visible)}
+							type="button"
+						>
+							<Icon icon="text-size" type="regular" />
+						</Button>
+					)}
+				</div>
+				{showEditorControls && (
+					<div className="flex items-center gap-2 text-xs">
+						<div className="text-gray-500">Markdown supported</div>
+						<span aria-hidden="true">·</span>
+						<div className={`${charsUsed >= max ? 'text-red-500' : 'text-gray-500'}`}>
+							{charsUsed} / {max} chars used (Includes HTML)
+						</div>
+					</div>
+				)}
 			</div>
 		</div>
 	);

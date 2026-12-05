@@ -47,6 +47,28 @@ it('does not render nested buttons in the toolbar', () => {
 	expect(container.querySelector('button button')).toBeNull();
 });
 
+it('hides compact editor controls by default and lets users toggle them', async () => {
+	const user = userEvent.setup();
+	render(<RichTextInput value="" updateFn={vi.fn()} ariaLabel="Message" compact />);
+
+	expect(screen.queryByRole('button', { name: 'Insert markdown image' })).toBeNull();
+	expect(screen.queryByText(/\d+ \/ 5000 \(Includes HTML\)/)).toBeNull();
+
+	const toggleButton = screen.getByRole('button', { name: 'Show formatting tools' });
+	expect(toggleButton.getAttribute('aria-expanded')).toBe('false');
+	await user.click(toggleButton);
+
+	expect(await screen.findByRole('button', { name: 'Insert markdown image' })).toBeTruthy();
+	expect(screen.getByText(/\d+ \/ 5000 \(Includes HTML\)/)).toBeTruthy();
+
+	const hideButton = screen.getByRole('button', { name: 'Hide formatting tools' });
+	expect(hideButton.getAttribute('aria-expanded')).toBe('true');
+	await user.click(hideButton);
+
+	expect(screen.queryByRole('button', { name: 'Insert markdown image' })).toBeNull();
+	expect(screen.queryByText(/\d+ \/ 5000 \(Includes HTML\)/)).toBeNull();
+});
+
 it('inserts a markdown image from the shared toolbar', async () => {
 	const user = userEvent.setup();
 	const updateFn = vi.fn();
