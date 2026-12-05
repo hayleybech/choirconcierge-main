@@ -29,6 +29,7 @@ use App\Http\Controllers\ForumReplyController;
 use App\Http\Controllers\ForumTopicController;
 use App\Http\Controllers\ExportMemberController;
 use App\Http\Controllers\FindSongController;
+use App\Http\Controllers\FindForumTopicAttachableController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\ICalController;
 use App\Http\Controllers\ImpersonateUserController;
@@ -258,6 +259,8 @@ Route::middleware([
             Route::prefix('find')->name('find.')->group(function () {
                 Route::get('/singers', FindSingerController::class)->name('singers');
                 Route::get('/songs/{keyword}', FindSongController::class)->name('songs');
+                Route::get('/forum-topic-attachables/{keyword?}', FindForumTopicAttachableController::class)
+                    ->name('forum-topic-attachables');
             });
 
             // Global Search APIs

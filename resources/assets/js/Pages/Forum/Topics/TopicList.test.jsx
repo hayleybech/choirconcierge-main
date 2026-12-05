@@ -143,6 +143,28 @@ describe('TopicList', () => {
 		expect(screen.queryByText('>')).toBeNull();
 	});
 
+	test('shows attached item details without linking to the item', () => {
+		render(
+			<TopicList
+				topics={[
+					{
+						id: 1,
+						title: 'Concert discussion',
+						created_at: '2026-10-28T12:00:00Z',
+						replies_count: 0,
+						reactions: [],
+						attachable: { id: 31, type: 'event', title: 'Winter Concert' },
+					},
+				]}
+			/>
+		);
+
+		const attachableTitle = screen.getByText('Winter Concert');
+
+		expect(attachableTitle.closest('a')).toBeNull();
+		expect(attachableTitle.previousElementSibling.className).toContain('fa-calendar');
+	});
+
 	test('groups the table rows under their channel headings', () => {
 		const topics = [
 			{

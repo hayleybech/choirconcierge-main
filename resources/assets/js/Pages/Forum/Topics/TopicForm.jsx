@@ -14,12 +14,15 @@ import RichTextInput from '../../../components/inputs/RichTextInput';
 import reactSelectStyles from '../../../components/inputs/reactSelectStyles';
 import useRoute from '../../../hooks/useRoute';
 import ChannelName from '../ChannelName';
+import TopicAttachableSelect from './TopicAttachableSelect';
 
 const TopicForm = ({ topicCategories = [], category, topic, mentionableSingers = [] }) => {
 	const { route } = useRoute();
 	const { data, setData, post, put, processing, errors } = useForm({
 		title: topic?.title ?? '',
 		body: topic?.body ?? '',
+		attachable_type: topic?.attachable?.type ?? '',
+		attachable_id: topic?.attachable?.id ?? '',
 		selectedCategoryId: category?.id ?? topicCategories[0]?.id ?? '',
 	});
 
@@ -108,6 +111,19 @@ const TopicForm = ({ topicCategories = [], category, topic, mentionableSingers =
 							required
 						/>
 						{errors.title && <Error>{errors.title}</Error>}
+					</div>
+					<div className="sm:col-span-6">
+						<Label label="Attach Song/Event" forInput="attachable" />
+						<TopicAttachableSelect
+							defaultValue={topic?.attachable}
+							updateFn={option => {
+								setData('attachable_type', option?.type ?? '');
+								setData('attachable_id', option?.id ?? '');
+							}}
+						/>
+						{(errors.attachable_type || errors.attachable_id) && (
+							<Error>{errors.attachable_type || errors.attachable_id}</Error>
+						)}
 					</div>
 					<div className="sm:col-span-6">
 						<Label label="Message" forInput="body" />

@@ -1,10 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { useForm } from '@inertiajs/react';
+import axios from 'axios';
 import TopicForm from './TopicForm';
 
 vi.mock('@inertiajs/react', () => ({ useForm: vi.fn() }));
+vi.mock('axios', () => ({ default: { get: vi.fn() } }));
 vi.mock('../../../components/FormSection', async () => {
 	const React = await vi.importActual('react');
 	return {
@@ -78,6 +80,47 @@ describe('TopicForm editing', () => {
 		expect(screen.getByTestId('rich-text-input')).toHaveAttribute('aria-label', 'Message');
 		expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Save thread' })).not.toBeInTheDocument();
+	});
+
+	test('preselects the attached item when editing a topic', () => {
+		render(
+			<TopicForm
+				topicCategories={[]}
+				category={{ id: 8, title: 'Announcements' }}
+				topic={{
+					id: 12,
+					title: 'Concert discussion',
+					body: '<p>Agenda</p>',
+					attachable: { id: 31, type: 'event', title: 'Winter Concert' },
+				}}
+			/>
+		);
+
+		expect(screen.getByLabelText('Attach Song/Event')).toBeInTheDocument();
+		expect(screen.getByText('Winter Concert')).toBeInTheDocument();
+		expect(useForm).toHaveBeenCalledWith(expect.objectContaining({ attachable_type: 'event', attachable_id: 31 }));
+	});
+
+	test('stores the selected item type and ID in the topic form', async () => {
+		const setData = vi.fn();
+		const event = { id: 31, type: 'event', title: 'Winter Concert' };
+		useForm.mockImplementation(initialData => ({
+			data: initialData,
+			setData,
+			post: vi.fn(),
+			put: vi.fn(),
+			processing: false,
+			errors: {},
+		}));
+		axios.get.mockResolvedValue({ data: [event] });
+		render(<TopicForm category={{ id: 8, title: 'Announcements' }} />);
+
+		const input = screen.getByRole('combobox', { name: 'Attach Song/Event' });
+		fireEvent.change(input, { target: { value: 'Winter Concert' } });
+		fireEvent.click(await screen.findByRole('option', { name: 'Winter Concert' }));
+
+		await waitFor(() => expect(setData).toHaveBeenNthCalledWith(1, 'attachable_type', 'event'));
+		expect(setData).toHaveBeenNthCalledWith(2, 'attachable_id', 31);
 	});
 
 	test('offers a channel selector rendered with the channel name component for global creation', () => {

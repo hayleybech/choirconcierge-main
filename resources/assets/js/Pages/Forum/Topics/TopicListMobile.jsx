@@ -11,6 +11,7 @@ import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import ReactionSummary from './ReactionSummary';
+import TopicAttachable from './TopicAttachable';
 
 const TopicListMobile = ({
 	topics = [],
@@ -90,10 +91,7 @@ const TopicListMobile = ({
 											<Icon icon="chevron-right" size="text-[10px]" className="text-gray-400" />
 										</span>
 										{showCategories && topic.category_id && topic.category_title && (
- 										<ChannelName
-										name={topic.category_title}
-										colour={topic.category_colour}
-											/>
+											<ChannelName name={topic.category_title} colour={topic.category_colour} />
 										)}
 									</div>
 									<div className="mt-1 flex min-w-0 items-center gap-2">
@@ -120,19 +118,30 @@ const TopicListMobile = ({
 									/>
 								)}
 								<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-									{topic.reactions?.length > 0 && <ReactionSummary reactions={topic.reactions} compact />}
+									{topic.reactions?.length > 0 && (
+										<ReactionSummary reactions={topic.reactions} compact />
+									)}
 									<span>
 										{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
 									</span>
 									<Tooltip
 										content={formatFullDateTime(topic.created_at)}
-										triggerProps={{ className: 'cursor-help border-0 bg-transparent p-0 text-inherit' }}
+										triggerProps={{
+											className: 'cursor-help border-0 bg-transparent p-0 text-inherit',
+										}}
 									>
-										<time dateTime={topic.created_at}>Posted {formatRelativeDate(topic.created_at)}</time>
+										<time dateTime={topic.created_at}>
+											Posted {formatRelativeDate(topic.created_at)}
+										</time>
 									</Tooltip>
 								</div>
 							</div>
 						</TableMobileLink>
+						{topic.attachable && (
+							<div className="px-4 pb-3 text-xs text-gray-500 sm:px-6">
+								<TopicAttachable attachable={topic.attachable} />
+							</div>
+						)}
 					</TableMobileListItem>
 				)),
 			])}

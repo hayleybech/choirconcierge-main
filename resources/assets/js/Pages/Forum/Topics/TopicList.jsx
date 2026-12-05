@@ -12,6 +12,7 @@ import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import ReactionSummary from './ReactionSummary';
+import TopicAttachable from './TopicAttachable';
 
 const TopicList = ({
 	topics = [],
@@ -154,6 +155,11 @@ const TopicList = ({
 												{topic.title}
 											</Link>
 										</div>
+										{topic.attachable && (
+											<div className="mt-1 text-xs text-gray-500">
+												<TopicAttachable attachable={topic.attachable} />
+											</div>
+										)}
 										{topic.body_html && (
 											<Prose
 												content={topic.body_html}

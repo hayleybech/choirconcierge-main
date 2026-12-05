@@ -83,7 +83,9 @@ vi.mock('../../../hooks/useRoute', () => ({
 				params?.forum_category ? `/${params.forum_category}` : ''
 			}${params?.forum_topic_follow ? `/${params.forum_topic_follow}` : ''}${
 				params?.forum_reply ? `/${params.forum_reply}` : ''
-			}${params?.reaction ? `/${params.reaction}` : ''}${params?.singer ? `/${params.singer}` : ''}`,
+			}${params?.reaction ? `/${params.reaction}` : ''}${params?.singer ? `/${params.singer}` : ''}${
+				params?.event ? `/${params.event}` : ''
+			}${params?.song ? `/${params.song}` : ''}`,
 	}),
 }));
 vi.mock('../ChannelName', () => ({ default: ({ name }) => <span>#{name}</span> }));
@@ -136,6 +138,18 @@ const createProps = overrides => ({
 describe('Forum thread show page', () => {
 	beforeEach(() => {
 		useMediaQuery.mockReturnValue(true);
+	});
+
+	it('links the attached event from thread metadata', () => {
+		const props = createProps();
+		props.topic.attachable = { id: 31, type: 'event', title: 'Winter Concert' };
+
+		render(<Show {...props} />);
+
+		const attachableTitle = screen.getByText('Winter Concert');
+
+		expect(attachableTitle.closest('a').getAttribute('href')).toBe('/events.show/31');
+		expect(screen.getByTestId('thread-metadata').querySelector('[data-icon="calendar"]')).toBeTruthy();
 	});
 
 	it('shows channel overview and members in the thread sidebar', () => {

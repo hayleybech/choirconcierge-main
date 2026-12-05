@@ -29,6 +29,7 @@ import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
 import SectionLayout from '../../../components/SectionLayout';
 import ChannelOverviewSidebarSection from './ChannelOverviewSidebarSection';
 import ChannelMembersSidebarSection from './ChannelMembersSidebarSection';
+import TopicAttachable from './TopicAttachable';
 
 const Show = ({ category, topic, replies, canModerate, canReply, mentionableSingers = [], setSidebarOpen }) => {
 	const { route } = useRoute();
@@ -198,6 +199,13 @@ const Show = ({ category, topic, replies, canModerate, canReply, mentionableSing
 												<ChannelName name={category.title} colour={category.colour} />
 											</Link>
 										</>
+									)}
+									{topic.attachable && (
+										<TopicAttachable
+											attachable={topic.attachable}
+											linked
+											className="text-purple-700 hover:text-purple-900"
+										/>
 									)}
 								</div>
 								<span aria-hidden="true">·</span>

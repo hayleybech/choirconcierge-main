@@ -2,11 +2,13 @@
 
 use App\Enums\SingerStatus;
 use App\Models\Ensemble;
+use App\Models\Event;
 use App\Models\ForumCategory;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use App\Models\Membership;
 use App\Models\Role;
+use App\Models\Song;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VoicePart;
@@ -304,6 +306,133 @@ test('active members create accessible topics and safely rendered replies', func
     expect($reply->body_html)
         ->toContain('<em>emphasis</em>')
         ->not->toContain('<script>');
+});
+
+test('members can attach a song to a topic they create', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $song = Song::factory()->create(['title' => 'Autumn Leaves']);
+
+    $this->actingAs($membership->user)
+        ->post(the_tenant_route('forum.categories.topics.store', ['forum_category' => $category]), [
+            'title' => 'Song discussion',
+            'body' => 'Let us discuss this song.',
+            'attachable_type' => 'song',
+            'attachable_id' => $song->id,
+        ])
+        ->assertRedirect();
+
+    $topic = ForumTopic::query()->where('title', 'Song discussion')->firstOrFail();
+
+    $this->assertDatabaseHas('forum_topics', [
+        'id' => $topic->id,
+        'attachable_type' => Song::class,
+        'attachable_id' => $song->id,
+    ]);
+});
+
+test('members cannot attach a song from another tenant to a topic', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $currentTenant = tenant();
+    $otherTenant = Tenant::factory()->create(['id' => 'other-attachable-tenant']);
+
+    tenancy()->initialize($otherTenant);
+    $otherTenantSong = Song::factory()->create(['title' => 'Private song']);
+    tenancy()->initialize($currentTenant);
+
+    $this->actingAs($membership->user)
+        ->post(the_tenant_route('forum.categories.topics.store', ['forum_category' => $category]), [
+            'title' => 'Invalid attachment',
+            'body' => 'This song belongs to another tenant.',
+            'attachable_type' => 'song',
+            'attachable_id' => $otherTenantSong->id,
+        ])
+        ->assertSessionHasErrors('attachable_id');
+
+    $this->assertDatabaseMissing('forum_topics', ['title' => 'Invalid attachment']);
+});
+
+test('members cannot attach unsupported item types to topics', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+
+    $this->actingAs($membership->user)
+        ->post(the_tenant_route('forum.categories.topics.store', ['forum_category' => $category]), [
+            'title' => 'Unsupported attachment',
+            'body' => 'Only songs and events can be attached.',
+            'attachable_type' => 'user',
+            'attachable_id' => $membership->user_id,
+        ])
+        ->assertSessionHasErrors('attachable_type');
+
+    $this->assertDatabaseMissing('forum_topics', ['title' => 'Unsupported attachment']);
+});
+
+test('members can replace or clear an attached item when editing a topic', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $song = Song::factory()->create(['title' => 'Autumn Leaves']);
+    $event = Event::factory()->create(['title' => 'Winter Concert']);
+    $topic = createForumTopic($category, $membership);
+    $topic->attachable()->associate($song);
+    $topic->save();
+
+    $this->actingAs($membership->user)
+        ->put(the_tenant_route('forum.topics.update', ['forum_topic' => $topic]), [
+            'title' => $topic->title,
+            'body' => $topic->body,
+            'attachable_type' => 'event',
+            'attachable_id' => $event->id,
+        ])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('forum_topics', [
+        'id' => $topic->id,
+        'attachable_type' => Event::class,
+        'attachable_id' => $event->id,
+    ]);
+
+    $this->put(the_tenant_route('forum.topics.update', ['forum_topic' => $topic]), [
+        'title' => $topic->title,
+        'body' => $topic->body,
+        'attachable_type' => null,
+        'attachable_id' => null,
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('forum_topics', [
+        'id' => $topic->id,
+        'attachable_type' => null,
+        'attachable_id' => null,
+    ]);
+});
+
+test('topic show and list data include the attached item', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $song = Song::factory()->create(['title' => 'Autumn Leaves']);
+    $topic = createForumTopic($category, $membership);
+    $topic->attachable()->associate($song);
+    $topic->save();
+    $attachable = [
+        'id' => $song->id,
+        'type' => 'song',
+        'title' => 'Autumn Leaves',
+    ];
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topic.attachable', $attachable)
+        );
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topics.0.attachable', $attachable)
+        );
 });
 
 test('members can view markdown images in threads and replies without converting image links', function () {

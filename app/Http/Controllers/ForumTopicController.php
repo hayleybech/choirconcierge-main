@@ -4,21 +4,25 @@ namespace App\Http\Controllers;
 
 use App\Models\Enrolment;
 use App\Models\Ensemble;
+use App\Models\Event;
 use App\Models\ForumCategory;
 use App\Models\ForumReaction;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use App\Models\Membership;
 use App\Models\Role;
+use App\Models\Song;
 use App\Models\User;
 use App\Models\VoicePart;
 use App\Services\ForumCategoryAudience;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -60,6 +64,7 @@ class ForumTopicController extends Controller
             ->with([
                 'authorMembership.user',
                 'category',
+                'attachable',
                 'latestReply.authorMembership.user',
                 'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
@@ -75,6 +80,7 @@ class ForumTopicController extends Controller
                 ->with([
                     'authorMembership.user',
                     'category',
+                    'attachable',
                     'latestReply.authorMembership.user',
                     'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
                     'reactions.membership.user',
@@ -119,6 +125,7 @@ class ForumTopicController extends Controller
             ->with([
                 'authorMembership.user',
                 'category',
+                'attachable',
                 'latestReply.authorMembership.user',
                 'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
@@ -204,15 +211,14 @@ class ForumTopicController extends Controller
     {
         $this->authorize('create', [ForumTopic::class, $forumCategory]);
 
-        $data = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'body' => ['required', 'string', 'max:20000'],
-        ]);
+        $data = $this->validatedTopicData($request);
 
         $topic = $forumCategory->topics()->create([
-            ...$data,
+            ...$data['attributes'],
             'membership_id' => $request->user()->membership->id,
         ]);
+        $topic->attachable()->associate($data['attachable']);
+        $topic->save();
 
         return redirect()->route('forum.topics.show', ['forum_topic' => $topic]);
     }
@@ -220,7 +226,7 @@ class ForumTopicController extends Controller
     public function show(int $forumTopic): Response
     {
         $topic = ForumTopic::withTrashed()
-            ->with(['category', 'authorMembership.user', 'latestReply', 'reactions.membership.user'])
+            ->with(['category', 'attachable', 'authorMembership.user', 'latestReply', 'reactions.membership.user'])
             ->findOrFail($forumTopic);
         $this->authorize('view', $topic);
 
@@ -277,6 +283,7 @@ class ForumTopicController extends Controller
                 'title' => $topic->title,
                 'body_html' => $topic->body_html,
                 'body' => $canEditTopic ? $topic->body : null,
+                'attachable' => $this->topicAttachableData($topic->attachable),
                 'author_name' => $topic->authorMembership?->user?->name ?? 'Former member',
                 'author_membership_id' => $topic->authorMembership?->user ? $topic->authorMembership->id : null,
                 'author_avatar_url' => $topic->authorMembership?->user?->avatar_url,
@@ -300,7 +307,7 @@ class ForumTopicController extends Controller
     public function edit(Request $request, ForumTopic $forumTopic): Response
     {
         $this->authorize('update', $forumTopic);
-        $forumTopic->load('category');
+        $forumTopic->load(['category', 'attachable']);
 
         return Inertia::render('Forum/Topics/Edit', [
             'category' => [
@@ -311,6 +318,7 @@ class ForumTopicController extends Controller
                 'id' => $forumTopic->id,
                 'title' => $forumTopic->title,
                 'body' => $forumTopic->body,
+                'attachable' => $this->topicAttachableData($forumTopic->attachable),
             ],
             'mentionableSingers' => $this->mentionableSingers($request->user()),
         ]);
@@ -320,10 +328,10 @@ class ForumTopicController extends Controller
     {
         $this->authorize('update', $forumTopic);
 
-        $forumTopic->update($request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'body' => ['required', 'string', 'max:20000'],
-        ]));
+        $data = $this->validatedTopicData($request);
+        $forumTopic->fill($data['attributes']);
+        $forumTopic->attachable()->associate($data['attachable']);
+        $forumTopic->save();
 
         return redirect()
             ->route('forum.topics.show', ['forum_topic' => $forumTopic])
@@ -393,6 +401,39 @@ class ForumTopicController extends Controller
             ->orderBy('title')
             ->get()
             ->values();
+    }
+
+    /**
+     * @return array{attributes: array{title: string, body: string}, attachable: Model|null}
+     */
+    private function validatedTopicData(Request $request): array
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'body' => ['required', 'string', 'max:20000'],
+            'attachable_type' => ['nullable', 'required_with:attachable_id', 'string', Rule::in(['song', 'event'])],
+            'attachable_id' => ['nullable', 'required_with:attachable_type', 'integer'],
+        ]);
+
+        $attachable = match ($data['attachable_type'] ?? null) {
+            'song' => Song::query()->find($data['attachable_id']),
+            'event' => Event::query()->find($data['attachable_id']),
+            default => null,
+        };
+
+        if (($data['attachable_type'] ?? null) !== null && $attachable === null) {
+            throw ValidationException::withMessages([
+                'attachable_id' => 'The selected song or event is invalid.',
+            ]);
+        }
+
+        return [
+            'attributes' => [
+                'title' => $data['title'],
+                'body' => $data['body'],
+            ],
+            'attachable' => $attachable,
+        ];
     }
 
     /**
@@ -599,6 +640,7 @@ class ForumTopicController extends Controller
         return [
             'id' => $topic->id,
             'title' => $topic->title,
+            'attachable' => $this->topicAttachableData($topic->attachable),
             'body_html' => $topic->body_html,
             'created_at' => $topic->created_at->toIso8601String(),
             'category_id' => $topic->category?->id,
@@ -618,6 +660,28 @@ class ForumTopicController extends Controller
             'is_unread' => $read === null || ($topic->latestReply !== null && $topic->latestReply->id > (int)$read->last_read_reply_id),
             'reactions' => $this->reactionsFor($topic, $membershipId),
         ];
+    }
+
+    /** @return array{id: int, type: 'song'|'event', title: string}|null */
+    private function topicAttachableData(?Model $attachable): ?array
+    {
+        if ($attachable instanceof Song) {
+            return [
+                'id' => $attachable->id,
+                'type' => 'song',
+                'title' => $attachable->title,
+            ];
+        }
+
+        if ($attachable instanceof Event) {
+            return [
+                'id' => $attachable->id,
+                'type' => 'event',
+                'title' => $attachable->title,
+            ];
+        }
+
+        return null;
     }
 
     /** @return array<int, array{emoji: string, count: int, reacted: bool, reaction_id: int|null, reactors: array<int, array{id: int, name: string, avatar_url: string}>}> */

@@ -49,9 +49,7 @@ describe('TopicListMobile', () => {
 			/>
 		);
 
-		expect(screen.getByRole('link', { name: /Rehearsal plans/ }).getAttribute('href')).toBe(
-			'/forum.topics.show/1'
-		);
+		expect(screen.getByRole('link', { name: /Rehearsal plans/ }).getAttribute('href')).toBe('/forum.topics.show/1');
 		expect(screen.getByRole('img', { name: 'Unread thread' })).toBeTruthy();
 		expect(screen.getByText('1 reply')).toBeTruthy();
 
@@ -90,5 +88,27 @@ describe('TopicListMobile', () => {
 
 		expect(screen.getByRole('link', { name: /Music & Repertoire/ })).toBeTruthy();
 		expect(screen.getByRole('link', { name: /Rehearsal plans/ })).toBeTruthy();
+	});
+
+	it('shows attached item details outside the thread link', () => {
+		render(
+			<TopicListMobile
+				topics={[
+					{
+						id: 1,
+						title: 'Song discussion',
+						created_at: '2026-10-28T12:00:00Z',
+						replies_count: 0,
+						reactions: [],
+						attachable: { id: 9, type: 'song', title: 'Autumn Leaves' },
+					},
+				]}
+			/>
+		);
+
+		const attachableTitle = screen.getByText('Autumn Leaves');
+
+		expect(attachableTitle.closest('a')).toBeNull();
+		expect(attachableTitle.previousElementSibling.className).toContain('fa-music');
 	});
 });
