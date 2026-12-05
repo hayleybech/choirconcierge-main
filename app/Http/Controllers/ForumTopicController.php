@@ -665,23 +665,15 @@ class ForumTopicController extends Controller
     /** @return array{id: int, type: 'song'|'event', title: string}|null */
     private function topicAttachableData(?Model $attachable): ?array
     {
-        if ($attachable instanceof Song) {
-            return [
-                'id' => $attachable->id,
-                'type' => 'song',
-                'title' => $attachable->title,
-            ];
+        if (!($attachable instanceof Song || $attachable instanceof Event)) {
+            return null;
         }
 
-        if ($attachable instanceof Event) {
-            return [
-                'id' => $attachable->id,
-                'type' => 'event',
-                'title' => $attachable->title,
-            ];
-        }
-
-        return null;
+        return [
+            'id' => $attachable->id,
+            'type' => $attachable instanceof Song ? 'song' : 'event',
+            'title' => $attachable->title,
+        ];
     }
 
     /** @return array<int, array{emoji: string, count: int, reacted: bool, reaction_id: int|null, reactors: array<int, array{id: int, name: string, avatar_url: string}>}> */
