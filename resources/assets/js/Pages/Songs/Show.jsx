@@ -33,6 +33,7 @@ import useRoute from '../../hooks/useRoute';
 import { useInstrument } from '../../hooks/useInstrument';
 import Button from '../../components/inputs/ButtonV2';
 import ButtonLink from '../../components/inputs/ButtonLinkV2';
+import { DetailList, DetailListItem } from '../Singers/components/DetailList';
 
 const Show = ({ song, attachment_types, status_count, voice_parts_count, setSidebarOpen }) => {
 	const { route } = useRoute();
@@ -63,7 +64,7 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 		},
 	].filter(action => song.can[action.can] || pageProps.can[action.can]);
 	const [currentPdf, setCurrentPdf] = useState(() => {
-		if (isMobile || isCompactDesktop) {
+		if (isMobile) {
 			return null;
 		}
 		if (!attachment_types['sheet-music']) {
@@ -170,10 +171,6 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 										))}
 									</div>
 								)}
-								<div className="flex items-center gap-2">
-									<DateTag icon="pencil" date={song.created_at} label="Created" />
-									<DateTag icon="pencil" date={song.updated_at} label="Updated" />
-								</div>
 								{!!song.show_for_prospects && (
 									<div>
 										<Icon icon="microphone-stand" mr className="text-sm text-emerald-500" />
@@ -197,31 +194,63 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 
 					<SectionLayout
 						layout={{
-							className:
-								'grid-cols-1 divide-y divide-gray-300 sm:grid sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:flex-1 xl:min-h-0 xl:grid-cols-4 xl:overflow-hidden',
-							columns: [
+							className: 'flex h-full min-h-0 flex-col',
+							desktopTabLayouts: [
 								{
-									id: 'attachments',
-									className:
-										'sm:col-span-1 sm:border-r sm:border-r-gray-300 sm:order-1 flex flex-col justify-stretch xl:min-h-0 xl:overflow-hidden',
+									id: 'summary',
+									title: 'Summary',
+									className: 'grid h-full min-h-0 grid-cols-5 divide-x divide-gray-300',
+									columns: [
+										{
+											id: 'description',
+											className: 'col-span-3 min-w-0 overflow-y-auto',
+											sections: ['description'],
+										},
+										{
+											id: 'details',
+											className: 'col-span-2 min-w-0 overflow-y-auto',
+											sections: ['details', 'learning'],
+										},
+									],
 								},
 								{
-									id: 'viewer',
-									className:
-										'hidden xl:flex sm:col-span-2 xl:col-span-2 sm:order-3 xl:order-2 min-h-0 flex-col overflow-hidden',
-								},
-								{
-									id: 'details',
-									className:
-										'sm:col-span-1 sm:order-2 xl:order-3 xl:flex xl:min-h-0 xl:flex-col xl:overflow-hidden',
+									id: 'music',
+									title: 'Music',
+									className: 'grid h-full min-h-0 grid-cols-3 xl:grid-cols-5 divide-x divide-gray-300',
+									columns: [
+										{
+											id: 'attachments',
+											className: 'col-span-1 xl:col-span-2 flex min-h-0 flex-col overflow-hidden',
+											sections: ['attachments'],
+										},
+										{
+											id: 'viewer',
+											className: 'col-span-2 xl:col-span-3 flex min-w-0 min-h-0 flex-col overflow-hidden',
+											sections: ['sheet-music'],
+										},
+									],
 								},
 							],
 						}}
 						sections={[
 							{
+								id: 'description',
+								column: 'details',
+								className: 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto',
+								title: 'Description',
+								show: true,
+								content: <SongDescription description={song.description} />,
+							},
+							{
+								id: 'details',
+								title: 'Details',
+								show: true,
+								content: <SongDetails song={song} instrument={instrument} />,
+							},
+							{
 								id: 'attachments',
 								column: 'attachments',
-								className: 'xl:min-h-0 xl:flex-1 xl:overflow-hidden',
+								className: 'min-h-0 flex-1 overflow-hidden',
 								title: 'Attachments',
 								hideTitleOnDesktop: true,
 								show: true,
@@ -241,7 +270,7 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 								id: 'sheet-music',
 								column: 'viewer',
 								className: 'flex min-h-0 flex-1 flex-col',
-								show: isDesktop && !isCompactDesktop && !player.showFullscreen,
+								show: isDesktop && !player.showFullscreen,
 								showOnMobile: false,
 								content: !!currentPdf ? (
 									<Pdf
@@ -276,39 +305,20 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 								column: 'details',
 								title: 'Learning',
 								hideTitleOnDesktop: true,
-								show: true,
+								show: Boolean(song.can['update_song']),
 								content: (
 									<>
 										<div className="py-2 px-4 bg-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
-											<h3 className="font-semibold text-gray-700">My Learning Status</h3>
+											<h3 className="font-semibold text-gray-700">Learning Summary</h3>
+											<EditLearningSummaryButton song={song} />
 										</div>
-
-										<MyLearningStatus song={song} />
-										<hr className="border-gray-200" />
-										{song.can['update_song'] && (
-											<>
-												<div className="py-2 px-4 bg-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
-													<h3 className="font-semibold text-gray-700">Learning Summary</h3>
-													<EditLearningSummaryButton song={song} />
-												</div>
-
-												<LearningSummary
-													status_count={status_count}
-													voice_parts_count={voice_parts_count}
-													song={song}
-												/>
-											</>
-										)}
+										<LearningSummary
+											status_count={status_count}
+											voice_parts_count={voice_parts_count}
+											song={song}
+										/>
 									</>
 								),
-							},
-							{
-								id: 'description',
-								column: 'details',
-								className: 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto',
-								title: 'Description',
-								show: true,
-								content: <SongDescription description={song.description} />,
 							},
 						]}
 					/>
@@ -325,6 +335,35 @@ export default Show;
 const SongDescription = ({ description }) => (
 	<SimplePanel>
 		<Prose content={description ?? 'No description'} className="mb-8" />
+	</SimplePanel>
+);
+
+const SongDetails = ({ song, instrument }) => (
+	<SimplePanel>
+		<DetailList gridCols="grid-cols-2">
+			<DetailListItem label="Pitch">
+				<PitchButton instrument={instrument} note={song.pitch.split('/')[0]} size="sm" />
+			</DetailListItem>
+			<DetailListItem label="My Learning">
+				<MyLearningStatus song={song} size="sm" />
+			</DetailListItem>
+			<DetailListItem label="Status">
+				<SongStatusTag status={new SongStatus(song.status.slug)} withLabel />
+			</DetailListItem>
+			<DetailListItem label="Category">
+				<div className="flex flex-wrap gap-1.5">
+					{song.categories.length > 0
+						? song.categories.map(category => <SongCategoryTag key={category.id} category={category} />)
+						: 'None'}
+				</div>
+			</DetailListItem>
+			<DetailListItem label="Created">
+				<DateTag icon="pencil" date={song.created_at} />
+			</DetailListItem>
+			<DetailListItem label="Updated">
+				<DateTag icon="pencil" date={song.updated_at} />
+			</DetailListItem>
+		</DetailList>
 	</SimplePanel>
 );
 
