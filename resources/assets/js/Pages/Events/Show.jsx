@@ -207,6 +207,7 @@ const Show = ({
 				layout={{
 					className:
 						'grid-cols-1 h-full divide-y divide-gray-300 sm:grid sm:grid-cols-2 sm:divide-x sm:divide-y-0 md:grid-cols-3 xl:grid-cols-4',
+					desktopTabbedColumn: 'main',
 					columns: [
 						{ id: 'main', className: 'sm:col-span-1 md:col-span-2 xl:col-span-3 divide-y divide-gray-300' },
 						{ id: 'aside', className: 'sm:col-span-1 divide-y divide-gray-300' },

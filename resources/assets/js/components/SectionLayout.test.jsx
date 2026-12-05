@@ -40,10 +40,24 @@ describe('SectionLayout', () => {
 		expect(screen.queryByText('Hidden')).toBeNull();
 	});
 
+	it('renders the configured desktop column as tabs', () => {
+		useMediaQuery.mockReturnValue(true);
+
+		render(<SectionLayout sections={sections} layout={{ ...layout, desktopTabbedColumn: 0 }} />);
+
+		const tabs = screen.getAllByRole('tab');
+		expect(tabs).toHaveLength(2);
+		expect(screen.getByRole('tabpanel').textContent).toContain('Personal content');
+		expect(screen.getByRole('heading', { name: 'Attendance' })).toBeTruthy();
+
+		fireEvent.click(screen.getByRole('tab', { name: 'Membership Details' }));
+		expect(screen.getByRole('tabpanel').textContent).toContain('Membership content');
+	});
+
 	it('renders only the mobile layout on mobile', () => {
 		useMediaQuery.mockReturnValue(false);
 
-		render(<SectionLayout sections={sections} layout={layout} />);
+		render(<SectionLayout sections={sections} layout={{ ...layout, desktopTabbedColumn: 0 }} />);
 
 		const tabs = screen.getAllByRole('tab');
 		expect(tabs).toHaveLength(3);
