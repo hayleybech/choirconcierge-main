@@ -369,6 +369,24 @@ test('members cannot attach unsupported item types to topics', function () {
     $this->assertDatabaseMissing('forum_topics', ['title' => 'Unsupported attachment']);
 });
 
+test('requires both attachment fields when one is provided', function (array $attachment, string $errorField) {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+
+    $this->actingAs($membership->user)
+        ->post(the_tenant_route('forum.categories.topics.store', ['forum_category' => $category]), [
+            'title' => 'Incomplete attachment',
+            'body' => 'The song or event reference must be complete.',
+            ...$attachment,
+        ])
+        ->assertSessionHasErrors($errorField);
+
+    $this->assertDatabaseMissing('forum_topics', ['title' => 'Incomplete attachment']);
+})->with([
+    'type without ID' => [['attachable_type' => 'song'], 'attachable_id'],
+    'ID without type' => [['attachable_id' => 1], 'attachable_type'],
+]);
+
 test('members can replace or clear an attached item when editing a topic', function () {
     $membership = createForumTopicMember();
     $category = ForumCategory::factory()->create();

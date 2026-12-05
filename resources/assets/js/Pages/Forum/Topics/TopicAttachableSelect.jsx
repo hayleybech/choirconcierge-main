@@ -7,7 +7,7 @@ import TopicAttachable from './TopicAttachable';
 
 const TopicAttachableSelect = ({ defaultValue, updateFn }) => {
 	const { route } = useRoute();
-	const load = inputValue => {
+	const loadAttachableOptions = inputValue => {
 		const keyword = inputValue.trim();
 
 		if (keyword === '') {
@@ -23,7 +23,7 @@ const TopicAttachableSelect = ({ defaultValue, updateFn }) => {
 				aria-label="Attach Song/Event"
 				cacheOptions
 				defaultOptions={[]}
-				loadOptions={load}
+				loadOptions={loadAttachableOptions}
 				isMulti={false}
 				defaultValue={defaultValue ?? null}
 				onChange={option => updateFn(option ?? null)}
