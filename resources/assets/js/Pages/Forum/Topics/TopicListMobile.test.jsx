@@ -109,6 +109,6 @@ describe('TopicListMobile', () => {
 		const attachableTitle = screen.getByText('Autumn Leaves');
 
 		expect(attachableTitle.closest('a')).toBeNull();
-		expect(attachableTitle.previousElementSibling.className).toContain('fa-music');
+		expect(screen.getByRole('img', { name: 'Song' })).toBeTruthy();
 	});
 });

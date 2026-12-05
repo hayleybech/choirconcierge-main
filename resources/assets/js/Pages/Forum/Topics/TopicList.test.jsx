@@ -162,7 +162,7 @@ describe('TopicList', () => {
 		const attachableTitle = screen.getByText('Winter Concert');
 
 		expect(attachableTitle.closest('a')).toBeNull();
-		expect(attachableTitle.previousElementSibling.className).toContain('fa-calendar');
+		expect(screen.getByRole('img', { name: 'Event' })).toBeTruthy();
 	});
 
 	test('groups the table rows under their channel headings', () => {

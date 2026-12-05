@@ -117,7 +117,7 @@ describe('TopicForm editing', () => {
 
 		const input = screen.getByRole('combobox', { name: 'Attach Song/Event' });
 		fireEvent.change(input, { target: { value: 'Winter Concert' } });
-		fireEvent.click(await screen.findByRole('option', { name: 'Winter Concert' }));
+		fireEvent.click(await screen.findByRole('option', { name: /Winter Concert/ }));
 
 		await waitFor(() => expect(setData).toHaveBeenNthCalledWith(1, 'attachable_type', 'event'));
 		expect(setData).toHaveBeenNthCalledWith(2, 'attachable_id', 31);

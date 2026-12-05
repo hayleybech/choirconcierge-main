@@ -13,7 +13,9 @@ const TopicAttachable = ({ attachable, linked = false, className = '' }) => {
 	const icon = attachable.type === 'song' ? 'music' : 'calendar';
 	const content = (
 		<>
-			<Icon icon={icon} className="shrink-0" />
+			<span role="img" aria-label={attachable.type === 'song' ? 'Song' : 'Event'}>
+				<Icon icon={icon} className="shrink-0" />
+			</span>
 			<span>{attachable.title}</span>
 		</>
 	);

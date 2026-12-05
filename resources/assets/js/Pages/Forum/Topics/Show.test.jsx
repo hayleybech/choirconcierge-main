@@ -149,7 +149,7 @@ describe('Forum thread show page', () => {
 		const attachableTitle = screen.getByText('Winter Concert');
 
 		expect(attachableTitle.closest('a').getAttribute('href')).toBe('/events.show/31');
-		expect(screen.getByTestId('thread-metadata').querySelector('[data-icon="calendar"]')).toBeTruthy();
+		expect(within(screen.getByTestId('thread-metadata')).getByRole('img', { name: 'Event' })).toBeTruthy();
 	});
 
 	it('shows channel overview and members in the thread sidebar', () => {
