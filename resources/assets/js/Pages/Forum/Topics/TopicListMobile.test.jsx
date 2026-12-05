@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import AttachedTopicList from './AttachedTopicList';
 import TopicListMobile from './TopicListMobile';
 
 vi.mock('@inertiajs/react', () => ({
@@ -17,7 +18,7 @@ vi.mock('../../../hooks/useRoute', () => ({
 vi.mock('../../../components/Prose', () => ({ default: ({ content }) => <div>{content}</div> }));
 vi.mock('./ReactionSummary', () => ({ default: () => <div aria-label="Reactions" /> }));
 
-describe('TopicListMobile', () => {
+describe('Topic lists on mobile', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2026-10-31T13:30:00Z'));
@@ -163,8 +164,7 @@ describe('TopicListMobile', () => {
 
 	it('keeps the show more control outside the discussion link', async () => {
 		render(
-			<TopicListMobile
-				discussionLayout
+			<AttachedTopicList
 				topics={[
 					{
 						id: 2,

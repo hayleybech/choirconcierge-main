@@ -14,14 +14,12 @@ import formatRelativeDate from '../formatRelativeDate';
 import MemberLink from '../MemberLink';
 import ReactionSummary from './ReactionSummary';
 import TopicAttachable from './TopicAttachable';
-import TopicBodyPreview from './TopicBodyPreview';
 
 const TopicList = ({
 	topics = [],
 	channels = [],
 	showCategories = true,
 	showAttachable = true,
-	discussionLayout = false,
 	groupByCategory = false,
 	form = null,
 	emptyTitle = 'No threads yet',
@@ -56,23 +54,21 @@ const TopicList = ({
 
 	return (
 		<Table className="table-fixed w-full">
-			{!discussionLayout && (
-				<THead>
-					<tr>
-						<TableHeading className="w-[52%]">Thread</TableHeading>
-						<TableHeading className="w-[12%]">Replies</TableHeading>
-						<TableHeading className="w-[18%]">{sortHeading('created_at', 'Date created')}</TableHeading>
-						<TableHeading className="w-[18%]">{sortHeading('activity', 'Activity')}</TableHeading>
-					</tr>
-				</THead>
-			)}
+			<THead>
+				<tr>
+					<TableHeading className="w-[52%]">Thread</TableHeading>
+					<TableHeading className="w-[12%]">Replies</TableHeading>
+					<TableHeading className="w-[18%]">{sortHeading('created_at', 'Date created')}</TableHeading>
+					<TableHeading className="w-[18%]">{sortHeading('activity', 'Activity')}</TableHeading>
+				</tr>
+			</THead>
 			<TBody>
 				{topicGroups.flatMap(({ channel, topics: groupTopics }) => [
 					...(channel
 						? [
 								<tr key={`channel-${channel.id}`}>
 									<td
-										colSpan={discussionLayout ? 1 : 4}
+										colSpan={4}
 										className="bg-gray-50 px-6 py-3 text-sm font-semibold text-gray-900"
 									>
 										<Link
@@ -173,98 +169,67 @@ const TopicList = ({
 												)}
 											</div>
 										)}
-										{topic.body_html &&
-											(discussionLayout ? (
-												<TopicBodyPreview content={topic.body_html} className="mt-1" />
-											) : (
-												<Prose
-													content={topic.body_html}
-													className="mt-1 w-full min-w-0 max-w-full overflow-hidden text-xs text-gray-600 [&>*:first-child]:whitespace-normal [&>*:first-child]:line-clamp-2 [&>*:not(:first-child)]:hidden"
-												/>
-											))}
-										{discussionLayout ? (
-											<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-												<ReactionSummary reactions={topic.reactions} compact />
-												<span>
-													{topic.replies_count ?? 0}{' '}
-													{topic.replies_count === 1 ? 'reply' : 'replies'}
-												</span>
-												<Tooltip
-													content={formatFullDateTime(topic.created_at)}
-													triggerProps={{
-														className:
-															'cursor-help border-0 bg-transparent p-0 text-inherit',
-													}}
-												>
-													<time dateTime={topic.created_at}>
-														Posted {formatRelativeDate(topic.created_at)}
-													</time>
-												</Tooltip>
-											</div>
-										) : (
-											<div className="mt-2 min-w-0">
-												<ReactionSummary reactions={topic.reactions} compact />
-											</div>
+										{topic.body_html && (
+											<Prose
+												content={topic.body_html}
+												className="mt-1 w-full min-w-0 max-w-full overflow-hidden text-xs text-gray-600 [&>*:first-child]:whitespace-normal [&>*:first-child]:line-clamp-2 [&>*:not(:first-child)]:hidden"
+											/>
 										)}
+										<div className="mt-2 min-w-0">
+											<ReactionSummary reactions={topic.reactions} compact />
+										</div>
 									</div>
 								</div>
 							</TableCell>
-							{!discussionLayout && (
-								<>
-									<TableCell>
-										{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
-									</TableCell>
-									<TableCell>
-										<Tooltip
-											content={formatFullDateTime(topic.created_at)}
-											triggerProps={{
-												className: 'cursor-help border-0 bg-transparent p-0 text-inherit',
-											}}
-										>
-											<time dateTime={topic.created_at}>
-												{formatRelativeDate(topic.created_at)}
-											</time>
-										</Tooltip>
-									</TableCell>
-									<TableCell className="whitespace-normal">
-										{topic.latest_reply ? (
-											<div className="flex items-center gap-2">
-												{topic.latest_reply.author_avatar_url && (
-													<img
-														src={topic.latest_reply.author_avatar_url}
-														alt=""
-														className="h-6 w-6 shrink-0 rounded-full object-cover"
-													/>
-												)}
-												<div>
-													<MemberLink
-														membershipId={topic.latest_reply.author_membership_id}
-														className="block font-medium"
-													>
-														{topic.latest_reply.author_name}
-													</MemberLink>
-													<Tooltip
-														content={formatFullDateTime(topic.latest_reply.created_at)}
-														triggerProps={{
-															className:
-																'cursor-help border-0 bg-transparent p-0 text-inherit',
-														}}
-													>
-														<time
-															className="text-xs text-gray-500"
-															dateTime={topic.latest_reply.created_at}
-														>
-															{formatRelativeDate(topic.latest_reply.created_at)}
-														</time>
-													</Tooltip>
-												</div>
-											</div>
-										) : (
-											<span className="text-gray-400">No replies yet</span>
+							<TableCell>
+								{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
+							</TableCell>
+							<TableCell>
+								<Tooltip
+									content={formatFullDateTime(topic.created_at)}
+									triggerProps={{
+										className: 'cursor-help border-0 bg-transparent p-0 text-inherit',
+									}}
+								>
+									<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
+								</Tooltip>
+							</TableCell>
+							<TableCell className="whitespace-normal">
+								{topic.latest_reply ? (
+									<div className="flex items-center gap-2">
+										{topic.latest_reply.author_avatar_url && (
+											<img
+												src={topic.latest_reply.author_avatar_url}
+												alt=""
+												className="h-6 w-6 shrink-0 rounded-full object-cover"
+											/>
 										)}
-									</TableCell>
-								</>
-							)}
+										<div>
+											<MemberLink
+												membershipId={topic.latest_reply.author_membership_id}
+												className="block font-medium"
+											>
+												{topic.latest_reply.author_name}
+											</MemberLink>
+											<Tooltip
+												content={formatFullDateTime(topic.latest_reply.created_at)}
+												triggerProps={{
+													className: 'cursor-help border-0 bg-transparent p-0 text-inherit',
+												}}
+											>
+												<time
+													className="text-xs text-gray-500"
+													dateTime={topic.latest_reply.created_at}
+												>
+													{formatRelativeDate(topic.latest_reply.created_at)}
+												</time>
+											</Tooltip>
+										</div>
+									</div>
+								) : (
+									<span className="text-gray-400">No replies yet</span>
+								)}
+							</TableCell>
 						</tr>
 					)),
 				])}

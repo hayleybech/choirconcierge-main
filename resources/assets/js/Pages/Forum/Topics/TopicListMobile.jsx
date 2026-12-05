@@ -12,14 +12,12 @@ import formatFullDateTime from '../formatFullDateTime';
 import formatRelativeDate from '../formatRelativeDate';
 import ReactionSummary from './ReactionSummary';
 import TopicAttachable from './TopicAttachable';
-import TopicBodyPreview from './TopicBodyPreview';
 
 const TopicListMobile = ({
 	topics = [],
 	channels = [],
 	showCategories = true,
 	showAttachable = true,
-	discussionLayout = false,
 	groupByCategory = false,
 	emptyTitle = 'No threads yet',
 	emptyDescription = 'Start a thread and invite your choir to join in.',
@@ -97,35 +95,21 @@ const TopicListMobile = ({
 											className="h-2 w-2 shrink-0 rounded-full bg-purple-600"
 										/>
 									)}
-									{discussionLayout ? (
-										<Link
-											href={route('forum.topics.show', { forum_topic: topic.id })}
-											className={`min-w-0 truncate ${
-												topic.is_unread ? 'font-semibold' : 'font-normal'
-											} text-purple-800`}
-										>
-											{topic.title}
-										</Link>
-									) : (
-										<span
-											className={`min-w-0 truncate ${
-												topic.is_unread ? 'font-semibold' : 'font-normal'
-											} text-purple-800`}
-										>
-											{topic.title}
-										</span>
-									)}
+									<span
+										className={`min-w-0 truncate ${
+											topic.is_unread ? 'font-semibold' : 'font-normal'
+										} text-purple-800`}
+									>
+										{topic.title}
+									</span>
 								</div>
 							</div>
-							{topic.body_html &&
-								(discussionLayout ? (
-									<TopicBodyPreview content={topic.body_html} className="mt-1 pb-2" />
-								) : (
-									<Prose
-										content={topic.body_html}
-										className="mt-1 pb-2 text-xs text-gray-600 [&>*:first-child]:line-clamp-2 [&>*:first-child]:whitespace-normal [&>*:not(:first-child)]:hidden"
-									/>
-								))}
+							{topic.body_html && (
+								<Prose
+									content={topic.body_html}
+									className="mt-1 pb-2 text-xs text-gray-600 [&>*:first-child]:line-clamp-2 [&>*:first-child]:whitespace-normal [&>*:not(:first-child)]:hidden"
+								/>
+							)}
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
 								{topic.reactions?.length > 0 && <ReactionSummary reactions={topic.reactions} compact />}
 								<span>
@@ -150,13 +134,9 @@ const TopicListMobile = ({
 							key={topic.id}
 							className={topic.is_pinned ? 'bg-purple-50' : topic.is_unread ? '' : 'bg-white'}
 						>
-							{discussionLayout ? (
-								<div className="min-w-0 px-4 py-4 sm:px-6">{topicContent}</div>
-							) : (
-								<TableMobileLink url={route('forum.topics.show', { forum_topic: topic.id })}>
-									{topicContent}
-								</TableMobileLink>
-							)}
+							<TableMobileLink url={route('forum.topics.show', { forum_topic: topic.id })}>
+								{topicContent}
+							</TableMobileLink>
 							{showAttachable && topic.attachable && (
 								<div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-3 text-xs text-gray-500 sm:px-6">
 									<TopicAttachable attachable={topic.attachable} />

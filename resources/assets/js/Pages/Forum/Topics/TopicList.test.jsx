@@ -1,12 +1,13 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import AttachedTopicList from './AttachedTopicList';
 import TopicList from './TopicList';
 
 vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({ route: (name, params) => `/${name}${params?.singer ? `/${params.singer}` : ''}` }),
 }));
 
-describe('TopicList', () => {
+describe('Topic lists', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2026-10-31T13:30:00Z'));
@@ -215,8 +216,7 @@ describe('TopicList', () => {
 
 	test('renders embedded discussions without table headings or activity and places metadata below the body', () => {
 		render(
-			<TopicList
-				discussionLayout
+			<AttachedTopicList
 				topics={[
 					{
 						id: 2,
@@ -244,8 +244,7 @@ describe('TopicList', () => {
 
 	test('offers show more only when an embedded discussion body overflows its preview', async () => {
 		render(
-			<TopicList
-				discussionLayout
+			<AttachedTopicList
 				topics={[
 					{
 						id: 3,
@@ -270,8 +269,7 @@ describe('TopicList', () => {
 
 	test('does not offer show more when an embedded discussion body fits its preview', async () => {
 		render(
-			<TopicList
-				discussionLayout
+			<AttachedTopicList
 				topics={[
 					{
 						id: 4,

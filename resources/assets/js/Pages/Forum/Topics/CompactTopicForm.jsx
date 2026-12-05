@@ -51,7 +51,7 @@ const CompactTopicForm = ({ topicCategories = [], category, fixedAttachable, men
 	);
 
 	return (
-		<div className="bg-gray-50 py-4 px-8">
+		<div className="my-4 mx-6">
 			<form onSubmit={submit} className="space-y-3">
 				<h4 className="text-sm font-semibold">Create a Thread</h4>
 				<div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_16rem]">

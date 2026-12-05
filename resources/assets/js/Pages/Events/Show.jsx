@@ -35,8 +35,8 @@ import SelfCheckInDialog from '../../components/Event/SelfCheckInDialog';
 import Badge from '../../components/Badge';
 import { DetailList, DetailListItem } from '../Singers/components/DetailList';
 import RsvpTag from '../../components/Event/RsvpTag';
-import TopicListResponsive from '../Forum/Topics/TopicListResponsive';
 import CompactTopicForm from '../Forum/Topics/CompactTopicForm';
+import AttachedTopicList from '../Forum/Topics/AttachedTopicList';
 
 const Show = ({
 	event,
@@ -243,6 +243,7 @@ const Show = ({
 						id: 'discussion',
 						title: 'Discussion',
 						show: true,
+						className: 'bg-gray-50',
 						content: (
 							<>
 								{topicCategories.length > 0 && (
@@ -252,11 +253,7 @@ const Show = ({
 										mentionableSingers={mentionableSingers}
 									/>
 								)}
-								<TopicListResponsive
-									topics={discussionTopics}
-									showAttachable={false}
-									discussionLayout
-								/>
+								<AttachedTopicList topics={discussionTopics} />
 							</>
 						),
 					},

@@ -34,8 +34,8 @@ import { useInstrument } from '../../hooks/useInstrument';
 import Button from '../../components/inputs/ButtonV2';
 import ButtonLink from '../../components/inputs/ButtonLinkV2';
 import { DetailList, DetailListItem } from '../Singers/components/DetailList';
-import TopicListResponsive from '../Forum/Topics/TopicListResponsive';
 import CompactTopicForm from '../Forum/Topics/CompactTopicForm';
+import AttachedTopicList from '../Forum/Topics/AttachedTopicList';
 
 const Show = ({
 	song,
@@ -258,6 +258,7 @@ const Show = ({
 								id: 'discussion',
 								title: 'Discussion',
 								show: true,
+								className: 'bg-gray-50',
 								content: (
 									<>
 										{topicCategories.length > 0 && (
@@ -267,11 +268,7 @@ const Show = ({
 												mentionableSingers={mentionableSingers}
 											/>
 										)}
-										<TopicListResponsive
-											topics={discussionTopics}
-											showAttachable={false}
-											discussionLayout
-										/>
+										<AttachedTopicList topics={discussionTopics} />
 									</>
 								),
 							},
