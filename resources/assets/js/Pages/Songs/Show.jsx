@@ -34,8 +34,19 @@ import { useInstrument } from '../../hooks/useInstrument';
 import Button from '../../components/inputs/ButtonV2';
 import ButtonLink from '../../components/inputs/ButtonLinkV2';
 import { DetailList, DetailListItem } from '../Singers/components/DetailList';
+import TopicListResponsive from '../Forum/Topics/TopicListResponsive';
+import CompactTopicForm from '../Forum/Topics/CompactTopicForm';
 
-const Show = ({ song, attachment_types, status_count, voice_parts_count, setSidebarOpen }) => {
+const Show = ({
+	song,
+	attachment_types,
+	status_count,
+	voice_parts_count,
+	discussionTopics = [],
+	topicCategories = [],
+	mentionableSingers = [],
+	setSidebarOpen,
+}) => {
 	const { route } = useRoute();
 
 	const player = useContext(PlayerContext);
@@ -204,7 +215,7 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 										{
 											id: 'description',
 											className: 'col-span-3 min-w-0 overflow-y-auto',
-											sections: ['description'],
+											sections: ['description', 'discussion'],
 										},
 										{
 											id: 'details',
@@ -216,7 +227,8 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 								{
 									id: 'music',
 									title: 'Music',
-									className: 'grid h-full min-h-0 grid-cols-3 xl:grid-cols-5 divide-x divide-gray-300',
+									className:
+										'grid h-full min-h-0 grid-cols-3 xl:grid-cols-5 divide-x divide-gray-300',
 									columns: [
 										{
 											id: 'attachments',
@@ -225,7 +237,8 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 										},
 										{
 											id: 'viewer',
-											className: 'col-span-2 xl:col-span-3 flex min-w-0 min-h-0 flex-col overflow-hidden',
+											className:
+												'col-span-2 xl:col-span-3 flex min-w-0 min-h-0 flex-col overflow-hidden',
 											sections: ['sheet-music'],
 										},
 									],
@@ -240,6 +253,27 @@ const Show = ({ song, attachment_types, status_count, voice_parts_count, setSide
 								title: 'Description',
 								show: true,
 								content: <SongDescription description={song.description} />,
+							},
+							{
+								id: 'discussion',
+								title: 'Discussion',
+								show: true,
+								content: (
+									<>
+										{topicCategories.length > 0 && (
+											<CompactTopicForm
+												fixedAttachable={{ id: song.id, type: 'song', title: song.title }}
+												topicCategories={topicCategories}
+												mentionableSingers={mentionableSingers}
+											/>
+										)}
+										<TopicListResponsive
+											topics={discussionTopics}
+											showAttachable={false}
+											discussionLayout
+										/>
+									</>
+								),
 							},
 							{
 								id: 'details',

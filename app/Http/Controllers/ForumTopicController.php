@@ -15,6 +15,7 @@ use App\Models\Song;
 use App\Models\User;
 use App\Models\VoicePart;
 use App\Services\ForumCategoryAudience;
+use App\Services\ForumTopicList;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,6 +29,10 @@ use Inertia\Response;
 
 class ForumTopicController extends Controller
 {
+    public function __construct(private ForumTopicList $forumTopicList)
+    {
+    }
+
     public function index(Request $request, ?ForumCategory $forumCategory = null): Response
     {
         if ($forumCategory) {
@@ -39,7 +44,7 @@ class ForumTopicController extends Controller
         $user = request()->user();
         $membershipId = $user->membership->id;
         $options = $this->validatedTopicOptions($request);
-        $categories = $this->visibleCategories($user);
+        $categories = $this->forumTopicList->visibleCategories($user);
         $topicCategories = $categories
             ->map(fn(ForumCategory $category): array => [
                 'id' => $category->id,
@@ -70,7 +75,7 @@ class ForumTopicController extends Controller
                 'reactions.membership.user',
             ]), $options['sort'], $options['sortDir'], $options['view'] === 'channels')
             ->get()
-            ->map(fn(ForumTopic $topic): array => $this->topicListItem($topic, $membershipId))
+            ->map(fn(ForumTopic $topic): array => $this->forumTopicList->listItem($topic, $membershipId))
             ->when($options['filter'] === 'unread', fn(Collection $topics): Collection => $topics->where('is_unread', true)->values());
 
         $latestPinnedTopic = in_array($options['view'], ['latest', 'channels'], true)
@@ -98,7 +103,7 @@ class ForumTopicController extends Controller
             'search' => $options['search'],
             'author' => $options['author'] ?? '',
             'selectedAuthor' => $this->selectedTopicAuthor($options['author']),
-            'latestPinnedTopic' => $latestPinnedTopic ? $this->topicListItem($latestPinnedTopic, $membershipId) : null,
+            'latestPinnedTopic' => $latestPinnedTopic ? $this->forumTopicList->listItem($latestPinnedTopic, $membershipId) : null,
             'view' => $options['view'],
             'sort' => $options['sort'],
             'sortDir' => $options['sortDir'],
@@ -113,7 +118,7 @@ class ForumTopicController extends Controller
         $user = request()->user();
         $membershipId = $user->membership->id;
         $options = $this->validatedTopicOptions($request);
-        $categories = $this->visibleCategories($user);
+        $categories = $this->forumTopicList->visibleCategories($user);
         $topics = $this->orderedTopicQuery($this->filterTopicsBySearch($forumCategory->topics()->getQuery(), $options['search'])
             ->when(
                 $options['author'] !== null,
@@ -131,7 +136,7 @@ class ForumTopicController extends Controller
                 'reactions.membership.user',
             ]), $options['sort'], $options['sortDir'])
             ->get()
-            ->map(fn(ForumTopic $topic): array => $this->topicListItem($topic, $membershipId))
+            ->map(fn(ForumTopic $topic): array => $this->forumTopicList->listItem($topic, $membershipId))
             ->when($options['filter'] === 'unread', fn(Collection $topics): Collection => $topics->where('is_unread', true)->values());
 
         return Inertia::render('Forum/Topics/Index', [
@@ -163,14 +168,7 @@ class ForumTopicController extends Controller
     {
         $this->authorize('create', [ForumTopic::class, $forumCategory]);
 
-        $topicCategories = $this->visibleCategories($request->user())
-            ->map(fn(ForumCategory $category): array => [
-                'id' => $category->id,
-                'title' => $category->title,
-                'colour' => $category->colour,
-                'topics_count' => $category->topics_count,
-            ])
-            ->values();
+        $topicCategories = $this->forumTopicList->categoryOptions($request->user());
 
         abort_if($topicCategories->isEmpty(), 403);
 
@@ -181,7 +179,7 @@ class ForumTopicController extends Controller
                 'colour' => $forumCategory->colour,
             ],
             'topicCategories' => $topicCategories,
-            'mentionableSingers' => $this->mentionableSingers($request->user()),
+            'mentionableSingers' => $this->forumTopicList->mentionableSingers($request->user()),
         ]);
     }
 
@@ -189,21 +187,14 @@ class ForumTopicController extends Controller
     {
         $this->authorize('viewAny', ForumTopic::class);
 
-        $topicCategories = $this->visibleCategories($request->user())
-            ->map(fn(ForumCategory $category): array => [
-                'id' => $category->id,
-                'title' => $category->title,
-                'colour' => $category->colour,
-                'topics_count' => $category->topics_count,
-            ])
-            ->values();
+        $topicCategories = $this->forumTopicList->categoryOptions($request->user());
 
         abort_if($topicCategories->isEmpty(), 403);
 
         return Inertia::render('Forum/Topics/Create', [
             'category' => null,
             'topicCategories' => $topicCategories,
-            'mentionableSingers' => $this->mentionableSingers($request->user()),
+            'mentionableSingers' => $this->forumTopicList->mentionableSingers($request->user()),
         ]);
     }
 
@@ -270,7 +261,7 @@ class ForumTopicController extends Controller
                     'can_edit' => $canEditReply,
                     'can_remove' => $canRemoveReply,
                     'can_restore' => $canRestoreReply,
-                    'reactions' => $this->reactionsFor($reply, $user->membership->id),
+                    'reactions' => $this->forumTopicList->reactionsFor($reply, $user->membership->id),
                 ];
             });
 
@@ -283,7 +274,7 @@ class ForumTopicController extends Controller
                 'title' => $topic->title,
                 'body_html' => $topic->body_html,
                 'body' => $canEditTopic ? $topic->body : null,
-                'attachable' => $this->topicAttachableData($topic->attachable),
+                'attachable' => $this->forumTopicList->attachableData($topic->attachable),
                 'author_name' => $topic->authorMembership?->user?->name ?? 'Former member',
                 'author_membership_id' => $topic->authorMembership?->user ? $topic->authorMembership->id : null,
                 'author_avatar_url' => $topic->authorMembership?->user?->avatar_url,
@@ -294,11 +285,11 @@ class ForumTopicController extends Controller
                 'can_edit' => $canEditTopic,
                 'is_following' => $followId !== null,
                 'follow_id' => $followId,
-                'reactions' => $this->reactionsFor($topic, $user->membership->id),
+                'reactions' => $this->forumTopicList->reactionsFor($topic, $user->membership->id),
             ],
             'replies' => $replies,
             'canModerate' => $canModerate,
-            'mentionableSingers' => $this->mentionableSingers($user),
+            'mentionableSingers' => $this->forumTopicList->mentionableSingers($user),
             'canReply' => !$topic->is_locked && !$topic->trashed()
                 && $user->can('create', [ForumReply::class, $topic]),
         ]);
@@ -318,9 +309,9 @@ class ForumTopicController extends Controller
                 'id' => $forumTopic->id,
                 'title' => $forumTopic->title,
                 'body' => $forumTopic->body,
-                'attachable' => $this->topicAttachableData($forumTopic->attachable),
+                'attachable' => $this->forumTopicList->attachableData($forumTopic->attachable),
             ],
-            'mentionableSingers' => $this->mentionableSingers($request->user()),
+            'mentionableSingers' => $this->forumTopicList->mentionableSingers($request->user()),
         ]);
     }
 
@@ -389,19 +380,6 @@ class ForumTopicController extends Controller
         return back()->with(['status' => 'Topic unpinned.']);
     }
 
-
-    /**
-     * @return Collection<int, ForumCategory>
-     */
-    private function visibleCategories(User $user): Collection
-    {
-        return ForumCategory::query()
-            ->visibleTo($user)
-            ->withCount('topics')
-            ->orderBy('title')
-            ->get()
-            ->values();
-    }
 
     /**
      * @return array{attributes: array{title: string, body: string}, attachable: Model|null}
@@ -552,25 +530,6 @@ class ForumTopicController extends Controller
         ));
     }
 
-    /** @return array<int, array{id: int, name: string, avatar_url: string|null}> */
-    private function mentionableSingers(User $user): array
-    {
-        return Membership::query()
-            ->active()
-            ->where('user_id', '!=', $user->id)
-            ->with('user')
-            ->get()
-            ->sortBy(fn(Membership $membership): string => $membership->user?->name ?? '')
-            ->map(fn(Membership $membership): ?array => $membership->user ? [
-                'id' => $membership->id,
-                'name' => $membership->user->name,
-                'avatar_url' => $membership->user->avatar_url,
-            ] : null)
-            ->filter()
-            ->values()
-            ->all();
-    }
-
     private function orderedTopicQuery(
         EloquentBuilder $query,
         string          $sort,
@@ -630,81 +589,4 @@ class ForumTopicController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function topicListItem(ForumTopic $topic, int $membershipId): array
-    {
-        $author = $topic->authorMembership?->user;
-        $latestReplyAuthor = $topic->latestReply?->authorMembership?->user;
-        $read = $topic->reads->first();
-
-        return [
-            'id' => $topic->id,
-            'title' => $topic->title,
-            'attachable' => $this->topicAttachableData($topic->attachable),
-            'body_html' => $topic->body_html,
-            'created_at' => $topic->created_at->toIso8601String(),
-            'category_id' => $topic->category?->id,
-            'category_title' => $topic->category?->title,
-            'category_colour' => $topic->category?->colour,
-            'author_name' => $author?->name ?? 'Former member',
-            'author_membership_id' => $author ? $topic->authorMembership?->id : null,
-            'author_avatar_url' => $author?->avatar_url,
-            'latest_reply' => $topic->latestReply ? [
-                'author_name' => $latestReplyAuthor?->name ?? 'Former member',
-                'author_membership_id' => $latestReplyAuthor ? $topic->latestReply->authorMembership?->id : null,
-                'author_avatar_url' => $latestReplyAuthor?->avatar_url,
-                'created_at' => $topic->latestReply->created_at->toIso8601String(),
-            ] : null,
-            'replies_count' => $topic->replies_count,
-            'is_pinned' => $topic->is_pinned,
-            'is_unread' => $read === null || ($topic->latestReply !== null && $topic->latestReply->id > (int)$read->last_read_reply_id),
-            'reactions' => $this->reactionsFor($topic, $membershipId),
-        ];
-    }
-
-    /** @return array{id: int, type: 'song'|'event', title: string}|null */
-    private function topicAttachableData(?Model $attachable): ?array
-    {
-        if (!($attachable instanceof Song || $attachable instanceof Event)) {
-            return null;
-        }
-
-        return [
-            'id' => $attachable->id,
-            'type' => $attachable instanceof Song ? 'song' : 'event',
-            'title' => $attachable->title,
-        ];
-    }
-
-    /** @return array<int, array{emoji: string, count: int, reacted: bool, reaction_id: int|null, reactors: array<int, array{id: int, name: string, avatar_url: string}>}> */
-    private function reactionsFor(ForumTopic|ForumReply $target, int $membershipId): array
-    {
-        return $target->reactions
-            ->groupBy('emoji')
-            ->map(function (Collection $reactions, string $emoji) use ($membershipId): array {
-                $memberReaction = $reactions->firstWhere('membership_id', $membershipId);
-
-                return [
-                    'emoji' => $emoji,
-                    'count' => $reactions->count(),
-                    'reacted' => $memberReaction !== null,
-                    'reaction_id' => $memberReaction?->id,
-                    'reactors' => $reactions
-                        ->map(function (ForumReaction $reaction): ?array {
-                            $user = $reaction->membership?->user;
-
-                            return $user ? [
-                                'id' => $reaction->membership_id,
-                                'name' => $user->name,
-                                'avatar_url' => $user->avatar_url,
-                            ] : null;
-                        })
-                        ->filter()
-                        ->values()
-                        ->all(),
-                ];
-            })
-            ->values()
-            ->all();
-    }
 }

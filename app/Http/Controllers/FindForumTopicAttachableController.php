@@ -24,17 +24,19 @@ class FindForumTopicAttachableController extends Controller
             Song::class,
             'song',
             ['categories', 'status', 'ensembles'],
+            ['categories:id,title', 'status:id,title'],
             $searchTerm,
         );
         $events = $this->searchByTitle(
             Event::class,
             'event',
             ['type', 'ensembles'],
+            ['type:id,title'],
             $searchTerm,
         );
 
         return Response::json($songs
-            ->concat($events)
+            ->concat($events->all())
             ->sortBy(fn(array $attachable): string => mb_strtolower($attachable['title']))
             ->take(10)
             ->values());
@@ -44,24 +46,43 @@ class FindForumTopicAttachableController extends Controller
      * @param class-string<Song|Event> $modelClass
      * @param 'song'|'event' $type
      * @param list<string> $relationsToSkip
-     * @return Collection<int, array{id: int, type: 'song'|'event', title: string}>
+     * @param list<string> $relationsToLoad
+     * @param string $searchTerm
+     * @return Collection<int, array{id: int, type: 'song'|'event', title: string, status?: string|null, categories?: list<string>, start_date?: string|null, event_type?: string|null}>
      */
     private function searchByTitle(
         string $modelClass,
         string $type,
         array $relationsToSkip,
+        array $relationsToLoad,
         string $searchTerm,
     ): Collection {
         return $modelClass::query()
             ->without($relationsToSkip)
+            ->with($relationsToLoad)
             ->where('title', 'LIKE', $searchTerm)
             ->orderBy('title')
             ->limit(10)
             ->get()
-            ->map(fn(Model $attachable): array => [
-                'id' => (int) $attachable->getKey(),
-                'type' => $type,
-                'title' => (string) $attachable->getAttribute('title'),
-            ]);
+            ->map(function (Model $attachable) use ($type): array {
+                $details = match (true) {
+                    $attachable instanceof Song => [
+                        'status' => $attachable->status?->title,
+                        'categories' => $attachable->categories->pluck('title')->values()->all(),
+                    ],
+                    $attachable instanceof Event => [
+                        'start_date' => $attachable->start_date?->toIso8601String(),
+                        'event_type' => $attachable->type?->title,
+                    ],
+                    default => [],
+                };
+
+                return [
+                    'id' => (int) $attachable->getKey(),
+                    'type' => $type,
+                    'title' => (string) $attachable->getAttribute('title'),
+                    ...$details,
+                ];
+            });
     }
 }

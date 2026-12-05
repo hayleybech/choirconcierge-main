@@ -210,6 +210,7 @@ const RichTextInput = ({
 	ariaLabel,
 	required = false,
 	mentionableSingers = [],
+	compact = false,
 }) => {
 	const [mentionContext, setMentionContext] = useState(null);
 	const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
@@ -283,7 +284,7 @@ const RichTextInput = ({
 				return false;
 			},
 			attributes: {
-				'class': 'prose sm:max-w-none p-4 bg-white focus:outline-none rounded-bl-md rounded-br-md',
+				'class': `prose sm:max-w-none ${compact ? 'p-2' : 'p-4'} bg-white focus:outline-none rounded-bl-md rounded-br-md`,
 				id,
 				'role': 'textbox',
 				'aria-label': ariaLabel,
@@ -315,7 +316,7 @@ const RichTextInput = ({
 	let charsUsed = editor?.getHTML()?.length ?? 0;
 	return (
 		<div className="relative rounded-md border border-gray-300 ring-1 ring-transparent focus-within:ring-purple-500 focus-within:border-purple-500">
-			<RichTextMenu editor={editor} />
+			<RichTextMenu editor={editor} compact={compact} />
 			<EditorContent editor={editor} className="" />
 			{mentionOptions.length > 0 && (
 				<div

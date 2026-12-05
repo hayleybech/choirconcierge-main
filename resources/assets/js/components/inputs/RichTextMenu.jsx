@@ -6,13 +6,13 @@ import {Popover} from '@headlessui/react';
 import TextInput from './TextInput';
 import {useMediaQuery} from "react-responsive";
  
-const RichTextMenu = ({editor}) => {
+const RichTextMenu = ({editor, compact = false}) => {
     if (!editor) {
         return null;
     }
 
     return (
-        <div className="p-2 flex gap-x-3 bg-gray-50 rounded-tl-sm rounded-tr-sm">
+        <div className={`flex bg-gray-50 rounded-tl-sm rounded-tr-sm ${compact ? 'gap-x-2 p-1' : 'gap-x-3 p-2'}`}>
             <PopoverOnMobile label={<Icon icon="heading"/>}>
                 <MenuButton
                     title="Heading Level 1"

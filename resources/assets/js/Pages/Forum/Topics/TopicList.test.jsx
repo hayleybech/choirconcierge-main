@@ -45,6 +45,32 @@ describe('TopicList', () => {
 		expect(authorName.closest('a')?.getAttribute('href')).toBe('/singers.show/10');
 	});
 
+	test('shows an attached event start-date tag on the event title line', () => {
+		render(
+			<TopicList
+				topics={[
+					{
+						id: 1,
+						title: 'Concert discussion',
+						created_at: '2026-10-28T12:00:00Z',
+						attachable: {
+							id: 2,
+							type: 'event',
+							title: 'Winter Concert',
+							start_date: '2026-10-28T12:00:00Z',
+						},
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		const eventTitle = screen.getByText('Winter Concert');
+		const startDate = screen.getByText(/Oct 2026/);
+
+		expect(eventTitle.parentElement.parentElement).toBe(startDate.parentElement);
+	});
+
 	test('shows thread details and reactions in the thread column', () => {
 		render(
 			<TopicList
@@ -163,6 +189,107 @@ describe('TopicList', () => {
 
 		expect(attachableTitle.closest('a')).toBeNull();
 		expect(screen.getByRole('img', { name: 'Event' })).toBeTruthy();
+	});
+
+	test('hides attached item details when displaying discussions for that item', () => {
+		render(
+			<TopicList
+				showAttachable={false}
+				topics={[
+					{
+						id: 1,
+						title: 'Concert discussion',
+						created_at: '2026-10-28T12:00:00Z',
+						replies_count: 0,
+						reactions: [],
+						attachable: { id: 31, type: 'event', title: 'Winter Concert' },
+					},
+				]}
+			/>
+		);
+
+		expect(screen.getByRole('link', { name: 'Concert discussion' })).toBeTruthy();
+		expect(screen.queryByText('Winter Concert')).toBeNull();
+		expect(screen.queryByRole('img', { name: 'Event' })).toBeNull();
+	});
+
+	test('renders embedded discussions without table headings or activity and places metadata below the body', () => {
+		render(
+			<TopicList
+				discussionLayout
+				topics={[
+					{
+						id: 2,
+						title: 'Concert plans',
+						created_at: '2026-10-28T12:00:00Z',
+						author_name: 'Alex Singer',
+						body_html: '<p>We should discuss the concert programme.</p>',
+						replies_count: 2,
+						latest_reply: { author_name: 'Jamie Singer', created_at: '2026-10-29T12:00:00Z' },
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		const body = screen.getByText('We should discuss the concert programme.');
+		const replyCount = screen.getByText('2 replies');
+		const createdDate = screen.getByText('Posted 3 days ago');
+
+		expect(screen.queryByRole('columnheader')).toBeNull();
+		expect(screen.queryByText('Jamie Singer')).toBeNull();
+		expect(body.compareDocumentPosition(replyCount) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(body.compareDocumentPosition(createdDate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	test('offers show more only when an embedded discussion body overflows its preview', async () => {
+		render(
+			<TopicList
+				discussionLayout
+				topics={[
+					{
+						id: 3,
+						title: 'Long post',
+						created_at: '2026-10-28T12:00:00Z',
+						body_html: '<p>A long discussion message.</p>',
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		const body = screen.getByText('A long discussion message.');
+		Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 64 });
+		Object.defineProperty(body, 'clientHeight', { configurable: true, value: 32 });
+		fireEvent(window, new Event('resize'));
+
+		const showMore = await screen.findByRole('button', { name: 'Show more' });
+		fireEvent.click(showMore);
+		expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+	});
+
+	test('does not offer show more when an embedded discussion body fits its preview', async () => {
+		render(
+			<TopicList
+				discussionLayout
+				topics={[
+					{
+						id: 4,
+						title: 'Short post',
+						created_at: '2026-10-28T12:00:00Z',
+						body_html: '<p>A short message.</p>',
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		const body = screen.getByText('A short message.');
+		Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 32 });
+		Object.defineProperty(body, 'clientHeight', { configurable: true, value: 32 });
+		fireEvent(window, new Event('resize'));
+
+		expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
 	});
 
 	test('groups the table rows under their channel headings', () => {

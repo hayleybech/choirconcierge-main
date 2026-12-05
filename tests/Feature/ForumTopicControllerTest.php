@@ -179,6 +179,25 @@ test('topic listings include the body and latest reply activity', function () {
         );
 });
 
+test('topic listings include event start dates with attachment data', function () {
+    $author = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $event = Event::factory()->create([
+        'title' => 'Winter Concert',
+        'start_date' => '2026-10-28 19:30:00',
+    ]);
+    $topic = createForumTopic($category, $author);
+    $topic->attachable()->associate($event);
+    $topic->save();
+
+    $this->actingAs($author->user)
+        ->get(the_tenant_route('forum.topics.index'))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topics.0.attachable.start_date', $event->start_date->toIso8601String())
+        );
+});
+
 test('channel managers can manage channels from the channel page', function () {
     $manager = createForumTopicMember(['forum_categories_manage']);
     $category = ForumCategory::factory()->create([

@@ -36,6 +36,17 @@ vi.mock('../../components/PageTopBar', () => ({
 	PageActionsMenu: ({ children }) => <div>{children}</div>,
 	PageTopNavigation: ({ children }) => <div>{children}</div>,
 }));
+vi.mock('../Forum/Topics/CompactTopicForm', () => ({
+	default: ({ fixedAttachable, topicCategories }) => (
+		<div
+			data-testid="new-thread-form"
+			data-attachable-type={fixedAttachable.type}
+			data-attachable-id={fixedAttachable.id}
+		>
+			{topicCategories.map(category => category.title).join(', ')}
+		</div>
+	),
+}));
 vi.mock('../../components/Prose', () => ({ default: ({ content }) => <div>{content}</div> }));
 vi.mock('../../components/SimplePanel', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../../components/Song/Pdf', () => ({ default: () => null }));
@@ -129,13 +140,37 @@ describe('Songs/Show', () => {
 		expect(screen.getByTestId('learning-status')).toBeTruthy();
 	});
 
-	it('orders mobile tabs as Description, Details, Attachments, and Learning', () => {
+	it('offers a new thread form attached to the song', () => {
+		const props = createProps();
+		props.topicCategories = [{ id: 8, title: 'Announcements' }];
+
+		render(<Show {...props} />);
+
+		const form = screen.getByTestId('new-thread-form');
+		expect(form.getAttribute('data-attachable-type')).toBe('song');
+		expect(form.getAttribute('data-attachable-id')).toBe('1');
+		expect(form.textContent).toContain('Announcements');
+	});
+
+	it('does not offer a new thread form without available channels', () => {
+		render(<Show {...createProps()} topicCategories={[]} />);
+
+		expect(screen.queryByTestId('new-thread-form')).toBeNull();
+	});
+
+	it('orders mobile tabs as Description, Discussion, Details, Attachments, and Learning', () => {
 		useMediaQuery.mockReturnValue(false);
 
 		render(<Show {...createProps()} />);
 
 		const tabs = screen.getAllByRole('tab');
-		expect(tabs.map(tab => tab.textContent)).toEqual(['Description', 'Details', 'Attachments', 'Learning']);
+		expect(tabs.map(tab => tab.textContent)).toEqual([
+			'Description',
+			'Discussion',
+			'Details',
+			'Attachments',
+			'Learning',
+		]);
 
 		fireEvent.click(screen.getByRole('tab', { name: 'Description' }));
 		expect(screen.getByRole('tabpanel').textContent).toContain('Song description');

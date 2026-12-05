@@ -17,7 +17,6 @@ import Button from '../../components/inputs/ButtonV2';
 import AppHead from '../../components/AppHead';
 import DateTag from '../../components/DateTag';
 import EventTypeBadge from '../../components/EventTypeBadge';
-import GoogleMap from '../../components/GoogleMap';
 import RsvpSummary from '../../components/Event/RsvpSummary';
 import AttendanceSummary from '../../components/Event/AttendanceSummary';
 import { usePage } from '@inertiajs/react';
@@ -36,15 +35,20 @@ import SelfCheckInDialog from '../../components/Event/SelfCheckInDialog';
 import Badge from '../../components/Badge';
 import { DetailList, DetailListItem } from '../Singers/components/DetailList';
 import RsvpTag from '../../components/Event/RsvpTag';
+import TopicListResponsive from '../Forum/Topics/TopicListResponsive';
+import CompactTopicForm from '../Forum/Topics/CompactTopicForm';
 
 const Show = ({
 	event,
+	discussionTopics = [],
 	rsvpCount,
 	voicePartsRsvpCount,
 	attendanceCount,
 	voicePartsAttendanceCount,
 	addToCalendarLinks,
 	individualCheckInUrl,
+	topicCategories = [],
+	mentionableSingers = [],
 	setSidebarOpen,
 }) => {
 	const [deleteDialogIsOpen, setDeleteDialogIsOpen] = useState(false);
@@ -211,7 +215,7 @@ const Show = ({
 								{
 									id: 'description',
 									className: 'min-w-0 overflow-y-auto col-span-3',
-									sections: ['description'],
+									sections: ['description', 'discussion'],
 								},
 								{
 									id: 'details',
@@ -234,6 +238,27 @@ const Show = ({
 						title: 'Description',
 						show: true,
 						content: <EventDescription event={event} />,
+					},
+					{
+						id: 'discussion',
+						title: 'Discussion',
+						show: true,
+						content: (
+							<>
+								{topicCategories.length > 0 && (
+									<CompactTopicForm
+										fixedAttachable={{ id: event.id, type: 'event', title: event.title }}
+										topicCategories={topicCategories}
+										mentionableSingers={mentionableSingers}
+									/>
+								)}
+								<TopicListResponsive
+									topics={discussionTopics}
+									showAttachable={false}
+									discussionLayout
+								/>
+							</>
+						),
 					},
 					{
 						id: 'details',

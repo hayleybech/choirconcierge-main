@@ -37,10 +37,11 @@ vi.mock('../../../components/inputs/ButtonV2', async () => {
 vi.mock('../../../components/inputs/RichTextInput', async () => {
 	const React = await vi.importActual('react');
 	return {
-		default: ({ mentionableSingers = [], id, ariaLabel }) =>
+		default: ({ mentionableSingers = [], id, ariaLabel, compact = false }) =>
 			React.createElement('div', {
 				'data-testid': 'rich-text-input',
 				'data-mentionable-singers': mentionableSingers.map(singer => singer.id).join(','),
+				'data-compact': compact,
 				id,
 				'aria-label': ariaLabel,
 			}),

@@ -18,7 +18,7 @@ const attachableTypes = {
 	},
 };
 
-const TopicAttachable = ({ attachable, linked = false, className = '' }) => {
+const TopicAttachable = ({ attachable, linked = false, className = '', iconClassName = '' }) => {
 	const { route } = useRoute();
 
 	if (!attachable) {
@@ -34,7 +34,7 @@ const TopicAttachable = ({ attachable, linked = false, className = '' }) => {
 	const content = (
 		<>
 			<span role="img" aria-label={type.label}>
-				<Icon icon={type.icon} className="shrink-0" />
+				<Icon icon={type.icon} className={`shrink-0 ${iconClassName}`} />
 			</span>
 			<span>{attachable.title}</span>
 		</>

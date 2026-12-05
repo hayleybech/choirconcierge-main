@@ -4,6 +4,8 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\SingerStatus;
 use App\Models\Ensemble;
+use App\Models\ForumCategory;
+use App\Models\ForumTopic;
 use App\Models\Role;
 use App\Models\Membership;
 use App\Models\Song;
@@ -147,6 +149,38 @@ class SongControllerTest extends TestCase
                 ->has('attachment_types')
                 ->has('status_count')
                 ->has('voice_parts_count')
+            );
+    }
+
+    public function test_show_includes_discussions_attached_to_the_song(): void
+    {
+        $user = $this->createUserWithRole('Music Team');
+        $song = Song::factory()->create();
+        $category = ForumCategory::factory()->create();
+        $topic = ForumTopic::factory()->create([
+            'forum_category_id' => $category->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $topic->attachable()->associate($song);
+        $topic->save();
+
+        $otherSong = Song::factory()->create();
+        $unrelatedTopic = ForumTopic::factory()->create([
+            'forum_category_id' => $category->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $unrelatedTopic->attachable()->associate($otherSong);
+        $unrelatedTopic->save();
+
+        $this->actingAs($user)
+            ->get(the_tenant_route('songs.show', [$song]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Songs/Show')
+                ->has('discussionTopics', 1)
+                ->where('discussionTopics.0.id', $topic->id)
+                ->where('topicCategories.0.id', $category->id)
+                ->where('topicCategories.0.title', $category->title)
             );
     }
 

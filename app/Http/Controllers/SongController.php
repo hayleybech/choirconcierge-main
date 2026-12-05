@@ -14,6 +14,7 @@ use App\Models\VoicePart;
 use App\Notifications\SongPublished;
 use App\Notifications\SongUpdated;
 use App\Notifications\SongUploaded;
+use App\Services\ForumTopicList;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class SongController extends Controller
 {
-    public function __construct()
+    public function __construct(private ForumTopicList $forumTopicList)
     {
         $this->authorizeResource(Song::class);
     }
@@ -92,6 +93,8 @@ class SongController extends Controller
 
     public function show(Song $song): InertiaResponse
     {
+        $user = auth()->user();
+        $topicCategories = $this->forumTopicList->categoryOptions($user);
         $assessment_ready_count = $song->members()->active()->wherePivot('status', 'assessment-ready')->count();
         $performance_ready_count = $song->members()->active()->wherePivot('status', 'performance-ready')->count();
 
@@ -124,6 +127,11 @@ class SongController extends Controller
 
         return Inertia::render('Songs/Show', [
             'song' => $song,
+            'discussionTopics' => $this->forumTopicList->attachedTo($song, $user),
+            'topicCategories' => $topicCategories,
+            'mentionableSingers' => $topicCategories->isNotEmpty()
+                ? $this->forumTopicList->mentionableSingers($user)
+                : [],
             'attachment_types' => $song->attachments->mapToGroups(function ($attachment) {
                 return [$attachment->type => $attachment];
             })->sortBy(function ($attachments, $type) {

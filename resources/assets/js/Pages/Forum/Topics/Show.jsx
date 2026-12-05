@@ -201,11 +201,14 @@ const Show = ({ category, topic, replies, canModerate, canReply, mentionableSing
 										</>
 									)}
 									{topic.attachable && (
-										<TopicAttachable
-											attachable={topic.attachable}
-											linked
-											className="text-purple-700 hover:text-purple-900"
-										/>
+										<>
+											<span aria-hidden="true">·</span>
+											<TopicAttachable
+												attachable={topic.attachable}
+												linked
+												className="text-purple-700 hover:text-purple-900"
+											/>
+										</>
 									)}
 								</div>
 								<span aria-hidden="true">·</span>

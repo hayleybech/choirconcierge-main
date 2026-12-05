@@ -67,6 +67,17 @@ vi.mock('../../components/PageTopBar', () => ({
 	PageActionsMenu: ({ children }) => <div>{children}</div>,
 	PageTopNavigation: ({ children }) => <div>{children}</div>,
 }));
+vi.mock('../Forum/Topics/CompactTopicForm', () => ({
+	default: ({ fixedAttachable, topicCategories }) => (
+		<div
+			data-testid="new-thread-form"
+			data-attachable-type={fixedAttachable.type}
+			data-attachable-id={fixedAttachable.id}
+		>
+			{topicCategories.map(category => category.title).join(', ')}
+		</div>
+	),
+}));
 vi.mock('../../components/Prose', () => ({ default: ({ content }) => <div>{content}</div> }));
 vi.mock('../../components/SimplePanel', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../../components/inputs/ButtonV2', () => ({
@@ -143,6 +154,24 @@ describe('Events/Show', () => {
 		expect(screen.queryByRole('link', { name: 'Open in Maps' })).toBeNull();
 	});
 
+	it('offers a new thread form attached to the event', () => {
+		const props = createProps();
+		props.topicCategories = [{ id: 8, title: 'Announcements' }];
+
+		render(<Show {...props} />);
+
+		const form = screen.getByTestId('new-thread-form');
+		expect(form.getAttribute('data-attachable-type')).toBe('event');
+		expect(form.getAttribute('data-attachable-id')).toBe('1');
+		expect(form.textContent).toContain('Announcements');
+	});
+
+	it('does not offer a new thread form without available channels', () => {
+		render(<Show {...createProps()} topicCategories={[]} />);
+
+		expect(screen.queryByTestId('new-thread-form')).toBeNull();
+	});
+
 	it('shows RSVP and attendance as summary siblings of details on desktop', () => {
 		usePage.mockReturnValue({
 			props: { tenant: { timezone_label: 'UTC' }, can: { list_attendances: true, create_attendance: true } },
@@ -207,7 +236,12 @@ describe('Events/Show', () => {
 
 		render(<Show {...createProps()} />);
 
-		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Description', 'Details', 'Schedule']);
+		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+			'Description',
+			'Discussion',
+			'Details',
+			'Schedule',
+		]);
 
 		fireEvent.click(screen.getByRole('tab', { name: 'Description' }));
 		expect(screen.getByRole('tabpanel').textContent).toContain('Event description');
@@ -244,6 +278,7 @@ describe('Events/Show', () => {
 
 		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
 			'Description',
+			'Discussion',
 			'Details',
 			'Schedule',
 			'Attendance',

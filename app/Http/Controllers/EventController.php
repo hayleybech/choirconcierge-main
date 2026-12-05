@@ -11,6 +11,7 @@ use App\Models\EventType;
 use App\Models\Membership;
 use App\Notifications\EventCreated;
 use App\Notifications\EventUpdated;
+use App\Services\ForumTopicList;
 use App\Services\UpdateSingleEventStrategy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,7 +28,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class EventController extends Controller
 {
-    public function __construct()
+    public function __construct(private ForumTopicList $forumTopicList)
     {
         $this->authorizeResource(Event::class);
     }
@@ -84,6 +85,9 @@ class EventController extends Controller
 
     public function show(Event $event): Response
     {
+        $user = auth()->user();
+        $topicCategories = $this->forumTopicList->categoryOptions($user);
+
         $event->load(['repeat_parent:id,call_time', 'my_attendance', 'my_rsvp', 'activities' => fn($query) => $query->orderBy('order'), 'activities.song'])
             ->append(['in_future', 'is_repeat_parent', 'parent_in_past']);
 
@@ -94,6 +98,11 @@ class EventController extends Controller
 
         return Inertia::render('Events/Show', [
             'event' => $event,
+            'discussionTopics' => $this->forumTopicList->attachedTo($event, $user),
+            'topicCategories' => $topicCategories,
+            'mentionableSingers' => $topicCategories->isNotEmpty()
+                ? $this->forumTopicList->mentionableSingers($user)
+                : [],
             'individualCheckInUrl' => $this->getCheckInUrl($event),
             'rsvpCount' => [
                 'yes' => $event->singers_rsvp_response('yes')->count(),

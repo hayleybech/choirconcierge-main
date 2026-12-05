@@ -111,4 +111,79 @@ describe('TopicListMobile', () => {
 		expect(attachableTitle.closest('a')).toBeNull();
 		expect(screen.getByRole('img', { name: 'Song' })).toBeTruthy();
 	});
+
+	it('shows an attached event start-date tag on the event title line', () => {
+		render(
+			<TopicListMobile
+				topics={[
+					{
+						id: 1,
+						title: 'Concert discussion',
+						created_at: '2026-10-28T12:00:00Z',
+						replies_count: 0,
+						reactions: [],
+						attachable: {
+							id: 2,
+							type: 'event',
+							title: 'Winter Concert',
+							start_date: '2026-10-28T12:00:00Z',
+						},
+					},
+				]}
+			/>
+		);
+
+		const eventTitle = screen.getByText('Winter Concert');
+		const startDate = screen.getByText(/Oct 2026/);
+
+		expect(eventTitle.parentElement.parentElement).toBe(startDate.parentElement);
+	});
+
+	it('hides attached item details when displaying discussions for that item', () => {
+		render(
+			<TopicListMobile
+				showAttachable={false}
+				topics={[
+					{
+						id: 1,
+						title: 'Song discussion',
+						created_at: '2026-10-28T12:00:00Z',
+						replies_count: 0,
+						reactions: [],
+						attachable: { id: 9, type: 'song', title: 'Autumn Leaves' },
+					},
+				]}
+			/>
+		);
+
+		expect(screen.getByRole('link', { name: /Song discussion/ })).toBeTruthy();
+		expect(screen.queryByText('Autumn Leaves')).toBeNull();
+		expect(screen.queryByRole('img', { name: 'Song' })).toBeNull();
+	});
+
+	it('keeps the show more control outside the discussion link', async () => {
+		render(
+			<TopicListMobile
+				discussionLayout
+				topics={[
+					{
+						id: 2,
+						title: 'Song discussion',
+						body_html: 'A long discussion message.',
+						created_at: '2026-10-28T12:00:00Z',
+						replies_count: 0,
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		const body = screen.getByText('A long discussion message.');
+		Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 64 });
+		Object.defineProperty(body, 'clientHeight', { configurable: true, value: 32 });
+		fireEvent(window, new Event('resize'));
+
+		const showMore = await screen.findByRole('button', { name: 'Show more' });
+		expect(showMore.closest('a')).toBeNull();
+	});
 });
