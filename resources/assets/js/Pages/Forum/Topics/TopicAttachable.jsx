@@ -3,6 +3,21 @@ import { Link } from '@inertiajs/react';
 import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 
+const attachableTypes = {
+	song: {
+		icon: 'music',
+		label: 'Song',
+		routeName: 'songs.show',
+		routeParameter: 'song',
+	},
+	event: {
+		icon: 'calendar',
+		label: 'Event',
+		routeName: 'events.show',
+		routeParameter: 'event',
+	},
+};
+
 const TopicAttachable = ({ attachable, linked = false, className = '' }) => {
 	const { route } = useRoute();
 
@@ -10,11 +25,16 @@ const TopicAttachable = ({ attachable, linked = false, className = '' }) => {
 		return null;
 	}
 
-	const icon = attachable.type === 'song' ? 'music' : 'calendar';
+	const type = attachableTypes[attachable.type];
+
+	if (!type) {
+		return null;
+	}
+
 	const content = (
 		<>
-			<span role="img" aria-label={attachable.type === 'song' ? 'Song' : 'Event'}>
-				<Icon icon={icon} className="shrink-0" />
+			<span role="img" aria-label={type.label}>
+				<Icon icon={type.icon} className="shrink-0" />
 			</span>
 			<span>{attachable.title}</span>
 		</>
@@ -25,10 +45,7 @@ const TopicAttachable = ({ attachable, linked = false, className = '' }) => {
 		return <span className={wrapperClassName}>{content}</span>;
 	}
 
-	const href =
-		attachable.type === 'song'
-			? route('songs.show', { song: attachable.id })
-			: route('events.show', { event: attachable.id });
+	const href = route(type.routeName, { [type.routeParameter]: attachable.id });
 
 	return (
 		<Link href={href} className={wrapperClassName}>
