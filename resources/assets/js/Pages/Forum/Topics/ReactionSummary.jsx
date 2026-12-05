@@ -63,7 +63,7 @@ const ReactionSummary = ({ reactions = [], onReaction, compact = false }) => {
 								<Button
 									type="button"
 									intent={reaction?.reacted ? 'selected' : 'secondary'}
-									weight="outline"
+									weight={reaction?.reacted ? 'outline' : 'clear'}
 									size={compact ? 'xs' : 'sm'}
 									className={reactionButtonClassName}
 									aria-pressed={Boolean(reaction?.reacted)}

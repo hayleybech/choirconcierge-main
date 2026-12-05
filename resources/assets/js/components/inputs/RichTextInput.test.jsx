@@ -41,6 +41,12 @@ it('loads saved rich text into the editor when editing', async () => {
 	expect(await screen.findByText('Previously saved thread text')).toBeTruthy();
 });
 
+it('does not render nested buttons in the toolbar', () => {
+	const { container } = render(<RichTextInput value="" updateFn={vi.fn()} ariaLabel="Message" />);
+
+	expect(container.querySelector('button button')).toBeNull();
+});
+
 it('inserts a markdown image from the shared toolbar', async () => {
 	const user = userEvent.setup();
 	const updateFn = vi.fn();

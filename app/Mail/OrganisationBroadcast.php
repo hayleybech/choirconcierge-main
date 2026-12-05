@@ -6,6 +6,7 @@ use App\Enums\EmailCategory;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\EmailPreferenceLinks;
+use App\Services\ForumBodyRenderer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -62,7 +63,7 @@ class OrganisationBroadcast extends Mailable implements Loggable
         $emailPreferenceLinks = app(EmailPreferenceLinks::class)->make($this->recipient, EmailCategory::COMMUNICATIONS);
 
         return $this->markdown('emails.broadcast', [
-            'body' => $this->body,
+            'renderedBody' => ForumBodyRenderer::render($this->body),
             'emailPreferenceLinks' => $emailPreferenceLinks,
         ]);
     }

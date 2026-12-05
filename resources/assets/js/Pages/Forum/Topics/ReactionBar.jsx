@@ -26,7 +26,7 @@ const ReactionBar = ({ targetType, targetId, reactions }) => {
 	};
 
 	return (
-		<>
+		<div className="flex items-center gap-1">
 			<ReactionSummary reactions={reactions} onReaction={toggleReaction} compact />
 			<Popover className="relative">
 				{({ open }) => (
@@ -37,7 +37,7 @@ const ReactionBar = ({ targetType, targetId, reactions }) => {
 							aria-label="React"
 							size="xs"
 							intent="secondary"
-							weight="outline"
+							weight="clear"
 							className={reactionButtonClassName}
 						>
 							<Icon icon="smile" type="regular" className="text-base" />
@@ -73,7 +73,7 @@ const ReactionBar = ({ targetType, targetId, reactions }) => {
 					</>
 				)}
 			</Popover>
-		</>
+		</div>
 	);
 };
 

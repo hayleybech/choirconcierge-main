@@ -256,7 +256,14 @@ const LinkPopover = props => {
 
     return (
         <Popover className="relative">
-            <Popover.Button as={MenuButton} title="Link" ref={buttonRef}>
+            <Popover.Button
+                as={ButtonV2}
+                intent="secondary"
+                weight="clear"
+                size="md"
+                title="Link"
+                ref={buttonRef}
+            >
                 <Icon icon="link" type="regular"/>
             </Popover.Button>
             <Popover.Panel as={PopoverPanel} className="w-52">
