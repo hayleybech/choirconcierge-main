@@ -113,7 +113,7 @@ const TopicForm = ({ topicCategories = [], category, topic, mentionableSingers =
 						{errors.title && <Error>{errors.title}</Error>}
 					</div>
 					<div className="sm:col-span-6">
-						<Label label="Attach Song/Event" forInput="attachable" />
+						<Label label="Attach Song/Event (Optional)" forInput="attachable" />
 						<TopicAttachableSelect
 							defaultValue={topic?.attachable}
 							updateFn={option => {

@@ -310,7 +310,7 @@ const FilterFieldRenderer = ({
 									onChange(getNextChoiceValue(multiple, selectedValues, option, checked));
 								}
 							}}
-							className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+							className={`border-gray-300 text-purple-600 focus:ring-purple-500 ${multiple ? 'rounded' : 'rounded-full'}`}
 						/>
 						{renderFilterOption(filter, option, optionCompact)}
 					</label>

@@ -132,7 +132,7 @@ const TopicListMobile = ({
 					return (
 						<TableMobileListItem
 							key={topic.id}
-							className={topic.is_pinned ? 'bg-purple-50' : topic.is_unread ? '' : 'bg-white'}
+							className={topic.is_pinned ? 'border-l-2 border-l-purple-500' : 'border-l-2 bg-white'}
 						>
 							<TableMobileLink url={route('forum.topics.show', { forum_topic: topic.id })}>
 								{topicContent}

@@ -27,7 +27,7 @@ const AttachedTopicList = ({ topics = [] }) => {
 	}
 
 	return (
-		<div className="mb-20">
+		<div className="mb-20 pb-1">
 			<TableMobile>
 				{topics.map(topic => {
 					const topicContent = (
@@ -99,8 +99,8 @@ const AttachedTopicList = ({ topics = [] }) => {
 					return (
 						<TableMobileListItem
 							key={topic.id}
-							className={`my-4 mx-6 ${
-								topic.is_pinned ? 'bg-purple-50' : topic.is_unread ? '' : 'bg-white'
+							className={`my-4 mx-6 border-l-2 bg-white ${
+								topic.is_pinned ? 'border-purple-500' : topic.is_unread ? '' : ''
 							}`}
 						>
 							<div className="min-w-0 px-4 py-4 sm:px-6">{topicContent}</div>

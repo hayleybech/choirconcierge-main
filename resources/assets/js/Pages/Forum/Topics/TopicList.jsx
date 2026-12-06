@@ -88,19 +88,18 @@ const TopicList = ({
 						  ]
 						: []),
 					...groupTopics.map(topic => (
-						<tr key={topic.id} className={topic.is_pinned ? 'bg-purple-100' : 'bg-white'}>
-							<TableCell className="min-w-0 whitespace-normal">
-								<div className="min-w-0 w-full">
+						<tr key={topic.id} className={topic.is_pinned ? 'border-l-3 border-l-purple-500' : 'border-l-3 bg-white'}>
+							<TableCell className="min-w-0 whitespace-normal relative">
+								<div className="min-w-0 w-full pl-2">
 									<div className="min-w-0 w-full">
 										{topic.is_pinned && (
-											<div className="mb-1">
+											<div className="absolute left-1.5 top-1/2 -translate-y-1/2">
 												<span
 													role="img"
 													aria-label="Pinned thread"
-													className="inline-flex items-center gap-1 text-xs font-medium text-purple-700"
+													className="inline-flex items-center gap-1 text-sm font-medium text-purple-500"
 												>
 													<Icon icon="thumbtack" />
-													<span>Pinned</span>
 												</span>
 											</div>
 										)}

@@ -81,7 +81,7 @@ const ForumFilters = ({
 			],
 			renderOption: option => (
 				<span className="inline-flex items-center gap-2">
-					<Icon icon={option.icon} className={option.id === 'unread' ? 'text-purple-600' : 'text-gray-500'} />
+					<Icon icon={option.icon} className="text-gray-500" />
 					{option.name}
 				</span>
 			),
