@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import TenantLayout from '../../Layouts/TenantLayout';
 import { PageHeader, PageHeaderContent, PageHeaderTitle, PageHeaderTitleRow } from '../../components/PageHeader/PageHeader';
 import PageTopBar, { PageTopNavigation } from '../../components/PageTopBar';
+import ScrollableTabList from '../../components/ScrollableTabList';
 import { useForm } from '@inertiajs/react';
 import Label from '../../components/inputs/Label';
 import TextInput from '../../components/inputs/TextInput';
@@ -49,8 +50,10 @@ const Edit = ({ organisation, centralDomain, timezones, setSidebarOpen }) => {
 			</PageHeader>
 
 			<FormWrapper>
-				<nav
-					className="mb-6 flex w-full border-b border-gray-200"
+				<ScrollableTabList
+					as="nav"
+					id="organisation-settings-tabs"
+					className="mb-6 flex w-full flex-nowrap border-b border-gray-200"
 					aria-label="Organisation settings tabs"
 					role="tablist"
 				>
@@ -61,7 +64,7 @@ const Edit = ({ organisation, centralDomain, timezones, setSidebarOpen }) => {
 							role="tab"
 							id={`organisation-settings-tab-${tab}`}
 							aria-controls={`organisation-settings-panel-${tab}`}
-							className={`flex-1 cursor-pointer border-b-2 px-3 py-3 text-sm font-medium ${
+							className={`flex-1 min-w-max cursor-pointer whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${
 								activeTab === tab
 									? 'border-purple-600 text-purple-600'
 									: 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
@@ -72,7 +75,7 @@ const Edit = ({ organisation, centralDomain, timezones, setSidebarOpen }) => {
 							{label}
 						</button>
 					))}
-				</nav>
+				</ScrollableTabList>
 
 				<div
 					role="tabpanel"
