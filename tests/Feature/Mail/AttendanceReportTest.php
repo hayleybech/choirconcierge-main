@@ -12,12 +12,11 @@ use Tests\TestCase;
 
 class AttendanceReportTest extends TestCase
 {
-    /** @test */
-    public function it_groups_absent_singers_by_voice_part()
+    public function test_it_groups_absent_singers_by_voice_part(): void
     {
         $event = Event::factory()->create([
             'title' => 'Rehearsal',
-            'start_date' => now()->toDateTimeString(),
+            'start_date' => now()->addDay()->toDateTimeString(),
         ]);
 
         $soprano = VoicePart::factory()->create(['title' => 'Soprano']);
@@ -83,11 +82,61 @@ class AttendanceReportTest extends TestCase
         $this->assertStringContainsString('Sick', $html);
         $this->assertStringContainsString('Work', $html);
         $this->assertStringContainsString('Late (Deemed Absent)', $html);
-        $this->assertStringContainsString('Late (Deemed Absent)</span>: 1', $html);
+        $summary = preg_replace('/\s+/', ' ', strip_tags($html)) ?? '';
+        $this->assertStringContainsString('Very Late (subset of Absent): 1', $summary);
 
         // Verify order: Alto before Soprano (alphabetical)
         $sopranoPos = strpos($html, 'Soprano');
         $altoPos = strpos($html, 'Alto');
         $this->assertLessThan($sopranoPos, $altoPos, 'Alto should appear before Soprano alphabetically');
+    }
+
+    public function test_it_renders_overall_attendance_totals_with_subset_counts(): void
+    {
+        $event = Event::factory()->create([
+            'title' => 'Rehearsal',
+            'start_date' => now()->addDay()->toDateTimeString(),
+        ]);
+
+        $ensemble = $event->ensembles()->first() ?: \App\Models\Ensemble::factory()->create();
+        if (! $event->ensembles->contains($ensemble)) {
+            $event->ensembles()->attach($ensemble);
+        }
+
+        $voicePart = VoicePart::factory()->create(['title' => 'Soprano']);
+
+        collect([
+            ['response' => 'present', 'absent_reason' => null],
+            ['response' => 'late', 'absent_reason' => null],
+            ['response' => 'absent', 'absent_reason' => 'Sick'],
+            ['response' => 'absent', 'absent_reason' => null],
+            ['response' => 'late_deemed_absent', 'absent_reason' => 'No response'],
+        ])->each(function (array $attendance) use ($event, $ensemble, $voicePart): void {
+            $membership = Membership::factory()->create();
+
+            Enrolment::factory()->create([
+                'membership_id' => $membership->id,
+                'voice_part_id' => $voicePart->id,
+                'ensemble_id' => $ensemble->id,
+            ]);
+
+            Attendance::factory()->create([
+                'event_id' => $event->id,
+                'membership_id' => $membership->id,
+                'response' => $attendance['response'],
+                'absent_reason' => $attendance['absent_reason'],
+            ]);
+        });
+
+        $html = (new AttendanceReport($event))->render();
+        $summary = preg_replace('/\s+/', ' ', strip_tags($html)) ?? '';
+
+        $this->assertStringContainsString('Present (includes Late): 2', $summary);
+        $this->assertStringContainsString('Late (subset of Present): 1', $summary);
+        $this->assertStringContainsString('Absent (includes Very Late): 3', $summary);
+        $this->assertStringContainsString('Very Late (subset of Absent): 1', $summary);
+        $this->assertStringContainsString('Apologies (with a reason; subset of Absent, not an additional status): 2', $summary);
+        $this->assertStringContainsString('Sick', $html);
+        $this->assertStringContainsString('No response', $html);
     }
 }

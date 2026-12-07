@@ -107,6 +107,25 @@ class AttendanceReport extends Mailable
             return $voiceParts->sortKeys(SORT_NATURAL | SORT_FLAG_CASE);
         });
 
+        $lateCount = $this->event->singers_attendance('late')->count();
+        $veryLateCount = $this->event->singers_attendance('late_deemed_absent')->count();
+        $apologiesCount = $this->event->considered_memberships()
+            ->whereHas('attendances', function (Builder $query) {
+                $query->where('event_id', $this->event->id)
+                    ->whereIn('response', ['absent', 'late_deemed_absent'])
+                    ->whereNotNull('absent_reason')
+                    ->where('absent_reason', '!=', '');
+            })
+            ->count();
+
+        $attendanceSummary = [
+            'present' => $this->event->singers_attendance('present')->count() + $lateCount,
+            'late' => $lateCount,
+            'absent' => $this->event->singers_attendance('absent')->count() + $veryLateCount,
+            'very_late' => $veryLateCount,
+            'apologies' => $apologiesCount,
+        ];
+
         $emailPreferenceLinks = $this->recipient !== null
             ? app(EmailPreferenceLinks::class)->make($this->recipient, EmailCategory::ATTENDANCE_REPORTS)
             : null;
@@ -116,6 +135,7 @@ class AttendanceReport extends Mailable
             with: [
                 'url' => route('events.attendances.index', ['event' => $this->event, 'tenant' => $this->event->tenant->id]),
                 'absent_singers' => $grouped,
+                'attendance_summary' => $attendanceSummary,
                 'show_ensembles' => $this->event->ensembles->count() > 1,
                 'emailPreferenceLinks' => $emailPreferenceLinks,
             ],
