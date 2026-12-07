@@ -7,9 +7,20 @@ const useLongPress = (onLongPress, onClick, { delay = 500, shouldPreventDefault 
 	const isLongPressActive = useRef(false);
 	const hasMoved = useRef(false);
 	const startPos = useRef({ x: 0, y: 0 });
+	const suppressNextClick = useRef(false);
+	const clickSuppressionTimeout = useRef();
+	const preventDefault = useCallback(event => {
+		if (!event.cancelable || !isLongPressActive.current) {
+			return;
+		}
+		event.preventDefault();
+	}, []);
 
 	const start = useCallback(
 		event => {
+			suppressNextClick.current = false;
+			clearTimeout(clickSuppressionTimeout.current);
+
 			if (event.type === 'touchstart') {
 				isTouch.current = true;
 				if (event.touches && event.touches[0]) {
@@ -32,37 +43,45 @@ const useLongPress = (onLongPress, onClick, { delay = 500, shouldPreventDefault 
 			hasMoved.current = false;
 			isLongPressActive.current = false;
 			timeout.current = setTimeout(() => {
-				onLongPress(event);
 				isLongPressActive.current = true;
+				suppressNextClick.current = true;
+				onLongPress(event);
 				timeout.current = null;
 			}, delay);
 		},
 		[onLongPress, delay, shouldPreventDefault]
 	);
 
-	const move = useCallback(
-		event => {
-			if (!timeout.current) {
-				return;
-			}
+	const move = useCallback(event => {
+		if (!timeout.current) {
+			return;
+		}
 
-			const x = event.type === 'touchmove' ? (event.touches && event.touches[0] ? event.touches[0].clientX : 0) : event.clientX;
-			const y = event.type === 'touchmove' ? (event.touches && event.touches[0] ? event.touches[0].clientY : 0) : event.clientY;
+		const x =
+			event.type === 'touchmove'
+				? event.touches && event.touches[0]
+					? event.touches[0].clientX
+					: 0
+				: event.clientX;
+		const y =
+			event.type === 'touchmove'
+				? event.touches && event.touches[0]
+					? event.touches[0].clientY
+					: 0
+				: event.clientY;
 
-			if (event.type === 'touchmove' && (!event.touches || !event.touches[0])) {
-				return;
-			}
+		if (event.type === 'touchmove' && (!event.touches || !event.touches[0])) {
+			return;
+		}
 
-			const distance = Math.sqrt(Math.pow(x - startPos.current.x, 2) + Math.pow(y - startPos.current.y, 2));
+		const distance = Math.sqrt(Math.pow(x - startPos.current.x, 2) + Math.pow(y - startPos.current.y, 2));
 
-			if (distance > 10) {
-				hasMoved.current = true;
-				clearTimeout(timeout.current);
-				timeout.current = null;
-			}
-		},
-		[]
-	);
+		if (distance > 10) {
+			hasMoved.current = true;
+			clearTimeout(timeout.current);
+			timeout.current = null;
+		}
+	}, []);
 
 	const clear = useCallback(
 		(event, shouldTriggerClick = true) => {
@@ -75,6 +94,13 @@ const useLongPress = (onLongPress, onClick, { delay = 500, shouldPreventDefault 
 				onClick(event);
 			}
 
+			if (isLongPressActive.current) {
+				clickSuppressionTimeout.current = setTimeout(() => {
+					suppressNextClick.current = false;
+					clickSuppressionTimeout.current = null;
+				}, 0);
+			}
+
 			hasMoved.current = false;
 
 			if (shouldPreventDefault && target.current) {
@@ -83,6 +109,23 @@ const useLongPress = (onLongPress, onClick, { delay = 500, shouldPreventDefault 
 			}
 		},
 		[onClick, shouldPreventDefault]
+	);
+
+	const handleSuppressedClick = useCallback(
+		event => {
+			if (!shouldPreventDefault || !suppressNextClick.current) {
+				return false;
+			}
+
+			suppressNextClick.current = false;
+			clearTimeout(clickSuppressionTimeout.current);
+			clickSuppressionTimeout.current = null;
+			event.preventDefault();
+			event.stopPropagation();
+
+			return true;
+		},
+		[shouldPreventDefault]
 	);
 
 	const onMouseDown = useCallback(
@@ -119,13 +162,6 @@ const useLongPress = (onLongPress, onClick, { delay = 500, shouldPreventDefault 
 		}
 	}, []);
 
-	const preventDefault = event => {
-		if (!event.cancelable || !isLongPressActive.current) {
-			return;
-		}
-		event.preventDefault();
-	};
-
 	return {
 		onMouseDown,
 		onMouseMove,
@@ -135,6 +171,7 @@ const useLongPress = (onLongPress, onClick, { delay = 500, shouldPreventDefault 
 		onMouseLeave,
 		onTouchEnd,
 		onContextMenu,
+		onClick: handleSuppressedClick,
 	};
 };
 
