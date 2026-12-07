@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\CustomSorts\SongStatusSort;
 use App\Enums\SingerStatus;
+use App\Features\ForumFeature;
 use App\Http\Requests\SongRequest;
 use App\Models\Ensemble;
 use App\Models\Membership;
@@ -94,7 +95,8 @@ class SongController extends Controller
     public function show(Song $song): InertiaResponse
     {
         $user = auth()->user();
-        $topicCategories = $this->forumTopicList->categoryOptions($user);
+        $forumEnabled = ForumFeature::tenantEnabled(tenant());
+        $topicCategories = $forumEnabled ? $this->forumTopicList->categoryOptions($user) : collect();
         $assessment_ready_count = $song->members()->active()->wherePivot('status', 'assessment-ready')->count();
         $performance_ready_count = $song->members()->active()->wherePivot('status', 'performance-ready')->count();
 
@@ -127,7 +129,7 @@ class SongController extends Controller
 
         return Inertia::render('Songs/Show', [
             'song' => $song,
-            'discussionTopics' => $this->forumTopicList->attachedTo($song, $user),
+            'discussionTopics' => $forumEnabled ? $this->forumTopicList->attachedTo($song, $user) : collect(),
             'topicCategories' => $topicCategories,
             'mentionableSingers' => $topicCategories->isNotEmpty()
                 ? $this->forumTopicList->mentionableSingers($user)

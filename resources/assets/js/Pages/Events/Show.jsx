@@ -242,7 +242,7 @@ const Show = ({
 					{
 						id: 'discussion',
 						title: 'Discussion',
-						show: true,
+						show: pageProps.forumEnabled === true,
 						className: 'bg-gray-50',
 						content: (
 							<>

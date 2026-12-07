@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\CustomSorts\EventTypeSort;
+use App\Features\ForumFeature;
 use App\Http\Requests\EventRequest;
 use App\Models\Attendance;
 use App\Models\Ensemble;
@@ -86,7 +87,8 @@ class EventController extends Controller
     public function show(Event $event): Response
     {
         $user = auth()->user();
-        $topicCategories = $this->forumTopicList->categoryOptions($user);
+        $forumEnabled = ForumFeature::tenantEnabled(tenant());
+        $topicCategories = $forumEnabled ? $this->forumTopicList->categoryOptions($user) : collect();
 
         $event->load(['repeat_parent:id,call_time', 'my_attendance', 'my_rsvp', 'activities' => fn($query) => $query->orderBy('order'), 'activities.song'])
             ->append(['in_future', 'is_repeat_parent', 'parent_in_past']);
@@ -98,7 +100,7 @@ class EventController extends Controller
 
         return Inertia::render('Events/Show', [
             'event' => $event,
-            'discussionTopics' => $this->forumTopicList->attachedTo($event, $user),
+            'discussionTopics' => $forumEnabled ? $this->forumTopicList->attachedTo($event, $user) : collect(),
             'topicCategories' => $topicCategories,
             'mentionableSingers' => $topicCategories->isNotEmpty()
                 ? $this->forumTopicList->mentionableSingers($user)

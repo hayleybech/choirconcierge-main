@@ -12,6 +12,7 @@ class NavigationTest extends TestCase
     public function test_navigation_data_is_shared_via_inertia(): void
     {
         $this->actingAs($this->createUserWithRole('Admin'));
+        Feature::for(tenancy()->tenant)->activate('forum');
 
         $this->get(the_tenant_route('dash'))
             ->assertInertia(fn (Assert $page) => $page

@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\ForumFeature;
 use App\Navigation\Navigation;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -22,6 +23,7 @@ test('discussions navigation opens the latest topics index', function () {
     $tenant->domains()->create(['domain' => 'discussion-nav']);
     tenancy()->initialize($tenant);
     $this->actingAs(User::factory()->create());
+    ForumFeature::setTenantEnabled($tenant, true);
 
     $discussions = collect((new Navigation())->get('discussion-nav'))
         ->firstWhere('name', 'Discussions');

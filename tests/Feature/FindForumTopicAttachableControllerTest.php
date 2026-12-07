@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\ForumFeature;
 use App\Models\Event;
 use App\Models\EventType;
 use App\Models\Song;
@@ -8,6 +9,10 @@ use App\Models\SongStatus;
 use App\Models\Tenant;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+
+beforeEach(function (): void {
+    ForumFeature::setTenantEnabled(tenant(), true);
+});
 
 it('searches songs and events by title', function () {
     actingAs($this->createUserWithRole('User'));

@@ -44,6 +44,7 @@ Route::prefix('/app')->group(function () {
             Route::get('announcements/create', [Central\ProductAnnouncementController::class, 'create'])->name('announcements.create');
             Route::post('announcements', [Central\ProductAnnouncementController::class, 'store'])->name('announcements.store');
             Route::put('tenants/{tenant}/inbox-feature', [Central\TenantInboxFeatureController::class, 'update'])->name('tenants.inbox-feature.update');
+            Route::put('tenants/{tenant}/forum-feature', [Central\TenantForumFeatureController::class, 'update'])->name('tenants.forum-feature.update');
         });
 
         // Tenants

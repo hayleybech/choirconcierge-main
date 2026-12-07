@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\SingerStatus;
+use App\Features\ForumFeature;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\EventType;
@@ -133,6 +134,8 @@ class EventControllerTest extends TestCase
 
     public function test_event_show_includes_only_discussions_from_visible_channels_attached_to_the_event(): void
     {
+        ForumFeature::setTenantEnabled(tenant(), true);
+
         $user = $this->createUserWithRole('User');
         $ensemble = Ensemble::factory()->create();
         $user->membership->enrolments()->create([
@@ -176,6 +179,37 @@ class EventControllerTest extends TestCase
                 ->where('discussionTopics.0.id', $visibleTopic->id)
                 ->where('topicCategories.0.id', $visibleCategory->id)
                 ->where('topicCategories.0.title', $visibleCategory->title)
+            );
+    }
+
+    public function test_event_show_omits_discussion_data_when_forum_is_disabled(): void
+    {
+        $user = $this->createUserWithRole('User');
+        $ensemble = Ensemble::factory()->create();
+        $user->membership->enrolments()->create([
+            'ensemble_id' => $ensemble->id,
+            'voice_part_id' => \App\Models\VoicePart::factory()->create()->id,
+        ]);
+
+        $event = Event::factory()->create();
+        $event->ensembles()->attach($ensemble);
+
+        $category = ForumCategory::factory()->create();
+        $topic = ForumTopic::factory()->create([
+            'forum_category_id' => $category->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $topic->attachable()->associate($event);
+        $topic->save();
+
+        $this->actingAs($user)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('forumEnabled', false)
+                ->where('discussionTopics', [])
+                ->where('topicCategories', [])
+                ->where('mentionableSingers', [])
             );
     }
 

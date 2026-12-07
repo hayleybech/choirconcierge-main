@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\SingerStatus;
+use App\Features\ForumFeature;
 use App\Models\Ensemble;
 use App\Models\ForumCategory;
 use App\Models\ForumTopic;
@@ -154,6 +155,8 @@ class SongControllerTest extends TestCase
 
     public function test_show_includes_discussions_attached_to_the_song(): void
     {
+        ForumFeature::setTenantEnabled(tenant(), true);
+
         $user = $this->createUserWithRole('Music Team');
         $song = Song::factory()->create();
         $category = ForumCategory::factory()->create();
@@ -181,6 +184,29 @@ class SongControllerTest extends TestCase
                 ->where('discussionTopics.0.id', $topic->id)
                 ->where('topicCategories.0.id', $category->id)
                 ->where('topicCategories.0.title', $category->title)
+            );
+    }
+
+    public function test_show_omits_discussion_data_when_forum_is_disabled(): void
+    {
+        $user = $this->createUserWithRole('Music Team');
+        $song = Song::factory()->create();
+        $category = ForumCategory::factory()->create();
+        $topic = ForumTopic::factory()->create([
+            'forum_category_id' => $category->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $topic->attachable()->associate($song);
+        $topic->save();
+
+        $this->actingAs($user)
+            ->get(the_tenant_route('songs.show', [$song]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('forumEnabled', false)
+                ->where('discussionTopics', [])
+                ->where('topicCategories', [])
+                ->where('mentionableSingers', [])
             );
     }
 

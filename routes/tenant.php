@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AccountController;
-use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceReportController;
+use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CompleteSingerTaskController;
 use App\Http\Controllers\CustomFieldController;
 use App\Http\Controllers\CustomFieldEntryController;
@@ -21,16 +21,16 @@ use App\Http\Controllers\EventCheckInController;
 use App\Http\Controllers\EventCheckInKioskController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventTypeController;
+use App\Http\Controllers\ExportMemberController;
+use App\Http\Controllers\FindForumTopicAttachableController;
+use App\Http\Controllers\FindSongController;
+use App\Http\Controllers\FolderController;
 use App\Http\Controllers\FollowedTopicController;
-use App\Http\Controllers\ForumCategoryController;
 use App\Http\Controllers\ForumCategoryAudiencePreviewController;
+use App\Http\Controllers\ForumCategoryController;
 use App\Http\Controllers\ForumReactionController;
 use App\Http\Controllers\ForumReplyController;
 use App\Http\Controllers\ForumTopicController;
-use App\Http\Controllers\ExportMemberController;
-use App\Http\Controllers\FindSongController;
-use App\Http\Controllers\FindForumTopicAttachableController;
-use App\Http\Controllers\FolderController;
 use App\Http\Controllers\ICalController;
 use App\Http\Controllers\ImpersonateUserController;
 use App\Http\Controllers\ImportSingerController;
@@ -40,6 +40,7 @@ use App\Http\Controllers\MailboxController;
 use App\Http\Controllers\MailLogController;
 use App\Http\Controllers\MailLogOpenController;
 use App\Http\Controllers\MoveActivityController;
+use App\Http\Controllers\PollController;
 use App\Http\Controllers\RecurringEventController;
 use App\Http\Controllers\RiserStackController;
 use App\Http\Controllers\RoleController;
@@ -47,25 +48,25 @@ use App\Http\Controllers\RsvpController;
 use App\Http\Controllers\RsvpFromNotificationController;
 use App\Http\Controllers\Search\FindSingerController;
 use App\Http\Controllers\Search\GlobalFindUserController;
-use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\SingerAttendanceController;
 use App\Http\Controllers\SingerController;
-use App\Http\Controllers\SongCategoryController;
-use App\Http\Controllers\TenantAssetsController;
-use App\Http\Controllers\TenantController;
-use App\Http\Controllers\UpdateSingerFeeController;
 use App\Http\Controllers\SingerPlacementController;
 use App\Http\Controllers\SongAttachmentController;
+use App\Http\Controllers\SongCategoryController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskNotificationTemplateController;
+use App\Http\Controllers\TenantAssetsController;
+use App\Http\Controllers\TenantController;
+use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\UpdateMyLearningStatusController;
+use App\Http\Controllers\UpdateSingerFeeController;
 use App\Http\Controllers\UpdateSingerStatusController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserGroupController;
 use App\Http\Controllers\VoicePartController;
-use App\Http\Controllers\PollController;
 use App\Http\Middleware\BlockMemberAccessWhenNoActiveSubscription;
+use App\Http\Middleware\EnsureForumFeatureEnabled;
 use App\Http\Middleware\EnsureUserIsMember;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use App\Http\Middleware\NoRobots;
@@ -260,7 +261,8 @@ Route::middleware([
                 Route::get('/singers', FindSingerController::class)->name('singers');
                 Route::get('/songs/{keyword}', FindSongController::class)->name('songs');
                 Route::get('/forum-topic-attachables/{keyword?}', FindForumTopicAttachableController::class)
-                    ->name('forum-topic-attachables');
+                    ->name('forum-topic-attachables')
+                    ->middleware(EnsureForumFeatureEnabled::class);
             });
 
             // Global Search APIs
@@ -306,7 +308,7 @@ Route::middleware([
             Route::put('polls/{poll}/open', [PollController::class, 'open'])->name('polls.open');
 
             // Discussions module
-            Route::prefix('forum')->name('forum.')->group(function () {
+            Route::prefix('forum')->name('forum.')->middleware(EnsureForumFeatureEnabled::class)->group(function () {
                 Route::post('categories/member-preview', ForumCategoryAudiencePreviewController::class)
                     ->name('categories.member-preview');
                 Route::resource('categories', ForumCategoryController::class)

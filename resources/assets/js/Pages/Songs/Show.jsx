@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
+import { usePage } from '@inertiajs/react';
 import TenantLayout from '../../Layouts/TenantLayout';
 import {
 	PageHeader,
@@ -48,6 +49,7 @@ const Show = ({
 	setSidebarOpen,
 }) => {
 	const { route } = useRoute();
+	const { props: pageProps } = usePage();
 
 	const player = useContext(PlayerContext);
 
@@ -257,7 +259,7 @@ const Show = ({
 							{
 								id: 'discussion',
 								title: 'Discussion',
-								show: true,
+								show: pageProps.forumEnabled === true,
 								className: 'bg-gray-50',
 								content: (
 									<>

@@ -113,9 +113,9 @@ const createProps = () => ({
 	individualCheckInUrl: '',
 });
 
-describe('Events/Show', () => {
+	describe('Events/Show', () => {
 	beforeEach(() => {
-		usePage.mockReturnValue({ props: { tenant: { timezone_label: 'UTC' }, can: {} } });
+		usePage.mockReturnValue({ props: { tenant: { timezone_label: 'UTC' }, can: {}, forumEnabled: true } });
 		useMediaQuery.mockReturnValue(true);
 	});
 
@@ -172,9 +172,25 @@ describe('Events/Show', () => {
 		expect(screen.queryByTestId('new-thread-form')).toBeNull();
 	});
 
+	it('hides the discussion section when the forum feature is disabled', () => {
+		useMediaQuery.mockReturnValue(false);
+		usePage.mockReturnValue({
+			props: { tenant: { timezone_label: 'UTC' }, can: {}, forumEnabled: false },
+		});
+
+		render(<Show {...createProps()} topicCategories={[{ id: 8, title: 'Announcements' }]} />);
+
+		expect(screen.queryByRole('tab', { name: 'Discussion' })).toBeNull();
+		expect(screen.queryByTestId('new-thread-form')).toBeNull();
+	});
+
 	it('shows RSVP and attendance as summary siblings of details on desktop', () => {
 		usePage.mockReturnValue({
-			props: { tenant: { timezone_label: 'UTC' }, can: { list_attendances: true, create_attendance: true } },
+			props: {
+				tenant: { timezone_label: 'UTC' },
+				can: { list_attendances: true, create_attendance: true },
+				forumEnabled: true,
+			},
 		});
 
 		render(<Show {...createProps()} />);
@@ -271,7 +287,11 @@ describe('Events/Show', () => {
 	it('keeps RSVP and attendance together in the mobile Attendance tab', () => {
 		useMediaQuery.mockReturnValue(false);
 		usePage.mockReturnValue({
-			props: { tenant: { timezone_label: 'UTC' }, can: { list_attendances: true, create_attendance: true } },
+			props: {
+				tenant: { timezone_label: 'UTC' },
+				can: { list_attendances: true, create_attendance: true },
+				forumEnabled: true,
+			},
 		});
 
 		render(<Show {...createProps()} />);

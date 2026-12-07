@@ -1,9 +1,11 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, vi } from 'vitest';
+import { usePage } from '@inertiajs/react';
 import { useMediaQuery } from 'react-responsive';
 import Show from './Show';
 
+vi.mock('@inertiajs/react', () => ({ usePage: vi.fn() }));
 vi.mock('react-responsive', () => ({ useMediaQuery: vi.fn() }));
 vi.mock('../../Layouts/TenantLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../../components/AppHead', () => ({ default: () => null }));
@@ -98,7 +100,7 @@ const createProps = () => ({
 describe('Songs/Show', () => {
 	beforeEach(() => {
 		useMediaQuery.mockImplementation(({ query }) => query === '(min-width: 1024px)');
-		globalThis.pageProps = { can: {} };
+		usePage.mockReturnValue({ props: { can: {}, forumEnabled: true } });
 	});
 
 	it('shows song metadata and My Learning in Details, separate from Learning Summary', () => {
@@ -155,6 +157,16 @@ describe('Songs/Show', () => {
 	it('does not offer a new thread form without available channels', () => {
 		render(<Show {...createProps()} topicCategories={[]} />);
 
+		expect(screen.queryByTestId('new-thread-form')).toBeNull();
+	});
+
+	it('hides the discussion section when the forum feature is disabled', () => {
+		useMediaQuery.mockReturnValue(false);
+		usePage.mockReturnValue({ props: { can: {}, forumEnabled: false } });
+
+		render(<Show {...createProps()} topicCategories={[{ id: 8, title: 'Announcements' }]} />);
+
+		expect(screen.queryByRole('tab', { name: 'Discussion' })).toBeNull();
 		expect(screen.queryByTestId('new-thread-form')).toBeNull();
 	});
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SingerStatus;
+use App\Features\ForumFeature;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\ForumCategory;
@@ -17,6 +18,10 @@ use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    ForumFeature::setTenantEnabled(tenant(), true);
+});
 
 function createForumTopicMember(array $abilities = []): Membership
 {
