@@ -10,6 +10,8 @@ import classNames from '../../classNames';
 import Dialog from '../Dialog';
 import Tooltip from '../Tooltip';
 
+const responsesWithReasons = ['absent', 'late_deemed_absent'];
+
 const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobile = false }) => {
 	const [isEditing, setIsEditing] = useState(false);
 	const [isMobileDialogOpen, setIsMobileDialogOpen] = useState(false);
@@ -103,7 +105,7 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 		<div className="sm:min-w-[200px] shrink-0">
 			<div className="flex flex-col gap-y-1.5">
 				<div className="flex items-center gap-1">
-					{isMobile && attendance.response === 'absent' && attendance.absent_reason && (
+					{isMobile && responsesWithReasons.includes(attendance.response) && attendance.absent_reason && (
 						<Tooltip
 							content={attendance.absent_reason}
 							placement="bottom-end"
@@ -200,14 +202,14 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 						</Transition>
 					</Menu>}
 
-					{!isMobile && !isEditing && !attendance.absent_reason && attendance.response === 'absent' && (
+					{!isMobile && !isEditing && !attendance.absent_reason && responsesWithReasons.includes(attendance.response) && (
 						<ButtonV2 intent="secondary" weight="outline" size="sm" onClick={e => toggleIsEditing(true)}>
 							<Icon icon="plus" mr /> Add Reason
 						</ButtonV2>
 					)}
 				</div>
 
-				{attendance.response === 'absent' && (
+				{responsesWithReasons.includes(attendance.response) && (
 					<div className="flex gap-1.5 items-center">
 						{attendance.absent_reason && !isEditing && !isMobile && (
 							<Tooltip content={attendance.absent_reason}>
@@ -217,7 +219,7 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 							</Tooltip>
 						)}
 
-						{!isMobile && !isEditing && !!attendance.absent_reason && (
+						{!isMobile && !isEditing && attendance.absent_reason && (
 							<ButtonV2 intent="secondary" weight="outline" size="sm" onClick={e => toggleIsEditing(true)}>
 								<Icon icon="pencil" mr /> Edit
 							</ButtonV2>
@@ -296,7 +298,7 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 								</ButtonV2>
 							))}
 						</div>
-						{data.response === 'absent' && (
+						{responsesWithReasons.includes(data.response) && (
 							<div>
 								<label
 									htmlFor={`absent_reason_${singerId}`}

@@ -65,7 +65,15 @@ class AttendanceController extends Controller
                 ->orderBy('attendance_updated', $direction);
         });
 
-        $query = Membership::consideredForEvent($event)
+        $statusFilters = (array) (request()->query('filter', [])['status.id'] ?? []);
+        $hasStatusFilter = collect($statusFilters)->contains(fn ($status) => filled($status));
+
+        $query = Membership::query()
+            ->when(
+                $hasStatusFilter,
+                fn (Builder $query) => $query->forEvent($event),
+                fn (Builder $query) => $query->consideredForEvent($event),
+            )
             ->with([
                 'user',
                 'enrolments.voice_part',
@@ -188,7 +196,7 @@ class AttendanceController extends Controller
                 ['membership_id' => $singer->id],
                 [
                     'response' => $validated['response'],
-                    'absent_reason' => $validated['response'] === 'absent'
+                    'absent_reason' => in_array($validated['response'], ['absent', 'late_deemed_absent'], true)
                         ? ($validated['absent_reason'] ?? null)
                         : null,
                     'source' => 'manual',
@@ -218,7 +226,7 @@ class AttendanceController extends Controller
                 ['membership_id' => $membership_id],
                 [
                     'response' => $response,
-                    'absent_reason' => $response === 'absent'
+                    'absent_reason' => in_array($response, ['absent', 'late_deemed_absent'], true)
                         ? ($absentReason[$membership_id] ?? null)
                         : null,
                     'source' => 'manual',
