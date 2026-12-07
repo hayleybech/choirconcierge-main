@@ -384,6 +384,21 @@ class EventControllerTest extends TestCase
         );
     }
 
+    #[DataProvider('eventProvider')]
+    public function test_store_does_not_send_notification_when_disabled($getData): void
+    {
+        Notification::fake();
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        ['request' => $request_data, 'saved' => $saved_data] = $getData();
+        $request_data['send_notification'] = false;
+        $this->post(the_tenant_route('events.store'), $request_data)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('events', $saved_data);
+        Notification::assertNothingSent();
+    }
+
     /**
      * @todo simplify data setup
      */

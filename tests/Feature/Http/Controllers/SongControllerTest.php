@@ -332,6 +332,24 @@ class SongControllerTest extends TestCase
     }
 
     #[DataProvider('songProvider')]
+    public function test_store_does_not_send_notification_when_disabled($getData): void
+    {
+        Notification::fake();
+        $this->actingAs($this->createUserWithRole('Music Team'));
+
+        $data = $getData();
+        $data['send_notification'] = false;
+        $this->post(the_tenant_route('songs.store'), $data)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('songs', [
+            'title' => $data['title'],
+            'status_id' => $data['status'],
+        ]);
+        Notification::assertNothingSent();
+    }
+
+    #[DataProvider('songProvider')]
     public function test_update_redirects_to_show($getData): void
     {
         Notification::fake();

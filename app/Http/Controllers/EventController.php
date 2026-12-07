@@ -72,10 +72,12 @@ class EventController extends Controller
             $event->ensembles()->sync($request->input('ensembles'));
         }
 
-        $notification = new EventCreated($event);
-        $recipients = Membership::active()->with('user')->get()->pluck('user');
-        Notification::send($recipients, $notification);
-        $notification->log($event->id, $recipients->first());
+        if (!$request->has('send_notification') || $request->boolean('send_notification')) {
+            $notification = new EventCreated($event);
+            $recipients = Membership::active()->with('user')->get()->pluck('user');
+            Notification::send($recipients, $notification);
+            $notification->log($event->id, $recipients->first());
+        }
 
         return redirect()
             ->route('events.show', [$event])
