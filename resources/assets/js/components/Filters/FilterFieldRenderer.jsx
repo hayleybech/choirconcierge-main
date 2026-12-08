@@ -75,7 +75,9 @@ const FilterFieldRenderer = ({
 					{filter.showActions && (
 						<FilterActions
 							onSelectAll={
-								multiple && options.length > 0 ? () => onChange(options.map(option => option.id)) : null
+								multiple && options.length > 0
+									? () => onChange(options.filter(option => !option.disabled).map(option => option.id))
+									: null
 							}
 							onClear={() => (onClear ? onClear() : onChange(getClearedFilterValue(filter)))}
 							onReset={() => (onReset ? onReset() : onChange(defaultValue))}
@@ -245,7 +247,9 @@ const FilterFieldRenderer = ({
 					{filter.showActions && (
 						<FilterActions
 							onSelectAll={
-								multiple && options.length > 0 ? () => onChange(options.map(option => option.id)) : null
+								multiple && options.length > 0
+									? () => onChange(options.filter(option => !option.disabled).map(option => option.id))
+									: null
 							}
 							onClear={clearValue}
 							onReset={resetValue}
@@ -270,13 +274,17 @@ const FilterFieldRenderer = ({
 						{getChoiceOptions(filter, options, showEmptyOption).map(option => (
 							<label
 								key={String(option.id)}
-								className="flex cursor-pointer items-center gap-3 text-sm text-gray-700"
+								title={option.tooltip}
+								className={`flex items-center gap-3 text-sm text-gray-700 ${
+									option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+								}`}
 							>
 								<input
 									type="radio"
 									name={`filter-${filter.name}`}
 									checked={String(value ?? '') === String(option.id)}
 									onChange={() => onChange(option.id)}
+									disabled={option.disabled}
 									className="border-gray-300 text-purple-600 focus:ring-purple-500"
 								/>
 								{renderFilterOption(filter, option)}
@@ -298,15 +306,19 @@ const FilterFieldRenderer = ({
 				return (
 					<label
 						key={String(option.id)}
-						className={`flex cursor-pointer items-center gap-2 rounded ${
+						title={option.tooltip}
+						className={`flex items-center gap-2 rounded ${
 							optionCompact ? 'text-xs' : 'text-sm'
-						} text-gray-700 ${optionClassName || 'px-2 py-1.5 hover:bg-gray-50'}`}
+						} text-gray-700 ${
+							option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+						} ${optionClassName || 'px-2 py-1.5 hover:bg-gray-50'}`}
 					>
 						<input
 							type={multiple ? 'checkbox' : 'radio'}
 							name={`filter-${filter.name}`}
 							checked={checked}
 							onChange={() => onChange(getNextChoiceValue(multiple, selectedValues, option, checked))}
+							disabled={option.disabled}
 							onClick={event => {
 								if (!multiple && checked) {
 									event.preventDefault();

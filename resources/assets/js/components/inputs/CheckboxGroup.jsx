@@ -18,6 +18,8 @@ const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOpt
 						name={`${name}[]`}
 						value={option.id}
 						checked={(value ?? []).includes(option.id)}
+						disabled={option.disabled}
+						tooltip={option.tooltip}
 						isChanged={renderOption ? false : isChanged}
 						onChange={e =>
 							updateFn(e.target.checked ? addToArray(option.id, value ?? []) : deleteFromArray(option.id, value ?? []))
