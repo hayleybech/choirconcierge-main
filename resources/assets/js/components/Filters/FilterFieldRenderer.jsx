@@ -41,6 +41,9 @@ const FilterFieldRenderer = ({
 	if (variant === 'toolbar' && filter.renderToolbarField) {
 		return filter.renderToolbarField({ value, onChange, options, filter });
 	}
+	if (variant === 'toolbar' && layout === 'options' && filter.renderField) {
+		return filter.renderField({ value, onChange, options, filter, surface: 'pill' });
+	}
 
 	if (variant === 'drawer' && filter.renderField) {
 		const defaultValue = getDefaultFilterValue(filter);

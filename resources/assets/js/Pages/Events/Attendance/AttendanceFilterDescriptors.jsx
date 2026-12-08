@@ -19,15 +19,26 @@ export function createAttendanceFilterDescriptors({ voiceParts, ensembles, singe
 		description:
 			'By default, the roster shows singers who were active at the event. Selecting a status instead matches singers by their current status, including singers who were not active then.',
 		renderField: ({ value, onChange, options, filter, surface }) => (
-			<div className={surface === 'drawer' ? 'space-y-2' : 'min-h-0 flex-1 overflow-y-auto'}>
-				<p className="px-3 text-xs text-gray-500">{filter.description}</p>
+			<div
+				className={
+					surface === 'drawer'
+						? 'space-y-2'
+						: surface === 'add-filter'
+						? 'min-h-0 flex-1 overflow-y-auto px-2'
+						: 'min-h-0 flex-1 overflow-y-auto'
+				}
+			>
+				<p className="text-xs text-gray-500">{filter.description}</p>
 				<CheckboxGroup
 					name={filter.name}
 					options={options}
 					value={Array.isArray(value) ? value : []}
 					updateFn={onChange}
 					renderOption={option =>
-						filter.renderOption(option, surface === 'drawer' ? filter.drawerOptionCompact : filter.addFilterOptionCompact)
+						filter.renderOption(
+							option,
+							surface === 'drawer' ? filter.drawerOptionCompact : filter.addFilterOptionCompact
+						)
 					}
 				/>
 			</div>
