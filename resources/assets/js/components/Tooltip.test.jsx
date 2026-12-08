@@ -104,6 +104,25 @@ describe('Tooltip', () => {
 		expect(screen.getByRole('tooltip')).toHaveTextContent('Button help');
 	});
 
+	it('uses a focusable child directly when requested', () => {
+		render(
+			<Tooltip content="Unavailable option" asChild>
+				<label tabIndex={0}>
+					<input type="checkbox" disabled />
+					Unavailable
+				</label>
+			</Tooltip>
+		);
+
+		const trigger = screen.getByText('Unavailable').closest('label');
+		fireEvent.focus(trigger);
+
+		const tooltip = screen.getByRole('tooltip');
+		expect(tooltip).toHaveTextContent('Unavailable option');
+		expect(trigger).toHaveAttribute('aria-describedby', tooltip.id);
+		expect(trigger.closest('button')).toBeNull();
+	});
+
 	it('shows hover content after a long touch and dismisses it on an outside tap', () => {
 		vi.useFakeTimers();
 

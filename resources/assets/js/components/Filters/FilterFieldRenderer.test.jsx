@@ -57,6 +57,31 @@ it('renders the same option adapter in the compact toolbar option panel', () => 
 	expect(onChange).toHaveBeenCalledWith([1]);
 });
 
+it('shows disabled option help with the shared tooltip component', () => {
+	const filter = {
+		...ensembleFilter,
+		options: [{ id: 2, name: 'Youth', disabled: true, tooltip: 'This ensemble was not invited.' }],
+	};
+	render(<FilterFieldRenderer filter={filter} value={[]} onChange={vi.fn()} variant="toolbar" />);
+
+	const disabledOption = screen.getByLabelText('Youth');
+	expect(disabledOption).toBeDisabled();
+	expect(screen.queryByTitle('This ensemble was not invited.')).not.toBeInTheDocument();
+	const tooltipTrigger = disabledOption.closest('label');
+	expect(tooltipTrigger).toHaveAttribute('tabindex', '0');
+
+	fireEvent.focus(tooltipTrigger);
+
+	const tooltip = screen.getByRole('tooltip');
+	expect(tooltip).toHaveTextContent('This ensemble was not invited.');
+	expect(tooltipTrigger).toHaveAttribute('aria-describedby', tooltip.id);
+
+	fireEvent.blur(tooltipTrigger);
+	fireEvent.mouseEnter(tooltipTrigger.parentElement);
+
+	expect(screen.getByRole('tooltip')).toHaveTextContent('This ensemble was not invited.');
+});
+
 it('marks a modified drawer filter without marking individual option values', () => {
 	const filter = { ...ensembleFilter, defaultValue: [1] };
 	render(

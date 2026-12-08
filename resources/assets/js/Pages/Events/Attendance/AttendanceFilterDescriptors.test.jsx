@@ -41,8 +41,22 @@ it('defaults to invited ensembles and disables other ensemble choices', () => {
 	render(<FilterFieldRenderer filter={ensembleFilter} value={[12]} onChange={onChange} variant="drawer" />);
 
 	expect(screen.getByLabelText('The Test Tones')).toBeChecked();
-	expect(screen.getByLabelText('Youth Chorus')).toBeDisabled();
-	expect(screen.getByTitle("This ensemble wasn't invited to the event.")).toHaveTextContent('Youth Chorus');
+	const disabledEnsemble = screen.getByLabelText('Youth Chorus');
+	expect(disabledEnsemble).toBeDisabled();
+	expect(screen.queryByTitle("This ensemble wasn't invited to the event.")).not.toBeInTheDocument();
+	const tooltipTrigger = disabledEnsemble.parentElement.parentElement;
+	expect(tooltipTrigger).toHaveAttribute('tabindex', '0');
+
+	fireEvent.focus(tooltipTrigger);
+
+	const tooltip = screen.getByRole('tooltip');
+	expect(tooltip).toHaveTextContent("This ensemble wasn't invited to the event.");
+	expect(tooltipTrigger).toHaveAttribute('aria-describedby', tooltip.id);
+
+	fireEvent.blur(tooltipTrigger);
+	fireEvent.mouseEnter(tooltipTrigger.parentElement);
+
+	expect(screen.getByRole('tooltip')).toHaveTextContent("This ensemble wasn't invited to the event.");
 
 	fireEvent.click(screen.getByRole('button', { name: 'Select All' }));
 
