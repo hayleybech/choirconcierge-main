@@ -1,3 +1,12 @@
+# 2026-12-01
+## Easier-to-use Tables and Filters
+- Redesigned list controls to make searching, filtering, and sorting more consistent across the app.
+- Improved responsive layouts and navigation for rosters, attendance, and RSVP lists.
+- Added and improved search and sorting options for mailing lists and riser stacks.
+
+## Polls
+- Poll creators can now choose whether a poll is anonymous. For non-anonymous polls, members can see who voted for each option.
+---
 # 2026-10-25
 ## Notifications and Announcements
 ### Notification settings

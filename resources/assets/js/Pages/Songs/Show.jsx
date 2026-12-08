@@ -47,9 +47,11 @@ const Show = ({
 	topicCategories = [],
 	mentionableSingersByCategory = {},
 	setSidebarOpen,
+	can,
 }) => {
 	const { route } = useRoute();
 	const { props: pageProps } = usePage();
+	const permissions = can ?? pageProps.can ?? {};
 
 	const player = useContext(PlayerContext);
 
@@ -75,7 +77,7 @@ const Show = ({
 			intent: 'danger',
 			can: 'delete_song',
 		},
-	].filter(action => song.can[action.can] || pageProps.can[action.can]);
+	].filter(action => song.can[action.can] || permissions[action.can]);
 	const [currentPdf, setCurrentPdf] = useState(() => {
 		if (isMobile) {
 			return null;
