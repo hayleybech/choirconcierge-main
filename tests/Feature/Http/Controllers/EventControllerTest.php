@@ -385,7 +385,7 @@ class EventControllerTest extends TestCase
     }
 
     #[DataProvider('eventProvider')]
-    public function test_store_does_not_send_notification_when_disabled($getData): void
+    public function test_store_does_not_send_notification_when_disabled(\Closure $getData): void
     {
         Notification::fake();
         $this->actingAs($this->createUserWithRole('Events Team'));

@@ -332,7 +332,7 @@ class SongControllerTest extends TestCase
     }
 
     #[DataProvider('songProvider')]
-    public function test_store_does_not_send_notification_when_disabled($getData): void
+    public function test_store_does_not_send_notification_when_disabled(\Closure $getData): void
     {
         Notification::fake();
         $this->actingAs($this->createUserWithRole('Music Team'));

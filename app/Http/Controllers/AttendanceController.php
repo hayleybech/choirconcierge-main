@@ -2,18 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SingerStatus;
 use App\Models\Attendance;
 use App\Models\Enrolment;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\Membership;
 use App\Models\VoicePart;
-use App\Enums\SingerStatus;
 use App\Traits\HasSingerSorts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -24,7 +26,7 @@ class AttendanceController extends Controller
 {
     use HasSingerSorts;
 
-    public function index(Event $event): Response
+    public function index(Event $event, Request $request): Response
     {
         $this->authorize('viewAny', Attendance::class);
 
@@ -65,12 +67,24 @@ class AttendanceController extends Controller
                 ->orderBy('attendance_updated', $direction);
         });
 
-        $statusFilters = (array) (request()->query('filter', [])['status.id'] ?? []);
-        $hasStatusFilter = collect($statusFilters)->contains(fn ($status) => filled($status));
+        $filterInput = $request->validate([
+            'filter' => ['sometimes', 'array'],
+        ])['filter'] ?? [];
+        $statusFilters = collect($filterInput['status.id'] ?? [])
+            ->filter(fn ($status) => filled($status))
+            ->values()
+            ->all();
+        $validatedStatusFilters = Validator::make(
+            ['status_filters' => $statusFilters],
+            [
+                'status_filters' => ['array'],
+                'status_filters.*' => ['string', Rule::in(collect(SingerStatus::cases())->pluck('value')->all())],
+            ],
+        )->validate()['status_filters'];
 
         $query = Membership::query()
             ->when(
-                $hasStatusFilter,
+                $validatedStatusFilters !== [],
                 fn (Builder $query) => $query->forEvent($event),
                 fn (Builder $query) => $query->consideredForEvent($event),
             )
@@ -196,7 +210,7 @@ class AttendanceController extends Controller
                 ['membership_id' => $singer->id],
                 [
                     'response' => $validated['response'],
-                    'absent_reason' => in_array($validated['response'], ['absent', 'late_deemed_absent'], true)
+                    'absent_reason' => $this->shouldStoreAbsentReason($validated['response'])
                         ? ($validated['absent_reason'] ?? null)
                         : null,
                     'source' => 'manual',
@@ -226,7 +240,7 @@ class AttendanceController extends Controller
                 ['membership_id' => $membership_id],
                 [
                     'response' => $response,
-                    'absent_reason' => in_array($response, ['absent', 'late_deemed_absent'], true)
+                    'absent_reason' => $this->shouldStoreAbsentReason($response)
                         ? ($absentReason[$membership_id] ?? null)
                         : null,
                     'source' => 'manual',
@@ -238,6 +252,12 @@ class AttendanceController extends Controller
             ->route('events.show', ['event' => $event])
             ->with(['status' => 'Attendance recorded.']);
     }
+
+    private function shouldStoreAbsentReason(string $response): bool
+    {
+        return collect(['absent', 'late_deemed_absent'])->contains($response);
+    }
+
     public function bulkUpdate(Event $event, Request $request): RedirectResponse
     {
         $this->authorize('create', Attendance::class);
