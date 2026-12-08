@@ -210,7 +210,7 @@ class AttendanceController extends Controller
                 ['membership_id' => $singer->id],
                 [
                     'response' => $validated['response'],
-                    'absent_reason' => $this->shouldStoreAbsentReason($validated['response'])
+                    'absent_reason' => $this->shouldStoreReason($validated['response'])
                         ? ($validated['absent_reason'] ?? null)
                         : null,
                     'source' => 'manual',
@@ -240,7 +240,7 @@ class AttendanceController extends Controller
                 ['membership_id' => $membership_id],
                 [
                     'response' => $response,
-                    'absent_reason' => $this->shouldStoreAbsentReason($response)
+                    'absent_reason' => $this->shouldStoreReason($response)
                         ? ($absentReason[$membership_id] ?? null)
                         : null,
                     'source' => 'manual',
@@ -253,9 +253,9 @@ class AttendanceController extends Controller
             ->with(['status' => 'Attendance recorded.']);
     }
 
-    private function shouldStoreAbsentReason(string $response): bool
+    private function shouldStoreReason(string $response): bool
     {
-        return collect(['absent', 'late_deemed_absent'])->contains($response);
+        return collect(['absent', 'late', 'late_deemed_absent'])->contains($response);
     }
 
     public function bulkUpdate(Event $event, Request $request): RedirectResponse

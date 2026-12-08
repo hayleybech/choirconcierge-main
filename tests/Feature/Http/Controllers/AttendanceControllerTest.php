@@ -394,6 +394,28 @@ class AttendanceControllerTest extends TestCase
         ]);
     }
 
+    public function test_update_persists_reason_for_late_attendance(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+
+        $this->put(the_tenant_route('events.attendances.update', [$event, $singer]), [
+            'response' => 'late',
+            'absent_reason' => 'Traffic delay',
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'late',
+            'absent_reason' => 'Traffic delay',
+        ]);
+    }
+
     public function test_update_clears_late_deemed_absent_reason_when_response_is_not_absent(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));
@@ -492,6 +514,28 @@ class AttendanceControllerTest extends TestCase
             'membership_id' => $singer->id,
             'response' => 'late_deemed_absent',
             'absent_reason' => 'Train delay',
+        ]);
+    }
+
+    public function test_update_all_persists_reason_for_late_attendance(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+
+        $this->post(the_tenant_route('events.attendances.updateAll', [$event]), [
+            'attendance_response' => [$singer->id => 'late'],
+            'absent_reason' => [$singer->id => 'Traffic delay'],
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'late',
+            'absent_reason' => 'Traffic delay',
         ]);
     }
 }

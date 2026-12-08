@@ -10,7 +10,7 @@ import classNames from '../../classNames';
 import Dialog from '../Dialog';
 import Tooltip from '../Tooltip';
 
-const responsesWithReasons = ['absent', 'late_deemed_absent'];
+const responsesWithReasons = ['absent', 'late', 'late_deemed_absent'];
 
 const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobile = false }) => {
 	const [isEditing, setIsEditing] = useState(false);
@@ -100,6 +100,7 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 	};
 
 	const currentOption = options.find(o => o.id === data.response);
+	const reasonLabel = data.response === 'late' ? 'Reason for lateness' : 'Reason for absence';
 
 	return (
 		<div className="sm:min-w-[200px] shrink-0">
@@ -138,73 +139,73 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 						</ButtonV2>
 					)}
 					{!isMobile && <Menu as="div" className="relative inline-block text-left">
-						<Menu.Button as={ButtonV2} intent="secondary" weight="outline" size="sm">
-							{currentOption ? (
-								<>
-									<Icon icon={currentOption.icon} className={currentOption.iconColour} mr />
-									{currentOption.name}
-								</>
-							) : (
-								'Select status'
-							)}
-							<Icon icon="chevron-down" ml className="text-gray-400" />
-						</Menu.Button>
+							<Menu.Button as={ButtonV2} intent="secondary" weight="outline" size="sm">
+								{currentOption ? (
+									<>
+										<Icon icon={currentOption.icon} className={currentOption.iconColour} mr />
+										{currentOption.name}
+									</>
+								) : (
+									'Select status'
+								)}
+								<Icon icon="chevron-down" ml className="text-gray-400" />
+							</Menu.Button>
 
-						<Transition
-							as={Fragment}
-							enter="transition ease-out duration-100"
-							enterFrom="transform opacity-0 scale-95"
-							enterTo="transform opacity-100 scale-100"
-							leave="transition ease-in duration-75"
-							leaveFrom="transform opacity-100 scale-100"
-							leaveTo="transform opacity-0 scale-95"
-						>
-							<Menu.Items className="absolute left-0 mt-2 w-56 origin-top-left divide-y divide-gray-100 rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none z-10">
-								<div className="px-1 py-1">
-									{options.map(option => (
-										<Menu.Item
-											key={option.id}
-											as="button"
-											type="button"
-											onClick={e => {
-												setData('response', option.id);
-												router.put(
-													route('events.attendances.update', {
-														event,
-														singer: singerId,
-														tenant: pageProps.tenant,
-													}),
-													{
-														response: option.id,
-														absent_reason: data.absent_reason,
-													},
-													{
-														preserveScroll: true,
-														onSuccess: () => {
-															toggleIsEditing(false);
+							<Transition
+								as={Fragment}
+								enter="transition ease-out duration-100"
+								enterFrom="transform opacity-0 scale-95"
+								enterTo="transform opacity-100 scale-100"
+								leave="transition ease-in duration-75"
+								leaveFrom="transform opacity-100 scale-100"
+								leaveTo="transform opacity-0 scale-95"
+							>
+								<Menu.Items className="absolute left-0 mt-2 w-56 origin-top-left divide-y divide-gray-100 rounded-md bg-white shadow-lg ring-1 ring-black/5 focus:outline-none z-10">
+									<div className="px-1 py-1">
+										{options.map(option => (
+											<Menu.Item
+												key={option.id}
+												as="button"
+												type="button"
+												onClick={e => {
+													setData('response', option.id);
+													router.put(
+														route('events.attendances.update', {
+															event,
+															singer: singerId,
+															tenant: pageProps.tenant,
+														}),
+														{
+															response: option.id,
+															absent_reason: data.absent_reason,
 														},
-													}
-												);
-											}}
-											className={({ active }) =>
-												classNames(
-													menuItemStyles('secondary', active, 'w-full text-left', 'xs'),
-													option.id === data.response ? 'bg-gray-50 font-bold' : ''
-												)
-											}
-										>
-											<Icon icon={option.icon} className={option.iconColour} mr />
-											{option.name}
-										</Menu.Item>
-									))}
-								</div>
-							</Menu.Items>
-						</Transition>
+														{
+															preserveScroll: true,
+															onSuccess: () => {
+																toggleIsEditing(false);
+															},
+														}
+													);
+												}}
+												className={({ active }) =>
+													classNames(
+														menuItemStyles('secondary', active, 'w-full text-left', 'xs'),
+														option.id === data.response ? 'bg-gray-50 font-bold' : ''
+													)
+												}
+											>
+												<Icon icon={option.icon} className={option.iconColour} mr />
+												{option.name}
+											</Menu.Item>
+										))}
+									</div>
+								</Menu.Items>
+							</Transition>
 					</Menu>}
 
 					{!isMobile && !isEditing && !attendance.absent_reason && responsesWithReasons.includes(attendance.response) && (
 						<ButtonV2 intent="secondary" weight="outline" size="sm" onClick={e => toggleIsEditing(true)}>
-							<Icon icon="plus" mr /> Add Reason
+								<Icon icon="plus" mr /> Add Reason
 						</ButtonV2>
 					)}
 				</div>
@@ -232,7 +233,7 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 									id={`absent_reason_${singerId}`}
 									value={data.absent_reason}
 									updateFn={value => setData('absent_reason', value)}
-									placeholder="Reason for absence"
+									placeholder={reasonLabel}
 									size="xs"
 									maxLength={50}
 									autoFocus
@@ -304,15 +305,15 @@ const AttendanceRecord = ({ attendance, singerId, event, onToggleEditing, isMobi
 									htmlFor={`absent_reason_${singerId}`}
 									className="mb-1 block text-sm font-medium text-gray-700"
 								>
-									Reason for absence
+									{reasonLabel}
 								</label>
 								<TextInput
 									name="absent_reason"
 									id={`absent_reason_${singerId}`}
 									value={data.absent_reason}
 									updateFn={value => setData('absent_reason', value)}
-									placeholder="Reason for absence"
-									aria-label="Reason for absence"
+									placeholder={reasonLabel}
+									aria-label={reasonLabel}
 									maxLength={50}
 									disabled={processing}
 									autoFocus
