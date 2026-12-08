@@ -2,7 +2,18 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { vi } from 'vitest';
+import Popper from 'popper.js';
 import Tooltip from './Tooltip';
+
+const { mockDestroy } = vi.hoisted(() => ({
+	mockDestroy: vi.fn(),
+}));
+
+vi.mock('popper.js', () => ({
+	default: vi.fn(function () {
+		return { destroy: mockDestroy };
+	}),
+}));
 
 describe('Tooltip', () => {
 	it('shows and hides hover content', () => {
@@ -121,6 +132,37 @@ describe('Tooltip', () => {
 		expect(tooltip).toHaveTextContent('Unavailable option');
 		expect(trigger).toHaveAttribute('aria-describedby', tooltip.id);
 		expect(trigger.closest('button')).toBeNull();
+	});
+
+	it('positions the tooltip with Popper and destroys the instance when closed', () => {
+		Popper.mockClear();
+		mockDestroy.mockClear();
+
+		render(
+			<Tooltip content="Helpful information">
+				<button type="button">Help</button>
+			</Tooltip>
+		);
+
+		const trigger = screen.getByRole('button', { name: 'Help' });
+		const reference = trigger.parentElement;
+		fireEvent.mouseEnter(reference);
+
+		const tooltip = screen.getByRole('tooltip');
+		expect(tooltip.parentElement).toBe(document.body);
+		expect(Popper).toHaveBeenCalledWith(reference, tooltip, {
+			placement: 'top',
+			positionFixed: true,
+			modifiers: {
+				offset: { offset: '0, 8' },
+				flip: { boundariesElement: 'viewport', padding: 8 },
+				preventOverflow: { boundariesElement: 'viewport', padding: 8 },
+			},
+		});
+
+		fireEvent.mouseLeave(reference);
+
+		expect(mockDestroy).toHaveBeenCalledOnce();
 	});
 
 	it('shows hover content after a long touch and dismisses it on an outside tap', () => {

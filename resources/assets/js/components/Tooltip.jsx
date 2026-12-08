@@ -1,15 +1,6 @@
 import React, { cloneElement, isValidElement, useEffect, useRef, useState } from 'react';
-
-const placements = {
-	top: 'bottom-full left-1/2 mb-2 -translate-x-1/2',
-	'top-start': 'bottom-full left-0 mb-2',
-	'top-end': 'bottom-full right-0 mb-2',
-	bottom: 'left-1/2 top-full mt-2 -translate-x-1/2',
-	'bottom-start': 'left-0 top-full mt-2',
-	'bottom-end': 'right-0 top-5',
-	left: 'right-full top-1/2 mr-2 -translate-y-1/2',
-	right: 'left-full top-1/2 ml-2 -translate-y-1/2',
-};
+import { createPortal } from 'react-dom';
+import Popper from 'popper.js';
 
 let nextTooltipId = 0;
 
@@ -21,6 +12,7 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 	const [isDismissed, setIsDismissed] = useState(false);
 	const isOpen = !isDismissed && (isHovered || isFocused || isClickOpen || isLongPressOpen);
 	const tooltipRef = useRef(null);
+	const popperRef = useRef(null);
 	const tooltipId = useRef(null);
 	const longPressTimeoutRef = useRef(null);
 	const didLongPressRef = useRef(false);
@@ -71,6 +63,24 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 		},
 		[]
 	);
+
+	useEffect(() => {
+		if (!isOpen || !tooltipRef.current || !popperRef.current) {
+			return undefined;
+		}
+
+		const popper = new Popper(tooltipRef.current, popperRef.current, {
+			placement,
+			positionFixed: true,
+			modifiers: {
+				offset: { offset: '0, 8' },
+				flip: { boundariesElement: 'viewport', padding: 8 },
+				preventOverflow: { boundariesElement: 'viewport', padding: 8 },
+			},
+		});
+
+		return () => popper.destroy();
+	}, [content, isOpen, placement]);
 
 	if (content === null || content === undefined || content === '') {
 		return children;
@@ -155,7 +165,15 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 				setIsHovered(true);
 				setIsDismissed(false);
 			}}
-			onMouseLeave={() => setIsHovered(false)}
+			onMouseLeave={event => {
+				if (
+					typeof Node === 'undefined' ||
+					!(event.relatedTarget instanceof Node) ||
+					!popperRef.current?.contains(event.relatedTarget)
+				) {
+					setIsHovered(false);
+				}
+			}}
 			onFocus={() => {
 				if (!isPointerInteractionRef.current) {
 					setIsFocused(true);
@@ -177,15 +195,28 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 			}}
 		>
 			{triggerElement}
-			{isOpen && (
-				<span
-					id={tooltipId.current}
-					role="tooltip"
-					className={`absolute z-20 w-max max-w-xs whitespace-normal break-words rounded bg-gray-800 px-2 py-1.5 text-left text-[11px] font-normal leading-tight text-white shadow-lg ${placements[placement] ?? placements.top}`}
-				>
-					{content}
-				</span>
-			)}
+			{isOpen &&
+				createPortal(
+					<span
+						ref={popperRef}
+						id={tooltipId.current}
+						role="tooltip"
+						className="fixed z-[70] w-max max-w-xs whitespace-normal break-words rounded bg-gray-800 px-2 py-1.5 text-left text-[11px] font-normal leading-tight text-white shadow-lg"
+						onMouseEnter={() => setIsHovered(true)}
+						onMouseLeave={event => {
+							if (
+								typeof Node === 'undefined' ||
+								!(event.relatedTarget instanceof Node) ||
+								!tooltipRef.current?.contains(event.relatedTarget)
+							) {
+								setIsHovered(false);
+							}
+						}}
+					>
+						{content}
+					</span>,
+					document.body
+				)}
 		</div>
 	);
 };
