@@ -13,7 +13,7 @@ const placements = {
 
 let nextTooltipId = 0;
 
-const Tooltip = ({ children, content, placement = 'top', className = '', triggerProps = {} }) => {
+const Tooltip = ({ children, content, placement = 'top', className = '', triggerProps = {}, asChild = false }) => {
 	const [isHovered, setIsHovered] = useState(false);
 	const [isFocused, setIsFocused] = useState(false);
 	const [isClickOpen, setIsClickOpen] = useState(false);
@@ -111,7 +111,7 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 			didLongPressRef.current = false;
 		}
 	};
-	const triggerElement = !isButtonChild ? (
+	const triggerElement = !isButtonChild && !asChild ? (
 		<button
 			{...additionalTriggerProps}
 			type="button"

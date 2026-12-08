@@ -4,6 +4,7 @@ import DateRangeCalendarInput from '../inputs/DateRangeCalendarInput';
 import FilterActions from './FilterActions';
 import Icon from '../Icon';
 import Label from '../inputs/Label';
+import Tooltip from '../Tooltip';
 import TextInput from '../inputs/TextInput';
 import {
 	formatDateInputValue,
@@ -272,23 +273,24 @@ const FilterFieldRenderer = ({
 				) : (
 					<div className="space-y-2">
 						{getChoiceOptions(filter, options, showEmptyOption).map(option => (
-							<label
-								key={String(option.id)}
-								title={option.tooltip}
-								className={`flex items-center gap-3 text-sm text-gray-700 ${
-									option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-								}`}
-							>
-								<input
-									type="radio"
-									name={`filter-${filter.name}`}
-									checked={String(value ?? '') === String(option.id)}
-									onChange={() => onChange(option.id)}
-									disabled={option.disabled}
-									className="border-gray-300 text-purple-600 focus:ring-purple-500"
-								/>
-								{renderFilterOption(filter, option)}
-							</label>
+							<Tooltip key={String(option.id)} content={option.tooltip} className="w-full" asChild>
+								<label
+									tabIndex={option.disabled && option.tooltip ? 0 : undefined}
+									className={`flex w-full items-center gap-3 text-sm text-gray-700 ${
+										option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+									}`}
+								>
+									<input
+										type="radio"
+										name={`filter-${filter.name}`}
+										checked={String(value ?? '') === String(option.id)}
+										onChange={() => onChange(option.id)}
+										disabled={option.disabled}
+										className="border-gray-300 text-purple-600 focus:ring-purple-500"
+									/>
+									{renderFilterOption(filter, option)}
+								</label>
+							</Tooltip>
 						))}
 					</div>
 				)}
@@ -304,31 +306,32 @@ const FilterFieldRenderer = ({
 				const checked = selectedValues.some(selectedValue => String(selectedValue) === String(option.id));
 
 				return (
-					<label
-						key={String(option.id)}
-						title={option.tooltip}
-						className={`flex items-center gap-2 rounded ${
-							optionCompact ? 'text-xs' : 'text-sm'
-						} text-gray-700 ${
-							option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-						} ${optionClassName || 'px-2 py-1.5 hover:bg-gray-50'}`}
-					>
-						<input
-							type={multiple ? 'checkbox' : 'radio'}
-							name={`filter-${filter.name}`}
-							checked={checked}
-							onChange={() => onChange(getNextChoiceValue(multiple, selectedValues, option, checked))}
-							disabled={option.disabled}
-							onClick={event => {
-								if (!multiple && checked) {
-									event.preventDefault();
-									onChange(getNextChoiceValue(multiple, selectedValues, option, checked));
-								}
-							}}
-							className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
-						/>
-						{renderFilterOption(filter, option, optionCompact)}
-					</label>
+					<Tooltip key={String(option.id)} content={option.tooltip} className="w-full" asChild>
+						<label
+							tabIndex={option.disabled && option.tooltip ? 0 : undefined}
+							className={`flex w-full items-center gap-2 rounded ${
+								optionCompact ? 'text-xs' : 'text-sm'
+							} text-gray-700 ${
+								option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+							} ${optionClassName || 'px-2 py-1.5 hover:bg-gray-50'}`}
+						>
+							<input
+								type={multiple ? 'checkbox' : 'radio'}
+								name={`filter-${filter.name}`}
+								checked={checked}
+								onChange={() => onChange(getNextChoiceValue(multiple, selectedValues, option, checked))}
+								disabled={option.disabled}
+								onClick={event => {
+									if (!multiple && checked) {
+										event.preventDefault();
+										onChange(getNextChoiceValue(multiple, selectedValues, option, checked));
+									}
+								}}
+								className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+							/>
+							{renderFilterOption(filter, option, optionCompact)}
+						</label>
+					</Tooltip>
 				);
 			})}
 		</div>
