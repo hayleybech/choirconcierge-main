@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
+import Button from './inputs/ButtonV2';
 
 const ScrollableTabList = ({ as: List = 'div', children, className = '', ...props }) => {
 	const listRef = useRef(null);
@@ -43,9 +44,9 @@ const ScrollableTabList = ({ as: List = 'div', children, className = '', ...prop
 				{children}
 			</List>
 			{canScrollBackward && (
-				<button
-					type="button"
-					className="absolute left-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-700 shadow-md ring-1 ring-black/10 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+				<Button
+					intent="secondary"
+					className="absolute left-2 top-1/2 z-10 flex h-5 w-5 -translate-y-1/2 items-center justify-center shadow-md"
 					aria-label="Scroll tabs to the left"
 					aria-controls={props.id}
 					onClick={() => {
@@ -59,12 +60,12 @@ const ScrollableTabList = ({ as: List = 'div', children, className = '', ...prop
 					<span aria-hidden="true">
 						<Icon icon="chevron-left" />
 					</span>
-				</button>
+				</Button>
 			)}
 			{canScrollForward && (
-				<button
-					type="button"
-					className="absolute right-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-700 shadow-md ring-1 ring-black/10 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+				<Button
+					intent="secondary"
+					className="absolute right-2 top-1/2 z-10 flex h-5 w-5 -translate-y-1/2 items-center justify-center shadow-md"
 					aria-label="Scroll tabs to the right"
 					aria-controls={props.id}
 					onClick={() => {
@@ -76,9 +77,9 @@ const ScrollableTabList = ({ as: List = 'div', children, className = '', ...prop
 					}}
 				>
 					<span aria-hidden="true">
-						<Icon icon="chevron-right" />
+						<Icon icon="chevron-right" className="text-sm" />
 					</span>
-				</button>
+				</Button>
 			)}
 		</div>
 	);
