@@ -2,50 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreForumReplyRequest;
+use App\Http\Requests\UpdateForumReplyRequest;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class ForumReplyController extends Controller
 {
-    public function store(Request $request, ForumTopic $forumTopic): RedirectResponse
+    public function store(StoreForumReplyRequest $request, ForumTopic $forumTopic): RedirectResponse
     {
-        $this->authorize('create', [ForumReply::class, $forumTopic]);
-
-        if ($forumTopic->is_locked) {
-            throw ValidationException::withMessages(['topic' => 'This topic is locked.']);
-        }
-
-        $data = $request->validate([
-            'body' => ['required', 'string', 'max:20000'],
-            'parent_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('forum_replies', 'id')->where(fn(QueryBuilder $query) => $query
-                    ->where('forum_topic_id', $forumTopic->id)
-                    ->whereNull('parent_id')
-                    ->whereNull('deleted_at')),
-            ],
-        ]);
-
         $forumTopic->replies()->create([
-            ...$data,
+            ...$request->validated(),
             'membership_id' => $request->user()->membership->id,
         ]);
 
         return back()->with(['status' => 'Reply posted.']);
     }
 
-    public function update(Request $request, ForumReply $forumReply): RedirectResponse
+    public function update(UpdateForumReplyRequest $request, ForumReply $forumReply): RedirectResponse
     {
-        $this->authorize('update', $forumReply);
-        $forumReply->update($request->validate([
-            'body' => ['required', 'string', 'max:20000'],
-        ]));
+        $forumReply->update($request->validated());
 
         return back()->with(['status' => 'Reply saved.']);
     }

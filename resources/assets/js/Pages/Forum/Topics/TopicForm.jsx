@@ -16,7 +16,13 @@ import useRoute from '../../../hooks/useRoute';
 import ChannelName from '../ChannelName';
 import TopicAttachableSelect from './TopicAttachableSelect';
 
-const TopicForm = ({ topicCategories = [], category, topic, mentionableSingers = [] }) => {
+const TopicForm = ({
+	topicCategories = [],
+	category,
+	topic,
+	mentionableSingers = [],
+	mentionableSingersByCategory = {},
+}) => {
 	const { route } = useRoute();
 	const { data, setData, post, put, processing, errors } = useForm({
 		title: topic?.title ?? '',
@@ -49,6 +55,9 @@ const TopicForm = ({ topicCategories = [], category, topic, mentionableSingers =
 	const selectedChannel = topicCategories.find(
 		topicCategory => String(topicCategory.id) === String(data.selectedCategoryId)
 	);
+	const selectedMentionableSingers = category
+		? mentionableSingers
+		: mentionableSingersByCategory[data.selectedCategoryId] ?? [];
 
 	return (
 		<FormWrapper>
@@ -132,7 +141,7 @@ const TopicForm = ({ topicCategories = [], category, topic, mentionableSingers =
 							ariaLabel="Message"
 							value={data.body}
 							updateFn={value => setData('body', value)}
-							mentionableSingers={mentionableSingers}
+							mentionableSingers={selectedMentionableSingers}
 							max={20000}
 						/>
 						{errors.body && <Error>{errors.body}</Error>}

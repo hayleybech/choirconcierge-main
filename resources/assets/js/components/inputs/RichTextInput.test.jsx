@@ -52,21 +52,22 @@ it('hides compact editor controls by default and lets users toggle them', async 
 	render(<RichTextInput value="" updateFn={vi.fn()} ariaLabel="Message" compact />);
 
 	expect(screen.queryByRole('button', { name: 'Insert markdown image' })).toBeNull();
-	expect(screen.queryByText(/\d+ \/ 5000 \(Includes HTML\)/)).toBeNull();
+	expect(screen.queryByText(/\d+ \/ 5000 chars used \(Includes HTML\)/)).toBeNull();
 
-	const toggleButton = screen.getByRole('button', { name: 'Show formatting tools' });
+	const toggleButton = screen.getByRole('button', { expanded: false });
 	expect(toggleButton.getAttribute('aria-expanded')).toBe('false');
 	await user.click(toggleButton);
 
+	expect(toggleButton.getAttribute('aria-expanded')).toBe('true');
 	expect(await screen.findByRole('button', { name: 'Insert markdown image' })).toBeTruthy();
-	expect(screen.getByText(/\d+ \/ 5000 \(Includes HTML\)/)).toBeTruthy();
+	expect(screen.getByText(/\d+ \/ 5000 chars used \(Includes HTML\)/)).toBeTruthy();
 
-	const hideButton = screen.getByRole('button', { name: 'Hide formatting tools' });
+	const hideButton = screen.getByRole('button', { expanded: true });
 	expect(hideButton.getAttribute('aria-expanded')).toBe('true');
 	await user.click(hideButton);
 
 	expect(screen.queryByRole('button', { name: 'Insert markdown image' })).toBeNull();
-	expect(screen.queryByText(/\d+ \/ 5000 \(Includes HTML\)/)).toBeNull();
+	expect(screen.queryByText(/\d+ \/ 5000 chars used \(Includes HTML\)/)).toBeNull();
 });
 
 it('inserts a markdown image from the shared toolbar', async () => {

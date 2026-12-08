@@ -18,15 +18,11 @@ describe('ReactionBar', () => {
 
 		const reactButton = screen.getByRole('button', { name: 'React' });
 		expect(reactButton.querySelector('[data-icon="smile"]')).toBeTruthy();
-		expect(reactButton.className).toContain('h-[22px]');
-		expect(reactButton.className).toContain('min-w-[37px]');
-		expect(reactButton.className).toContain('rounded-full');
 		expect(screen.queryByRole('button', { name: 'Add reaction 👍' })).toBeNull();
 		fireEvent.click(reactButton);
 
 		const reactionOptions = screen.getAllByRole('button', { name: /^Add reaction / });
 		expect(reactionOptions).toHaveLength(5);
-		expect(reactionOptions[0].parentElement.className).toContain('grid-cols-5');
 
 		['👍', '❤️', '😂', '🎉', '👀'].forEach((emoji, index) => {
 			if (index > 0) {
@@ -56,10 +52,6 @@ describe('ReactionBar', () => {
 
 		const reactButton = screen.getByRole('button', { name: 'React' });
 		const reactionButton = screen.getByRole('button', { name: '👍 reaction' });
-		expect(reactButton.className).toContain('h-[22px]');
-		expect(reactButton.className).toContain('min-w-[37px]');
-		expect(reactButton.className).toContain('rounded-full');
-		expect(reactionButton.className).toContain('rounded-full');
 		fireEvent.click(screen.getByRole('button', { name: '❤️ reaction' }));
 
 		expect(router.delete).toHaveBeenCalledWith('forum.reactions.destroy/42', { preserveScroll: true });

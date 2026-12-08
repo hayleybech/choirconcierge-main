@@ -45,7 +45,7 @@ const Show = ({
 	voice_parts_count,
 	discussionTopics = [],
 	topicCategories = [],
-	mentionableSingers = [],
+	mentionableSingersByCategory = {},
 	setSidebarOpen,
 }) => {
 	const { route } = useRoute();
@@ -267,7 +267,7 @@ const Show = ({
 											<CompactTopicForm
 												fixedAttachable={{ id: song.id, type: 'song', title: song.title }}
 												topicCategories={topicCategories}
-												mentionableSingers={mentionableSingers}
+												mentionableSingersByCategory={mentionableSingersByCategory}
 											/>
 										)}
 										<AttachedTopicList topics={discussionTopics} />

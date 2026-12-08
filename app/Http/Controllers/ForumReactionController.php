@@ -2,22 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreForumReactionRequest;
 use App\Models\ForumReaction;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class ForumReactionController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(StoreForumReactionRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'target_type' => ['required', 'string', Rule::in(['topic', 'reply'])],
-            'target_id' => ['required', 'integer', 'min:1'],
-            'emoji' => ['required', 'string', Rule::in(ForumReaction::SUPPORTED_EMOJIS)],
-        ]);
+        $data = $request->validated();
 
         $target = $this->resolveTarget($data['target_type'], (int) $data['target_id']);
         $this->authorizeTarget($target);

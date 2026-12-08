@@ -48,7 +48,7 @@ const Show = ({
 	addToCalendarLinks,
 	individualCheckInUrl,
 	topicCategories = [],
-	mentionableSingers = [],
+	mentionableSingersByCategory = {},
 	setSidebarOpen,
 }) => {
 	const [deleteDialogIsOpen, setDeleteDialogIsOpen] = useState(false);
@@ -248,10 +248,10 @@ const Show = ({
 							<>
 								{topicCategories.length > 0 && (
 									<CompactTopicForm
-										fixedAttachable={{ id: event.id, type: 'event', title: event.title }}
-										topicCategories={topicCategories}
-										mentionableSingers={mentionableSingers}
-									/>
+									fixedAttachable={{ id: event.id, type: 'event', title: event.title }}
+									topicCategories={topicCategories}
+									mentionableSingersByCategory={mentionableSingersByCategory}
+								/>
 								)}
 								<AttachedTopicList topics={discussionTopics} />
 							</>

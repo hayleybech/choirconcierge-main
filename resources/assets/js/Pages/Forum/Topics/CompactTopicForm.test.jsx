@@ -96,7 +96,10 @@ describe('CompactTopicForm', () => {
 			<CompactTopicForm
 				topicCategories={[{ id: 8, title: 'Announcements' }]}
 				fixedAttachable={{ id: 31, type: 'event', title: 'Winter Concert' }}
-				mentionableSingers={[{ id: 42, name: 'Avery Singer' }]}
+				mentionableSingersByCategory={{
+					8: [{ id: 42, name: 'Avery Singer' }],
+					9: [{ id: 99, name: 'Other Channel Singer' }],
+				}}
 			/>
 		);
 

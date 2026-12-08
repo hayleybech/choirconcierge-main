@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\BulkUpdateRsvpRequest;
+use App\Http\Requests\SaveOwnRsvpRequest;
 use App\Http\Requests\UpdateSingerRsvpRequest;
 use App\Models\CustomField;
 use App\Models\Enrolment;
@@ -17,7 +18,6 @@ use App\Traits\HasSingerSorts;
 use Auth;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -222,12 +222,9 @@ class RsvpController extends Controller
         );
     }
 
-    public function store(Request $request, Event $event): RedirectResponse
+    public function store(SaveOwnRsvpRequest $request, Event $event): RedirectResponse
     {
-        $validated = $request->validate([
-            'rsvp_response' => 'required|in:yes,maybe,no',
-            'details' => 'nullable|string|max:50',
-        ]);
+        $validated = $request->validated();
 
         if ($event->ensembles->isNotEmpty() && !$event->relevant_memberships()->where('memberships.id', Auth::user()->membership->id)->exists()) {
             abort(403, 'You are not eligible to RSVP for this event.');
@@ -246,12 +243,9 @@ class RsvpController extends Controller
         return back()->with(['status' => 'RSVP saved.']);
     }
 
-    public function update(Request $request, Event $event, Rsvp $rsvp): RedirectResponse
+    public function update(SaveOwnRsvpRequest $request, Event $event, Rsvp $rsvp): RedirectResponse
     {
-        $validated = $request->validate([
-            'rsvp_response' => 'required|in:yes,maybe,no',
-            'details' => 'nullable|string|max:50',
-        ]);
+        $validated = $request->validated();
 
         if ($event->ensembles->isNotEmpty() && !$event->relevant_memberships()->where('memberships.id', Auth::user()->membership->id)->exists()) {
             abort(403, 'You are not eligible to RSVP for this event.');

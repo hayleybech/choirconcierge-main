@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\CustomSorts\EventTypeSort;
 use App\Features\ForumFeature;
+use App\Http\Requests\BulkDestroyEventRequest;
+use App\Http\Requests\BulkUpdateEventRequest;
+use App\Http\Requests\EventEditRequest;
 use App\Http\Requests\EventRequest;
 use App\Models\Attendance;
 use App\Models\Ensemble;
@@ -68,10 +71,11 @@ class EventController extends Controller
 
     public function store(EventRequest $request): RedirectResponse
     {
+        $validated = $request->validated();
         $event = Event::create($request->safe()->except(['send_notification', 'notification_message', 'ensembles']));
 
-        if ($request->has('ensembles')) {
-            $event->ensembles()->sync($request->input('ensembles'));
+        if (array_key_exists('ensembles', $validated)) {
+            $event->ensembles()->sync($validated['ensembles'] ?? []);
         }
 
         $notification = new EventCreated($event);
@@ -102,8 +106,8 @@ class EventController extends Controller
             'event' => $event,
             'discussionTopics' => $forumEnabled ? $this->forumTopicList->attachedTo($event, $user) : collect(),
             'topicCategories' => $topicCategories,
-            'mentionableSingers' => $topicCategories->isNotEmpty()
-                ? $this->forumTopicList->mentionableSingers($user)
+            'mentionableSingersByCategory' => $topicCategories->isNotEmpty()
+                ? $this->forumTopicList->mentionableSingersByCategory($user)
                 : [],
             'individualCheckInUrl' => $this->getCheckInUrl($event),
             'rsvpCount' => [
@@ -152,12 +156,12 @@ class EventController extends Controller
         return URL::temporarySignedRoute('events.check-ins.index', $event->end_date, ['event' => $event]);
     }
 
-    public function edit(Event $event, Request $request): Response
+    public function edit(Event $event, EventEditRequest $request): Response
     {
         return Inertia::render('Events/Edit', [
             'event' => $event,
             'types' => EventType::all()->values(),
-            'mode' => $request->input('mode'),
+            'mode' => $request->validated('mode'),
             'ensembles' => Ensemble::all()->values(),
         ]);
     }
@@ -168,20 +172,21 @@ class EventController extends Controller
             return back()->with(['status' => 'The server tried to edit a repeating event incorrectly.', 'success' => false]);
         }
 
+        $validated = $request->validated();
         $event->fill($request->safe()->except(['send_notification', 'notification_message', 'ensembles']));
         $original = $event->getOriginal();
         $event->save();
 
-        if ($request->has('ensembles')) {
-            $event->ensembles()->sync($request->input('ensembles'));
+        if (array_key_exists('ensembles', $validated)) {
+            $event->ensembles()->sync($validated['ensembles'] ?? []);
         }
 
-        if ($request->input('is_repeating') && !$event->isRepeatDirty()) {
+        if (($validated['is_repeating'] ?? false) && !$event->isRepeatDirty()) {
             $event->createRepeats();
         }
 
-        if ($request->input('send_notification')) {
-            $notification = new EventUpdated($event, $original, $request->input('notification_message'));
+        if ($validated['send_notification'] ?? false) {
+            $notification = new EventUpdated($event, $original, $validated['notification_message'] ?? null);
             $recipients = Membership::active()->with('user')->get()->pluck('user');
             Notification::send($recipients, $notification);
             $notification->log($event->id, $recipients->first());
@@ -228,22 +233,13 @@ class EventController extends Controller
             ->with(['status' => 'Event cloned. ']);
     }
 
-    public function bulkUpdate(Request $request): RedirectResponse
+    public function bulkUpdate(BulkUpdateEventRequest $request): RedirectResponse
     {
-        $this->authorize('update', Event::class);
+        $validated = $request->validated();
+        $eventIds = collect($validated['event_ids']);
 
-        $request->validate([
-            'event_ids' => 'required|array',
-            'event_ids.*' => 'exists:events,id',
-            'event_type_id' => 'nullable|exists:event_types,id',
-            'ensemble_ids' => 'nullable|array',
-            'ensemble_ids.*' => 'exists:ensembles,id',
-        ]);
-
-        $eventIds = $request->input('event_ids');
-
-        if ($request->filled('event_type_id')) {
-            $updateData = ['type_id' => $request->event_type_id];
+        if (filled($validated['event_type_id'] ?? null)) {
+            $updateData = ['type_id' => $validated['event_type_id']];
 
             $recurringEvents = Event::whereIn('id', $eventIds)
                 ->where(function (Builder $query) {
@@ -252,47 +248,38 @@ class EventController extends Controller
                 ->with(['repeat_children'])
                 ->get();
 
-            $singleEventIds = array_diff($eventIds, $recurringEvents->pluck('id')->toArray());
-            if (!empty($singleEventIds)) {
+            $singleEventIds = $eventIds->diff($recurringEvents->modelKeys());
+            if ($singleEventIds->isNotEmpty()) {
                 Event::whereIn('id', $singleEventIds)->update($updateData);
             }
 
-            if ($recurringEvents->isNotEmpty()) {
-                $strategy = new UpdateSingleEventStrategy();
-                foreach ($recurringEvents as $event) {
-                    $strategy->handle($event, $updateData);
-                }
-            }
+            $updateStrategy = new UpdateSingleEventStrategy();
+            $recurringEvents->each(function (Event $event) use ($updateData, $updateStrategy): void {
+                $updateStrategy->handle($event, $updateData);
+            });
         }
 
-        if ($request->has('ensemble_ids')) {
-            $ensembleIds = $request->input('ensemble_ids');
-            foreach ($eventIds as $eventId) {
+        if (array_key_exists('ensemble_ids', $validated)) {
+            $ensembleIds = $validated['ensemble_ids'] ?? [];
+            $eventIds->each(function (int|string $eventId) use ($ensembleIds): void {
                 (new Event(['id' => $eventId]))->setRawAttributes(['id' => $eventId], true)->ensembles()->sync($ensembleIds);
-            }
+            });
         }
 
         return redirect()
             ->route('events.index')
-            ->with(['status' => count($eventIds) . ' events updated. ']);
+            ->with(['status' => $eventIds->count() . ' events updated. ']);
     }
 
-    public function bulkDestroy(Request $request): RedirectResponse
+    public function bulkDestroy(BulkDestroyEventRequest $request): RedirectResponse
     {
-        $this->authorize('delete', Event::class);
-
-        $request->validate([
-            'event_ids' => 'required|array',
-            'event_ids.*' => 'exists:events,id',
-        ]);
-
-        $eventIds = $request->input('event_ids');
+        $eventIds = collect($request->validated('event_ids'));
 
         Event::whereIn('id', $eventIds)->delete();
 
         return redirect()
             ->route('events.index')
-            ->with(['status' => count($eventIds) . ' events deleted.']);
+            ->with(['status' => $eventIds->count() . ' events deleted.']);
     }
 
     private function getEvents(): LengthAwarePaginator

@@ -131,6 +131,23 @@ describe('TopicForm editing', () => {
 		expect(screen.getByText('Announcements')).toBeInTheDocument();
 	});
 
+	test('uses only the selected channel mention suggestions for global creation', () => {
+		render(
+			<TopicForm
+				topicCategories={[
+					{ id: 8, title: 'Announcements' },
+					{ id: 9, title: 'Rehearsals' },
+				]}
+				mentionableSingersByCategory={{
+					8: [{ id: 42, name: 'Avery Singer', avatar_url: '/avery.jpg' }],
+					9: [{ id: 99, name: 'Other Channel Singer', avatar_url: '/other.jpg' }],
+				}}
+			/>
+		);
+
+		expect(screen.getByTestId('rich-text-input')).toHaveAttribute('data-mentionable-singers', '42');
+	});
+
 	test('shows the fixed channel name instead of a selector for channel-specific creation', () => {
 		render(
 			<TopicForm

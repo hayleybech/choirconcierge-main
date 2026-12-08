@@ -240,6 +240,7 @@ This section contains repository-specific information maintained alongside the g
 ### Controller and Collection Practices
 
 - When reading request values in a controller, use validated data rather than raw input.
+- Define all controller input validation in a dedicated `FormRequest`; do not call `$request->validate()` or `Validator::make()` in controllers.
 - If resolving an N+1 issue would require a larger refactor, ask before proceeding.
 - Prefer Laravel collections over PHP array functions.
 

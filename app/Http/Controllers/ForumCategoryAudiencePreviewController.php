@@ -2,22 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ForumCategoryAudiencePreviewRequest;
 use App\Models\Enrolment;
-use App\Models\ForumCategory;
 use App\Models\Membership;
 use App\Models\Role;
 use App\Models\VoicePart;
 use App\Services\ForumCategoryAudience;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class ForumCategoryAudiencePreviewController extends Controller
 {
-    public function __invoke(Request $request, ForumCategoryAudience $audience): JsonResponse
+    public function __invoke(ForumCategoryAudiencePreviewRequest $request, ForumCategoryAudience $audience): JsonResponse
     {
-        $this->authorize('create', ForumCategory::class);
-
-        $selections = $request->validate($audience->validationRules());
+        $selections = $request->validated();
         $selections['restrict_to_member_targets'] = ! empty($selections['member_singer_ids'])
             || ! empty($selections['member_role_ids'])
             || ! empty($selections['member_voice_part_ids']);

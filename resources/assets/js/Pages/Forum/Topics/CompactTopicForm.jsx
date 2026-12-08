@@ -27,7 +27,13 @@ const compactReactSelectStyles = {
 	clearIndicator: base => ({ ...base, padding: '4px' }),
 };
 
-const CompactTopicForm = ({ topicCategories = [], category, fixedAttachable, mentionableSingers = [] }) => {
+const CompactTopicForm = ({
+	topicCategories = [],
+	category,
+	fixedAttachable,
+	mentionableSingers = [],
+	mentionableSingersByCategory = {},
+}) => {
 	const { route } = useRoute();
 	const { data, setData, post, processing, errors } = useForm({
 		title: '',
@@ -49,6 +55,9 @@ const CompactTopicForm = ({ topicCategories = [], category, fixedAttachable, men
 	const selectedChannel = topicCategories.find(
 		topicCategory => String(topicCategory.id) === String(data.selectedCategoryId)
 	);
+	const selectedMentionableSingers = category
+		? mentionableSingers
+		: mentionableSingersByCategory[data.selectedCategoryId] ?? [];
 
 	return (
 		<div className="my-4 mx-6">
@@ -113,7 +122,7 @@ const CompactTopicForm = ({ topicCategories = [], category, fixedAttachable, men
 						ariaLabel="Message"
 						value={data.body}
 						updateFn={value => setData('body', value)}
-						mentionableSingers={mentionableSingers}
+						mentionableSingers={selectedMentionableSingers}
 						max={20000}
 						compact
 					/>

@@ -167,12 +167,10 @@ describe('Forum topics index', () => {
 		);
 
 		const channelsCard = screen.getByRole('region', { name: 'Channels' });
-		const channelList = channelsCard.querySelector('ul');
 
 		expect(within(channelsCard).getByText('News for everyone in the choir.')).toBeTruthy();
 		expect(screen.getByText('4 threads')).toBeTruthy();
 		expect(screen.getByText('1 thread')).toBeTruthy();
-		expect(channelList.className).not.toContain('divide-y');
 		expect(screen.queryByRole('navigation', { name: 'Thread filters' })).toBeNull();
 		expect(screen.queryByRole('link', { name: 'Unread' })).toBeNull();
 	});

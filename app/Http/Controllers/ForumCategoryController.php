@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DeleteForumCategoryRequest;
+use App\Http\Requests\SaveForumCategoryRequest;
 use App\Models\Ensemble;
 use App\Models\ForumCategory;
 use App\Models\Role;
 use App\Models\VoicePart;
-use App\Services\ForumCategoryAudience;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,35 +23,30 @@ class ForumCategoryController extends Controller
 
     public function index(): Response
     {
-        $user = auth()->user();
         $this->authorize('viewAny', ForumCategory::class);
 
-        $canManageCategories = $user->can('create', ForumCategory::class);
-        $visibleCategoryIds = ForumCategory::query()->visibleTo($user)->pluck('id');
-        $categories = ForumCategory::query()
-            ->when(!$canManageCategories, fn(Builder $query) => $query->visibleTo($user))
-            ->with('ensembles:id,name')
-            ->withCount('topics')
-            ->orderBy('title')
-            ->get()
-            ->map(fn(ForumCategory $category): array => [
-                'id' => $category->id,
-                'title' => $category->title,
-                'colour' => $category->colour,
-                'is_choir_wide' => $category->is_choir_wide,
-                'ensembles' => $category->ensembles->map(fn(Ensemble $ensemble): array => [
-                    'id' => $ensemble->id,
-                    'name' => $ensemble->name,
-                ]),
-                'can_view_topics' => $visibleCategoryIds->contains($category->id),
-                'topics_count' => $category->topics_count,
-            ])
-            ->values();
-
         return Inertia::render('Forum/Channels/Index', [
-            'categories' => $categories,
-            'ensembles' => $canManageCategories ? Ensemble::query()->orderBy('name')->get(['id', 'name'])->values() : [],
-            'canManageCategories' => $canManageCategories,
+            'categories' => ForumCategory::query()
+                ->when(!(auth()->user()->can('create', ForumCategory::class)), fn(Builder $query) => $query->visibleTo(auth()->user()))
+                ->with('ensembles:id,name')
+                ->withCount('topics')
+                ->orderBy('title')
+                ->get()
+                ->map(fn(ForumCategory $category): array => [
+                    'id' => $category->id,
+                    'title' => $category->title,
+                    'colour' => $category->colour,
+                    'is_choir_wide' => $category->is_choir_wide,
+                    'ensembles' => $category->ensembles->map(fn(Ensemble $ensemble): array => [
+                        'id' => $ensemble->id,
+                        'name' => $ensemble->name,
+                    ]),
+                    'can_view_topics' => ForumCategory::query()->visibleTo(auth()->user())->pluck('id')->contains($category->id),
+                    'topics_count' => $category->topics_count,
+                ])
+                ->values(),
+            'ensembles' => auth()->user()->can('create', ForumCategory::class) ? Ensemble::query()->orderBy('name')->get(['id', 'name'])->values() : [],
+            'canManageCategories' => auth()->user()->can('create', ForumCategory::class),
         ]);
     }
 
@@ -97,9 +91,9 @@ class ForumCategoryController extends Controller
         ]);
     }
 
-    public function store(Request $request, ForumCategoryAudience $audience): RedirectResponse
+    public function store(SaveForumCategoryRequest $request): RedirectResponse
     {
-        $data = $request->validate($this->rules($audience));
+        $data = $request->validated();
         $ensembleIds = collect($data['ensemble_ids'] ?? []);
 
         DB::transaction(function () use ($data, $ensembleIds): void {
@@ -116,9 +110,9 @@ class ForumCategoryController extends Controller
         return redirect()->route('forum.categories.index')->with(['status' => 'Forum category created.']);
     }
 
-    public function update(Request $request, ForumCategory $forum_category, ForumCategoryAudience $audience): RedirectResponse
+    public function update(SaveForumCategoryRequest $request, ForumCategory $forum_category): RedirectResponse
     {
-        $data = $request->validate($this->rules($audience));
+        $data = $request->validated();
         $ensembleIds = collect($data['ensemble_ids'] ?? []);
 
         DB::transaction(function () use ($data, $ensembleIds, $forum_category): void {
@@ -135,29 +129,13 @@ class ForumCategoryController extends Controller
         return redirect()->route('forum.categories.index')->with(['status' => 'Forum category saved.']);
     }
 
-    public function destroy(Request $request, ForumCategory $forum_category): RedirectResponse
+    public function destroy(DeleteForumCategoryRequest $request, ForumCategory $forum_category): RedirectResponse
     {
-        $request->validate([
-            'confirmation' => ['required', 'in:DELETE'],
-        ]);
-
         $forum_category->delete();
 
         return back()->with(['status' => 'Forum category deleted.']);
     }
 
-    /**
-     * @return array<string, array<int, mixed>>
-     */
-    private function rules(ForumCategoryAudience $audience): array
-    {
-        return [
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'colour' => ['sometimes', 'required', Rule::in(ForumCategory::COLOURS)],
-            ...$audience->validationRules(),
-        ];
-    }
 
     /**
      * @param array<string, mixed> $data

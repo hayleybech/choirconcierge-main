@@ -10,12 +10,18 @@ use App\Models\ForumTopic;
 use App\Models\Membership;
 use App\Models\Song;
 use App\Models\User;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Collection;
 
 class ForumTopicList
 {
+    public function __construct(private ForumCategoryAudience $categoryAudience)
+    {
+    }
     /** @return Collection<int, array<string, mixed>> */
     public function attachedTo(Event|Song $attachable, ?User $user): Collection
     {
@@ -32,7 +38,7 @@ class ForumTopicList
             ->with([
                 'authorMembership.user',
                 'category',
-                'attachable',
+                'attachable' => $this->attachableConstraint($user),
                 'latestReply.authorMembership.user',
                 'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
@@ -74,19 +80,23 @@ class ForumTopicList
             ->values();
     }
 
+    public function attachableConstraint(User $user): Closure
+    {
+        return fn(MorphTo $morphTo) => $morphTo->constrain([
+            Song::class => fn(Builder $query): Builder => $query->forEnsembles($user),
+            Event::class => fn(Builder $query): Builder => $query->forEnsembles($user),
+        ]);
+    }
+
     /** @return array<int, array{id: int, name: string, avatar_url: string|null}> */
-    public function mentionableSingers(?User $user): array
+    public function mentionableSingers(?User $user, ForumCategory $category): array
     {
         if ($user === null) {
             return [];
         }
 
-        return Membership::query()
-            ->active()
-            ->where('user_id', '!=', $user->id)
-            ->with('user')
-            ->get()
-            ->sortBy(fn(Membership $membership): string => $membership->user?->name ?? '')
+        return $this->categoryAudience->membersForCategory($category)
+            ->reject(fn(Membership $membership): bool => $membership->user_id === $user->id)
             ->map(fn(Membership $membership): ?array => $membership->user ? [
                 'id' => $membership->id,
                 'name' => $membership->user->name,
@@ -94,6 +104,20 @@ class ForumTopicList
             ] : null)
             ->filter()
             ->values()
+            ->all();
+    }
+
+    /** @return array<int, array<int, array{id: int, name: string, avatar_url: string|null}>> */
+    public function mentionableSingersByCategory(?User $user): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        return $this->visibleCategories($user)
+            ->mapWithKeys(fn(ForumCategory $category): array => [
+                $category->id => $this->mentionableSingers($user, $category),
+            ])
             ->all();
     }
 

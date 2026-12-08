@@ -206,7 +206,7 @@ class SongControllerTest extends TestCase
                 ->where('forumEnabled', false)
                 ->where('discussionTopics', [])
                 ->where('topicCategories', [])
-                ->where('mentionableSingers', [])
+                ->where('mentionableSingersByCategory', [])
             );
     }
 

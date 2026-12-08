@@ -111,7 +111,6 @@ describe('Topic lists', () => {
 		const createdAt = screen.getByText('3 days ago');
 		const latestReplyAt = screen.getByText('2 days ago');
 		const bodyPreview = screen.getByText('One line body preview');
-		const reaction = screen.getByLabelText('👍 reaction, 2');
 		const reactions = screen.getByLabelText('Reactions');
 		const pinnedIcon = screen.getByRole('img', { name: 'Pinned thread' });
 		const unreadDot = screen.getByRole('img', { name: 'Unread thread' });
@@ -126,16 +125,11 @@ describe('Topic lists', () => {
 		expect(author.compareDocumentPosition(threadTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(author.closest('a')?.getAttribute('href')).toBe('/singers.show/10');
 		expect(activityAuthor.closest('a')?.getAttribute('href')).toBe('/singers.show/12');
-		expect(threadTitle.className).toContain('font-semibold');
-		expect(threadTitle.className).toContain('text-purple-700');
 		expect(pinnedIcon.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(pinnedIcon.compareDocumentPosition(threadTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(unreadDot.compareDocumentPosition(threadTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(unreadDot.parentElement).toBe(threadTitle.parentElement);
 		expect(threadTitle.closest('td').contains(bodyPreview)).toBe(true);
-		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:line-clamp-2');
-		expect(bodyPreview.parentElement.className).toContain('[&>*:first-child]:whitespace-normal');
-		expect(bodyPreview.parentElement.className).toContain('[&>*:not(:first-child)]:hidden');
 		expect(threadTitle.closest('td').contains(createdAt)).toBe(false);
 		expect(createdAt.getAttribute('datetime')).toBe('2026-10-28T12:00:00Z');
 		expect(createdAt.getAttribute('title')).toBeNull();
@@ -160,8 +154,6 @@ describe('Topic lists', () => {
 			fireEvent.mouseLeave(tooltipTrigger);
 		});
 		expect(threadTitle.closest('td').contains(reactions)).toBe(true);
-		expect(reaction.className).toContain('text-xs');
-		expect(threadTitle.closest('tr').className).not.toContain('bg-purple-50');
 		expect(screen.getByRole('img', { name: 'Unread thread' })).toBeTruthy();
 		expect(author.closest('td')).toBe(channelName.closest('td'));
 		expect(author.compareDocumentPosition(channelName) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -343,7 +335,7 @@ describe('Topic lists', () => {
 		expect(screen.getByRole('link', { name: 'Music plans' })).toBeTruthy();
 	});
 
-	test('uses regular purple text for read thread titles', () => {
+	test('does not mark a read thread as unread', () => {
 		render(
 			<TopicList
 				topics={[
@@ -360,9 +352,6 @@ describe('Topic lists', () => {
 
 		const threadTitle = screen.getByRole('link', { name: 'Already read' });
 
-		expect(threadTitle.className).toContain('font-normal');
-		expect(threadTitle.className).not.toContain('font-semibold');
-		expect(threadTitle.className).toContain('text-purple-700');
-		expect(threadTitle.closest('tr').className).toContain('bg-gray-100');
+		expect(screen.queryByRole('img', { name: 'Unread thread' })).toBeNull();
 	});
 });

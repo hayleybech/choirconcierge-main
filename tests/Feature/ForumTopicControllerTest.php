@@ -2,6 +2,7 @@
 
 use App\Enums\SingerStatus;
 use App\Features\ForumFeature;
+use App\Models\Enrolment;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\ForumCategory;
@@ -10,6 +11,7 @@ use App\Models\ForumTopic;
 use App\Models\Membership;
 use App\Models\Role;
 use App\Models\Song;
+use App\Models\SongStatus;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VoicePart;
@@ -687,9 +689,9 @@ test('authors edit their replies while channel moderators can manage topics and 
             'title' => 'Moderator edit',
             'body' => 'Updated by a moderator.',
         ])
-        ->assertRedirect();
+        ->assertForbidden();
 
-    expect($topic->fresh()->title)->toBe('Moderator edit');
+    expect($topic->fresh()->title)->toBe('Author edit');
 
     $this->actingAs($moderator->user)
         ->delete(the_tenant_route('forum.topics.destroy', ['forum_topic' => $topic]))
@@ -813,40 +815,79 @@ test('only moderators lock and pin topics while locked topics remain readable', 
     expect($topic->fresh()->is_pinned)->toBeFalse();
 });
 
-test('channels without assigned moderators reserve topic moderation for Admins while reply edits remain author-only', function () {
+test('moderators and administrators can delete topics and replies but cannot edit others content', function () {
     $author = createForumTopicMember();
-    $moderatorRole = createForumTopicMember(['forum_moderate']);
+    $moderator = createForumTopicMember();
     $admin = createForumTopicMember();
     $admin->roles()->attach(Role::create(['name' => 'Admin', 'abilities' => []]));
-    $topic = createForumTopic(ForumCategory::factory()->create(), $author);
+    $superAdmin = createForumTopicMember();
+    config(['app.super_admin_email' => $superAdmin->user->email]);
+    $category = ForumCategory::factory()->create();
+    $category->syncAudience([
+        'member_singer_ids' => [$author->user_id],
+        'member_role_ids' => [],
+        'member_voice_part_ids' => [],
+        'moderator_ids' => [$moderator->user_id],
+    ]);
+    $topic = createForumTopic($category, $author);
     $reply = ForumReply::create([
         'forum_topic_id' => $topic->id,
         'membership_id' => $author->id,
         'body' => 'A reply to moderate.',
     ]);
+    $adminTopic = createForumTopic(ForumCategory::factory()->create(), $author);
+    $adminReply = ForumReply::create([
+        'forum_topic_id' => $adminTopic->id,
+        'membership_id' => $author->id,
+        'body' => 'A reply for Admin moderation.',
+    ]);
+    $superAdminTopic = createForumTopic(ForumCategory::factory()->create(), $author);
+    $superAdminReply = ForumReply::create([
+        'forum_topic_id' => $superAdminTopic->id,
+        'membership_id' => $author->id,
+        'body' => 'A reply for super-admin moderation.',
+    ]);
 
-    $this->actingAs($moderatorRole->user)
-        ->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $topic]))
+    $this->actingAs($moderator->user)
+        ->put(the_tenant_route('forum.topics.update', ['forum_topic' => $topic]), [
+            'title' => 'Edited by a moderator.',
+            'body' => 'This change must be refused.',
+        ])
         ->assertForbidden();
 
-    $this->actingAs($moderatorRole->user)
+    $this->actingAs($moderator->user)
         ->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
             'body' => 'Unauthorized moderation.',
         ])
         ->assertForbidden();
 
     $this->actingAs($admin->user)
-        ->put(the_tenant_route('forum.topics.lock.update', ['forum_topic' => $topic]))
+        ->put(the_tenant_route('forum.topics.update', ['forum_topic' => $adminTopic]), [
+            'title' => 'Edited by an Admin.',
+            'body' => 'This change must be refused.',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($admin->user)
+        ->put(the_tenant_route('forum.replies.update', ['forum_reply' => $adminReply]), [
+            'body' => 'This reply edit must be refused.',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($admin->user)
+        ->delete(the_tenant_route('forum.replies.destroy', ['forum_reply' => $adminReply]))
         ->assertRedirect();
 
-    $this->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
-        'body' => 'Admin moderation.',
-    ])->assertForbidden();
+    $this->actingAs($admin->user)
+        ->delete(the_tenant_route('forum.topics.destroy', ['forum_topic' => $adminTopic]))
+        ->assertRedirect();
 
-    expect($reply->fresh()->body)->toBe('A reply to moderate.');
-
-    $superAdmin = createForumTopicMember();
-    config(['app.super_admin_email' => $superAdmin->user->email]);
+    $this->actingAs($superAdmin->user)
+        ->put(the_tenant_route('forum.topics.update', ['forum_topic' => $superAdminTopic]), [
+            'title' => 'Edited by a super admin.',
+            'body' => 'This change must be refused.',
+        ])
+        ->assertForbidden();
 
     $this->actingAs($superAdmin->user)
         ->put(the_tenant_route('forum.replies.update', ['forum_reply' => $reply]), [
@@ -854,7 +895,26 @@ test('channels without assigned moderators reserve topic moderation for Admins w
         ])
         ->assertForbidden();
 
-    expect($reply->fresh()->body)->toBe('A reply to moderate.');
+    $this->actingAs($superAdmin->user)
+        ->delete(the_tenant_route('forum.topics.destroy', ['forum_topic' => $superAdminTopic]))
+        ->assertRedirect();
+
+    $this->actingAs($moderator->user)
+        ->delete(the_tenant_route('forum.replies.destroy', ['forum_reply' => $reply]))
+        ->assertRedirect();
+
+    $this->actingAs($superAdmin->user)
+        ->delete(the_tenant_route('forum.replies.destroy', ['forum_reply' => $superAdminReply]))
+        ->assertRedirect();
+
+    expect($topic->fresh()->title)->toBe('Rehearsal plans')
+        ->and($reply->fresh()->body)->toBe('A reply to moderate.')
+        ->and($adminTopic->fresh()->title)->toBe('Rehearsal plans')
+        ->and($adminTopic->fresh()->trashed())->toBeTrue()
+        ->and($adminReply->fresh()->trashed())->toBeTrue()
+        ->and($superAdminTopic->fresh()->title)->toBe('Rehearsal plans')
+        ->and($superAdminTopic->fresh()->trashed())->toBeTrue()
+        ->and($superAdminReply->fresh()->trashed())->toBeTrue();
 });
 
 test('channel moderators can moderate discussions only in their assigned channel', function () {
@@ -879,6 +939,8 @@ test('channel moderators can moderate discussions only in their assigned channel
 
     $assignedTopic = createForumTopic($assignedCategory, $assignedAuthor);
     $otherTopic = createForumTopic($otherCategory, $otherAuthor);
+    $assignedTopicToDelete = createForumTopic($assignedCategory, $assignedAuthor, ['title' => 'Assigned deletion target']);
+    $otherTopicToDelete = createForumTopic($otherCategory, $otherAuthor, ['title' => 'Other deletion target']);
     $assignedReply = ForumReply::create([
         'forum_topic_id' => $assignedTopic->id,
         'membership_id' => $assignedAuthor->id,
@@ -911,7 +973,18 @@ test('channel moderators can moderate discussions only in their assigned channel
         'body' => 'Unauthorized edit',
     ])->assertForbidden();
 
+    $this->delete(the_tenant_route('forum.topics.destroy', ['forum_topic' => $assignedTopicToDelete]))
+        ->assertRedirect();
+    $this->delete(the_tenant_route('forum.topics.destroy', ['forum_topic' => $otherTopicToDelete]))
+        ->assertForbidden();
+    $this->delete(the_tenant_route('forum.replies.destroy', ['forum_reply' => $assignedReply]))
+        ->assertRedirect();
+    $this->delete(the_tenant_route('forum.replies.destroy', ['forum_reply' => $otherReply]))
+        ->assertForbidden();
+
     expect($assignedTopic->refresh()->is_locked)->toBeTrue()
+        ->and($assignedTopicToDelete->fresh()->trashed())->toBeTrue()
+        ->and($otherTopicToDelete->fresh()->trashed())->toBeFalse()
         ->and($assignedReply->refresh()->body)->toBe('Assigned channel reply')
         ->and($otherReply->refresh()->body)->toBe('Other channel reply');
 });
@@ -1468,13 +1541,33 @@ test('members can open a channel-agnostic thread creation page with only accessi
         );
 });
 
-test('thread and reply editors receive only other active singers for mentions', function () {
+test('thread and reply editors receive only active singers who can access the channel', function () {
     $member = createForumTopicMember();
     $mentionableSinger = createForumTopicMember();
+    $inaccessibleSinger = createForumTopicMember();
     $inactiveSinger = createForumTopicMember();
+    $accessibleEnsemble = Ensemble::factory()->create();
+    $inaccessibleEnsemble = Ensemble::factory()->create();
+    Enrolment::factory()->create([
+        'membership_id' => $member->id,
+        'ensemble_id' => $accessibleEnsemble->id,
+    ]);
+    Enrolment::factory()->create([
+        'membership_id' => $mentionableSinger->id,
+        'ensemble_id' => $accessibleEnsemble->id,
+    ]);
+    Enrolment::factory()->create([
+        'membership_id' => $inaccessibleSinger->id,
+        'ensemble_id' => $inaccessibleEnsemble->id,
+    ]);
+    Enrolment::factory()->create([
+        'membership_id' => $inactiveSinger->id,
+        'ensemble_id' => $accessibleEnsemble->id,
+    ]);
     $inactiveSinger->statuses()->update(['status' => SingerStatus::INACTIVE_MEMBERS->value]);
     expect($inactiveSinger->fresh()->status->status)->toBe(SingerStatus::INACTIVE_MEMBERS);
-    $category = ForumCategory::factory()->create();
+    $category = ForumCategory::factory()->create(['is_choir_wide' => false]);
+    $category->ensembles()->attach($accessibleEnsemble);
     $topic = createForumTopic($category, $member);
     $assertMentionableSingers = fn(Collection $singers): bool => $singers
         ->contains(fn(array $singer): bool => $singer['id'] === $mentionableSinger->id
@@ -1490,7 +1583,7 @@ test('thread and reply editors receive only other active singers for mentions', 
         ->assertOk()
         ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Topics/Create')
-            ->where('mentionableSingers', $assertMentionableSingers)
+            ->where('mentionableSingersByCategory.'.$category->id, $assertMentionableSingers)
         );
 
     $this->actingAs($member->user)
@@ -1530,4 +1623,65 @@ test('thread authors can open the dedicated edit page but other members cannot',
     $this->actingAs($otherMember->user)
         ->get(the_tenant_route('forum.topics.edit', ['forum_topic' => $topic]))
         ->assertForbidden();
+});
+
+test('members cannot attach songs or events from ensembles they cannot access', function () {
+    $member = createForumTopicMember();
+    $visibleEnsemble = Ensemble::factory()->create();
+    $hiddenEnsemble = Ensemble::factory()->create();
+    Enrolment::factory()->create([
+        'membership_id' => $member->id,
+        'ensemble_id' => $visibleEnsemble->id,
+    ]);
+    $activeSongStatus = SongStatus::query()->where('title', 'Active')->firstOrFail();
+    $song = Song::factory()->create(['status_id' => $activeSongStatus->id]);
+    $song->ensembles()->attach($hiddenEnsemble);
+    $event = Event::factory()->create();
+    $event->ensembles()->attach($hiddenEnsemble);
+    $storeTopicUrl = the_tenant_route('forum.categories.topics.store', [
+        'forum_category' => ForumCategory::factory()->create(),
+    ]);
+
+    collect(['song' => $song, 'event' => $event])
+        ->each(function (Event|Song $attachable, string $type) use ($member, $storeTopicUrl): void {
+            $this->actingAs($member->user)
+                ->post($storeTopicUrl, [
+                    'title' => 'Attachment privacy check',
+                    'body' => 'This topic must not keep an inaccessible attachment.',
+                    'attachable_type' => $type,
+                    'attachable_id' => $attachable->id,
+                ])
+                ->assertSessionHasErrors('attachable_id');
+        });
+
+    expect(ForumTopic::query()->count())->toBe(0);
+});
+
+test('topic list and detail hide inaccessible event metadata', function () {
+    $member = createForumTopicMember();
+    $visibleEnsemble = Ensemble::factory()->create();
+    $hiddenEnsemble = Ensemble::factory()->create();
+    Enrolment::factory()->create([
+        'membership_id' => $member->id,
+        'ensemble_id' => $visibleEnsemble->id,
+    ]);
+    $event = Event::factory()->create(['title' => 'Private ensemble event']);
+    $event->ensembles()->attach($hiddenEnsemble);
+    $topic = createForumTopic(ForumCategory::factory()->create(), $member);
+    $topic->attachable()->associate($event);
+    $topic->save();
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.index'))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topics.0.attachable', null)
+        );
+
+    $this->actingAs($member->user)
+        ->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->where('topic.attachable', null)
+        );
 });

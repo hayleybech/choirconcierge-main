@@ -44,6 +44,19 @@ class EventControllerTest extends TestCase
             );
     }
 
+    public function test_edit_preserves_the_recurring_event_mode(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $event = Event::factory()->repeating()->create();
+
+        $this->get(the_tenant_route('events.edit', [$event]).'?mode=following')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Events/Edit')
+                ->where('mode', 'following')
+            );
+    }
+
     public function test_destroy_redirects_to_index(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));
@@ -209,7 +222,7 @@ class EventControllerTest extends TestCase
                 ->where('forumEnabled', false)
                 ->where('discussionTopics', [])
                 ->where('topicCategories', [])
-                ->where('mentionableSingers', [])
+                ->where('mentionableSingersByCategory', [])
             );
     }
 
@@ -653,6 +666,39 @@ class EventControllerTest extends TestCase
 
         $this->post(the_tenant_route('events.bulk-update'), $data)
             ->assertForbidden();
+    }
+
+    public function test_store_creates_month_end_monthly_occurrences(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $dateFormat = 'Y-m-d H:i:s';
+        $requestData = [
+            'title' => 'Month-end rehearsal',
+            'call_time' => '2026-01-31 10:00:00',
+            'start_date' => '2026-01-31 11:00:00',
+            'end_date' => '2026-01-31 13:00:00',
+            'location_name' => 'Main hall',
+            'location_address' => '100 Main Street',
+            'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
+            'is_repeating' => true,
+            'repeat_frequency_unit' => 'months',
+            'repeat_until' => '2026-03-31 10:00:00',
+        ];
+
+        $this->post(the_tenant_route('events.store'), $requestData)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('events', 3);
+
+        collect(['2026-02-28 10:00:00', '2026-03-31 10:00:00'])
+            ->map(fn(string $callTime): string => tz_from_tenant_to_utc($callTime)->format($dateFormat))
+            ->each(function (string $callTime): void {
+                $this->assertDatabaseHas('events', [
+                    'title' => 'Month-end rehearsal',
+                    'call_time' => $callTime,
+                ]);
+            });
     }
 
     public static function eventProvider(): array

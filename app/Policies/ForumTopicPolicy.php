@@ -18,7 +18,7 @@ class ForumTopicPolicy
         }
 
         if ($user->isSuperAdmin || $membership->hasRole('Admin')) {
-            return true;
+            return $ability === 'update' ? null : true;
         }
 
         return null;
@@ -48,8 +48,8 @@ class ForumTopicPolicy
     public function update(User $user, ForumTopic $forumTopic): bool
     {
         return ! $forumTopic->trashed()
-            && ($this->canModerate($user, $forumTopic)
-                || ($forumTopic->membership_id === $user->membership->id && $user->can('view', $forumTopic)));
+            && $forumTopic->membership_id === $user->membership->id
+            && $user->can('view', $forumTopic);
     }
 
     public function delete(User $user, ForumTopic $forumTopic): bool

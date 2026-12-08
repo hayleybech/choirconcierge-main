@@ -4,15 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\Song;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Response;
 
 class FindForumTopicAttachableController extends Controller
 {
-    public function __invoke(?string $keyword = null): JsonResponse
+    public function __invoke(Request $request, ?string $keyword = null): JsonResponse
     {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
         $keyword = trim($keyword ?? '');
 
         if ($keyword === '') {
@@ -26,6 +31,7 @@ class FindForumTopicAttachableController extends Controller
             ['categories', 'status', 'ensembles'],
             ['categories:id,title', 'status:id,title'],
             $searchTerm,
+            $user,
         );
         $events = $this->searchByTitle(
             Event::class,
@@ -33,6 +39,7 @@ class FindForumTopicAttachableController extends Controller
             ['type', 'ensembles'],
             ['type:id,title'],
             $searchTerm,
+            $user,
         );
 
         return Response::json($songs
@@ -56,8 +63,10 @@ class FindForumTopicAttachableController extends Controller
         array $relationsToSkip,
         array $relationsToLoad,
         string $searchTerm,
+        User $user,
     ): Collection {
         return $modelClass::query()
+            ->forEnsembles($user)
             ->without($relationsToSkip)
             ->with($relationsToLoad)
             ->where('title', 'LIKE', $searchTerm)

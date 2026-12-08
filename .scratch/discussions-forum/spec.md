@@ -8,7 +8,7 @@ Active choir members need a shared, organized place to discuss choir matters whi
 
 ## Solution
 
-Provide a tenant-scoped forum with flat categories, category-level ensemble restrictions, topics, one-level nested replies, safe Markdown, emoji reactions, topic following, and access-filtered mentions. Use membership role abilities for category management and moderation. Aggregate eligible forum activity into one daily digest delivered in the tenant’s morning timezone.
+Provide a tenant-scoped forum with flat categories, category-level ensemble restrictions, topics, one-level nested replies, safe Markdown, emoji reactions, topic following, and access-filtered mentions. Use membership role abilities for category management only; assign moderators to individual categories. Moderation means deleting other members’ topics and replies, never editing them. Channel moderators are limited to assigned categories; Admins and super admins can moderate any channel. Aggregate eligible forum activity into one daily digest delivered in the tenant’s morning timezone.
 
 ## User Stories
 
@@ -24,7 +24,7 @@ Provide a tenant-scoped forum with flat categories, category-level ensemble rest
 10. As a topic author, I want to edit my own topic, so that I can correct or clarify it.
 11. As a reply author, I want to edit my own reply, so that I can correct or clarify it.
 12. As a topic or reply author, I want to remove my own content, so that I can withdraw something I posted.
-13. As an authorized moderator, I want to edit or remove any topic or reply, so that I can address inappropriate or incorrect content.
+13. As a channel moderator, I want to delete other members’ topics and replies in my assigned channel, so that I can remove inappropriate content without editing someone else’s words. Admins and super admins can perform this moderation on any channel.
 14. As an authorized moderator, I want to restore removed content, so that removals can be reversed when appropriate.
 15. As an authorized moderator, I want to lock a topic, so that further replies stop while the discussion remains readable.
 16. As an authorized moderator, I want to pin a topic, so that important discussions remain prominent in their category.
@@ -47,7 +47,7 @@ Provide a tenant-scoped forum with flat categories, category-level ensemble rest
 - Use flat categories; categories may be choir-wide or restricted to selected ensembles. Topics and their replies inherit category visibility.
 - Store categories, topics, replies, reactions, follows, and mentions relationally. Enforce a maximum of one reply-to-reply level.
 - Allow any emoji on topics and replies, with uniqueness per member, emoji, and target.
-- Allow authors to edit and remove their own content; use membership role abilities for category management and moderator actions, including lock, pin, remove, and restore.
+- Allow authors to edit and remove their own content; assign moderators per channel rather than through a membership role ability. Channel moderators may delete others’ topics and replies and use the existing topic lock, pin, and restore controls, but may not edit another member’s content. Admins and super admins may moderate any channel. Membership role abilities govern category management only.
 - Render safe Markdown and restrict mention lookup to members who can access the content.
 - Topic following powers both a followed-topics list and reply digest eligibility.
 - New-topic email is enabled by default for eligible visible members; replies are included for topic followers; mention email has a separate opt-in. Exclude the actor from their own activity notifications.
@@ -58,7 +58,7 @@ Provide a tenant-scoped forum with flat categories, category-level ensemble rest
 
 - Prefer feature tests at the user-facing request/authorization seam; assert observable access, content, and email behavior rather than internal implementation details.
 - Test category and inherited topic/reply visibility across tenants and ensembles, including mention suggestions and digest recipients.
-- Test role-ability authorization, author ownership, moderation actions, locked-topic reply rejection, and the one-level reply limit.
+- Test category-management ability, author ownership, channel-assigned moderation, Admin and super-admin moderation across channels, locked-topic reply rejection, and the one-level reply limit.
 - Test Markdown safety, reaction uniqueness, topic following/list behavior, preference defaults and opt-in, actor exclusion, digest aggregation, and tenant-timezone delivery.
 - Use the existing Pest poll feature tests, including `PollEnsembleTest` and `PollFilterSortTest`, as prior art for visibility and feature coverage.
 

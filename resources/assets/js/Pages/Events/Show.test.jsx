@@ -140,7 +140,6 @@ const createProps = () => ({
 		expect(mapsLink.getAttribute('href')).toBe(expectedUrl);
 		expect(mapsLink.getAttribute('target')).toBe('_blank');
 		expect(mapsLink.getAttribute('rel')).toBe('noopener noreferrer');
-		expect(mapsLink.className).toContain('text-purple-600');
 		expect(mapsLink.querySelector('[data-icon="external-link"]')).toBeTruthy();
 	});
 

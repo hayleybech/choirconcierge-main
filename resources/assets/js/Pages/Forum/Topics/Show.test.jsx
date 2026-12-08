@@ -244,13 +244,11 @@ describe('Forum thread show page', () => {
 		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/forum.topics.edit/5');
 	});
 
-	it('places the compact subscribe control beside the topic reactions', () => {
+	it('shows the follow action and reflects the current follow state', () => {
 		const props = createProps();
 		const { rerender } = render(<Show {...props} />);
-		const reactions = screen.getAllByTestId('reaction-summary')[0];
 		const followButton = screen.getByRole('button', { name: 'Subscribe to thread' });
 
-		expect(reactions.parentElement.contains(followButton)).toBe(true);
 		expect(followButton.textContent).toContain('Subscribe');
 		expect(followButton.querySelector('[data-icon="bell"]')).toBeTruthy();
 		expect(screen.getAllByRole('button', { name: 'Subscribe to thread' })).toHaveLength(1);

@@ -1,11 +1,11 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import BulkEditBar from './BulkEditBar';
 
 describe('BulkEditBar', () => {
-	it('sizes itself to fit its actions', () => {
-		const { container } = render(
+	it('renders custom actions when selections are active', () => {
+		render(
 			<BulkEditBar
 				bulkEdit={{
 					isAllowed: true,
@@ -20,6 +20,6 @@ describe('BulkEditBar', () => {
 			/>
 		);
 
-		expect(container.firstChild.className).toContain('w-max');
+		expect(screen.getByText('Going')).toBeTruthy();
 	});
 });

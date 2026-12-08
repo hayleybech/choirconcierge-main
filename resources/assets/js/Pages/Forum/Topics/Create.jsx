@@ -13,7 +13,13 @@ import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 import TopicForm from './TopicForm';
 
-const Create = ({ topicCategories, category, mentionableSingers = [], setSidebarOpen }) => {
+const Create = ({
+	topicCategories,
+	category,
+	mentionableSingers = [],
+	mentionableSingersByCategory = {},
+	setSidebarOpen,
+}) => {
 	const { route } = useRoute();
 	const title = category ? 'Start a thread' : 'Create a Thread';
 	const breadcrumbs = [
@@ -55,6 +61,7 @@ const Create = ({ topicCategories, category, mentionableSingers = [], setSidebar
 				topicCategories={topicCategories}
 				category={category}
 				mentionableSingers={mentionableSingers}
+				mentionableSingersByCategory={mentionableSingersByCategory}
 			/>
 		</>
 	);
