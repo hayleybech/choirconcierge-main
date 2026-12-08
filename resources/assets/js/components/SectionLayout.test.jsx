@@ -31,7 +31,8 @@ describe('SectionLayout', () => {
 		{ id: 'hidden', column: 1, title: 'Hidden', show: false, content: <div>Hidden content</div> },
 	];
 	const layout = {
-		className: 'grid-cols-1 divide-y divide-gray-300 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-4',
+		className:
+			'grid-cols-1 divide-y divide-gray-300 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-4',
 		columns: [{ className: 'sm:col-span-2' }, { className: 'sm:col-span-1' }],
 	};
 
@@ -88,9 +89,19 @@ describe('SectionLayout', () => {
 
 		expect(scrollBy).toHaveBeenCalledWith({ left: 160, behavior: 'smooth' });
 		expect(tabList.scrollLeft).toBe(160);
+		expect(screen.getByRole('button', { name: 'Scroll tabs to the left' })).toBeTruthy();
 
 		tabList.scrollLeft = 400;
 		fireEvent.scroll(tabList);
 		expect(screen.queryByRole('button', { name: 'Scroll tabs to the right' })).toBeNull();
+		const scrollBackwardButton = screen.getByRole('button', { name: 'Scroll tabs to the left' });
+		fireEvent.click(scrollBackwardButton);
+
+		expect(scrollBy).toHaveBeenLastCalledWith({ left: -160, behavior: 'smooth' });
+		expect(tabList.scrollLeft).toBe(240);
+
+		tabList.scrollLeft = 0;
+		fireEvent.scroll(tabList);
+		expect(screen.queryByRole('button', { name: 'Scroll tabs to the left' })).toBeNull();
 	});
 });
