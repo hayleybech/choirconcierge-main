@@ -86,7 +86,12 @@ const Index = ({
 		{ id: 'attendance-updated', name: 'Updated' },
 	];
 
-	const filters = createAttendanceFilterDescriptors({ voiceParts, ensembles, singerStatuses });
+	const filters = createAttendanceFilterDescriptors({
+		voiceParts,
+		ensembles,
+		eventEnsembles: event.ensembles,
+		singerStatuses,
+	});
 
 	const sortFilterForm = useSortFilterForm(['events.attendances.index', { event: event.id }], filters, sorts);
 

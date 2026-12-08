@@ -8,7 +8,20 @@ import {
 	createSingerVoicePartFilter,
 } from '../../../components/SingerFilterDescriptors';
 
-export function createAttendanceFilterDescriptors({ voiceParts, ensembles, singerStatuses }) {
+export function createAttendanceFilterDescriptors({ voiceParts, ensembles, eventEnsembles = [], singerStatuses }) {
+	const eventEnsembleIds = eventEnsembles.map(ensemble => String(ensemble.id));
+	const ensembleOptions = ensembles.map(ensemble => {
+		const wasInvited = eventEnsembleIds.includes(String(ensemble.id));
+
+		return {
+			id: ensemble.id,
+			name: ensemble.name,
+			...(!wasInvited && {
+				disabled: true,
+				tooltip: "This ensemble wasn't invited to the event.",
+			}),
+		};
+	});
 	const singerStatusFilter = createSingerStatusFilter({
 		statuses: singerStatuses,
 		name: 'status.id',
@@ -57,6 +70,8 @@ export function createAttendanceFilterDescriptors({ voiceParts, ensembles, singe
 		createSingerVoicePartFilter(voiceParts, { drawerOrder: 2, clearLabel: 'None' }),
 		...createSingerEnsembleFilters(ensembles, {
 			name: 'enrolments.ensemble_id',
+			defaultValue: eventEnsembles.map(ensemble => ensemble.id),
+			options: ensembleOptions,
 			drawerOrder: 4,
 			clearLabel: 'None',
 		}),
