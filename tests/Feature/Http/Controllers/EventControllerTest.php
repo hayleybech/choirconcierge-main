@@ -3,9 +3,12 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\SingerStatus;
+use App\Features\ForumFeature;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\EventType;
+use App\Models\ForumCategory;
+use App\Models\ForumTopic;
 use App\Models\Rsvp;
 use App\Notifications\EventCreated;
 use App\Notifications\EventUpdated;
@@ -38,6 +41,19 @@ class EventControllerTest extends TestCase
                 ->component('Events/Create')
                 ->has('types')
                 ->has('ensembles')
+            );
+    }
+
+    public function test_edit_preserves_the_recurring_event_mode(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $event = Event::factory()->repeating()->create();
+
+        $this->get(the_tenant_route('events.edit', [$event]).'?mode=following')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Events/Edit')
+                ->where('mode', 'following')
             );
     }
 
@@ -126,6 +142,87 @@ class EventControllerTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Events/Show')
                 ->where('individualCheckInUrl', fn ($url) => str_contains($url, '/events/' . $event->id . '/check-ins'))
+            );
+    }
+
+    public function test_event_show_includes_only_discussions_from_visible_channels_attached_to_the_event(): void
+    {
+        ForumFeature::setTenantEnabled(tenant(), true);
+
+        $user = $this->createUserWithRole('User');
+        $ensemble = Ensemble::factory()->create();
+        $user->membership->enrolments()->create([
+            'ensemble_id' => $ensemble->id,
+            'voice_part_id' => \App\Models\VoicePart::factory()->create()->id,
+        ]);
+
+        $event = Event::factory()->create();
+        $event->ensembles()->attach($ensemble);
+
+        $visibleCategory = ForumCategory::factory()->create();
+        $visibleTopic = ForumTopic::factory()->create([
+            'forum_category_id' => $visibleCategory->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $visibleTopic->attachable()->associate($event);
+        $visibleTopic->save();
+
+        $restrictedCategory = ForumCategory::factory()->create(['is_choir_wide' => false]);
+        $restrictedTopic = ForumTopic::factory()->create([
+            'forum_category_id' => $restrictedCategory->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $restrictedTopic->attachable()->associate($event);
+        $restrictedTopic->save();
+
+        $otherEvent = Event::factory()->create();
+        $unrelatedTopic = ForumTopic::factory()->create([
+            'forum_category_id' => $visibleCategory->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $unrelatedTopic->attachable()->associate($otherEvent);
+        $unrelatedTopic->save();
+
+        $this->actingAs($user)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Events/Show')
+                ->has('discussionTopics', 1)
+                ->where('discussionTopics.0.id', $visibleTopic->id)
+                ->where('topicCategories.0.id', $visibleCategory->id)
+                ->where('topicCategories.0.title', $visibleCategory->title)
+            );
+    }
+
+    public function test_event_show_omits_discussion_data_when_forum_is_disabled(): void
+    {
+        $user = $this->createUserWithRole('User');
+        $ensemble = Ensemble::factory()->create();
+        $user->membership->enrolments()->create([
+            'ensemble_id' => $ensemble->id,
+            'voice_part_id' => \App\Models\VoicePart::factory()->create()->id,
+        ]);
+
+        $event = Event::factory()->create();
+        $event->ensembles()->attach($ensemble);
+
+        $category = ForumCategory::factory()->create();
+        $topic = ForumTopic::factory()->create([
+            'forum_category_id' => $category->id,
+            'membership_id' => $user->membership->id,
+        ]);
+        $topic->attachable()->associate($event);
+        $topic->save();
+
+        $this->actingAs($user)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('forumEnabled', false)
+                ->where('discussionTopics', [])
+                ->where('topicCategories', [])
+                ->where('mentionableSingersByCategory', [])
             );
     }
 
@@ -584,6 +681,39 @@ class EventControllerTest extends TestCase
 
         $this->post(the_tenant_route('events.bulk-update'), $data)
             ->assertForbidden();
+    }
+
+    public function test_store_creates_month_end_monthly_occurrences(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $dateFormat = 'Y-m-d H:i:s';
+        $requestData = [
+            'title' => 'Month-end rehearsal',
+            'call_time' => '2026-01-31 10:00:00',
+            'start_date' => '2026-01-31 11:00:00',
+            'end_date' => '2026-01-31 13:00:00',
+            'location_name' => 'Main hall',
+            'location_address' => '100 Main Street',
+            'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
+            'is_repeating' => true,
+            'repeat_frequency_unit' => 'months',
+            'repeat_until' => '2026-03-31 10:00:00',
+        ];
+
+        $this->post(the_tenant_route('events.store'), $requestData)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('events', 3);
+
+        collect(['2026-02-28 10:00:00', '2026-03-31 10:00:00'])
+            ->map(fn(string $callTime): string => tz_from_tenant_to_utc($callTime)->format($dateFormat))
+            ->each(function (string $callTime): void {
+                $this->assertDatabaseHas('events', [
+                    'title' => 'Month-end rehearsal',
+                    'call_time' => $callTime,
+                ]);
+            });
     }
 
     public static function eventProvider(): array

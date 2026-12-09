@@ -12,7 +12,7 @@ describe('TableMobile', () => {
 		vi.useRealTimers();
 	});
 
-	it('allows the list to grow with the page instead of creating a nested scroll area', () => {
+	it('renders a semantic list that grows with the page instead of creating a nested scroll area', () => {
 		const { container } = render(
 			<TableMobile>
 				<li>Table row</li>
@@ -20,6 +20,8 @@ describe('TableMobile', () => {
 		);
 
 		expect(screen.getByText('Table row')).toBeTruthy();
+		expect(screen.getByRole('list')).toBeTruthy();
+		expect(screen.getByRole('listitem')).toBeTruthy();
 		expect(container.firstChild.className).toBe('');
 		expect(container.querySelector('ul').parentElement.className).toBe('');
 	});
@@ -40,6 +42,12 @@ describe('TableMobile', () => {
 		);
 
 		expect(container.firstChild.className).toContain('lg:hidden');
+	});
+
+	it('renders mobile header actions', () => {
+		render(<TableMobileHeader bulkEdit={{ isActiveMobile: false, noun: 'Singer' }}>Actions</TableMobileHeader>);
+
+		expect(screen.getByText('Actions')).toBeTruthy();
 	});
 
 	it('selects a row on long touch and prevents the link click', () => {

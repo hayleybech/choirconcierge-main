@@ -240,6 +240,7 @@ This section contains repository-specific information maintained alongside the g
 ### Controller and Collection Practices
 
 - When reading request values in a controller, use validated data rather than raw input.
+- Define all controller input validation in a dedicated `FormRequest`; do not call `$request->validate()` or `Validator::make()` in controllers.
 - If resolving an N+1 issue would require a larger refactor, ask before proceeding.
 - Prefer Laravel collections over PHP array functions.
 
@@ -248,6 +249,7 @@ This section contains repository-specific information maintained alongside the g
 - Use `resources/assets/js/components/Tooltip.jsx` for user-facing UI tooltips; pass the message through its `content` prop instead of a native `title` attribute.
 
 ### Commands
+IMPORTANT: On local hosts running Herd (the default for this project), always prefix php and composer commands with `herd` eg `herd php artisan list`.
 
 #### PHP / Laravel
 
@@ -340,6 +342,10 @@ Choir Concierge is a multi-tenant SaaS platform for choir management, including 
 
 ## Hayley's Code Style
 - Strong preference for fluent method chaining rather than individual statements.
+- Prefer method chaining, list comprehensions, or functional pipelines over step-by-step intermediate state variables.
+- "If a function needs more than 3–4 local variables, extract sub-steps into small, pure helper functions instead.
+- Do not assign a value to a temporary variable if it is only used once on the very next line; inline it unless the expression is deeply nested.
 - Treat every loop as an opportunity to refactor to collections.
 - Look for opportunities to refactor existing collection code to a collection pipeline. e.g. Try replacing an early return inside an `each` callback with a prior `reject` call.
-- Limit of one react component per file. Exception granted for components 10 lines or less. 
+- Limit of one react component per file. Exception granted for components 10 lines or less.
+- Prefer php arrow functions over anonymous functions.

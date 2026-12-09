@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\CustomSorts\SongStatusSort;
 use App\Enums\SingerStatus;
+use App\Features\ForumFeature;
+use App\Http\Requests\BulkDestroySongRequest;
+use App\Http\Requests\BulkUpdateSongRequest;
 use App\Http\Requests\SongRequest;
 use App\Models\Ensemble;
 use App\Models\Membership;
@@ -14,6 +17,7 @@ use App\Models\VoicePart;
 use App\Notifications\SongPublished;
 use App\Notifications\SongUpdated;
 use App\Notifications\SongUploaded;
+use App\Services\ForumTopicList;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +31,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class SongController extends Controller
 {
-    public function __construct()
+    public function __construct(private ForumTopicList $forumTopicList)
     {
         $this->authorizeResource(Song::class);
     }
@@ -95,6 +99,9 @@ class SongController extends Controller
 
     public function show(Song $song): InertiaResponse
     {
+        $user = auth()->user();
+        $forumEnabled = ForumFeature::tenantEnabled(tenant());
+        $topicCategories = $forumEnabled ? $this->forumTopicList->categoryOptions($user) : collect();
         $assessment_ready_count = $song->members()->active()->wherePivot('status', 'assessment-ready')->count();
         $performance_ready_count = $song->members()->active()->wherePivot('status', 'performance-ready')->count();
 
@@ -127,6 +134,11 @@ class SongController extends Controller
 
         return Inertia::render('Songs/Show', [
             'song' => $song,
+            'discussionTopics' => $forumEnabled ? $this->forumTopicList->attachedTo($song, $user) : collect(),
+            'topicCategories' => $topicCategories,
+            'mentionableSingersByCategory' => $topicCategories->isNotEmpty()
+                ? $this->forumTopicList->mentionableSingersByCategory($user)
+                : [],
             'attachment_types' => $song->attachments->mapToGroups(function ($attachment) {
                 return [$attachment->type => $attachment];
             })->sortBy(function ($attachments, $type) {
@@ -163,7 +175,8 @@ class SongController extends Controller
     public function update(SongRequest $request, Song $song): RedirectResponse
     {
         $previousStatus = $song->status->title;
-        $updatedStatus = SongStatus::findOrFail($request->input('status'));
+        $validated = $request->validated();
+        $updatedStatus = SongStatus::findOrFail($validated['status']);
 
         $song->update($request->safe()->except(['send_notification', 'notification_message']));
 
@@ -171,8 +184,8 @@ class SongController extends Controller
 
         if ($previousStatus === 'Pending' && in_array($updatedStatus->title, ['Learning', 'Active'], true)) {
             $notification = new SongPublished($song);
-        } elseif ($request->input('send_notification') && $updatedStatus->title !== 'Pending') {
-            $notification = new SongUpdated($song, $request->input('notification_message'));
+        } elseif (($validated['send_notification'] ?? false) && $updatedStatus->title !== 'Pending') {
+            $notification = new SongUpdated($song, $validated['notification_message'] ?? null);
         }
 
         if ($notification !== null) {
@@ -195,62 +208,44 @@ class SongController extends Controller
             ->with(['status' => 'Song deleted. ']);
     }
 
-    public function bulkUpdate(Request $request): RedirectResponse
+    public function bulkUpdate(BulkUpdateSongRequest $request): RedirectResponse
     {
-        $this->authorize('update', Song::class);
+        $validated = $request->validated();
+        $songIds = collect($validated['song_ids']);
 
-        $request->validate([
-            'song_ids' => 'required|array',
-            'song_ids.*' => 'exists:songs,id',
-            'status_id' => 'nullable|exists:song_statuses,id',
-            'category_ids' => 'nullable|array',
-            'category_ids.*' => 'exists:song_categories,id',
-            'ensemble_ids' => 'nullable|array',
-            'ensemble_ids.*' => 'exists:ensembles,id',
-        ]);
-
-        $songIds = $request->input('song_ids');
-
-        if ($request->filled('status_id')) {
-            Song::whereIn('id', $songIds)->update(['status_id' => $request->status_id]);
+        if (filled($validated['status_id'] ?? null)) {
+            Song::whereIn('id', $songIds)->update(['status_id' => $validated['status_id']]);
         }
 
-        if ($request->has('category_ids')) {
-            $categoryIds = $request->input('category_ids');
-            foreach ($songIds as $songId) {
+        if (array_key_exists('category_ids', $validated)) {
+            $categoryIds = $validated['category_ids'] ?? [];
+            $songIds->each(function (int|string $songId) use ($categoryIds): void {
                 // We can use the song ID directly without fetching the model.
                 (new Song(['id' => $songId]))->setRawAttributes(['id' => $songId], true)->categories()->sync($categoryIds);
-            }
+            });
         }
 
-        if ($request->has('ensemble_ids')) {
-            $ensembleIds = $request->input('ensemble_ids');
-            foreach ($songIds as $songId) {
+        if (array_key_exists('ensemble_ids', $validated)) {
+            $ensembleIds = $validated['ensemble_ids'] ?? [];
+            $songIds->each(function (int|string $songId) use ($ensembleIds): void {
                 (new Song(['id' => $songId]))->setRawAttributes(['id' => $songId], true)->ensembles()->sync($ensembleIds);
-            }
+            });
         }
 
         return redirect()
             ->route('songs.index')
-            ->with(['status' => count($songIds) . ' songs updated. ']);
+            ->with(['status' => $songIds->count() . ' songs updated. ']);
     }
 
-    public function bulkDestroy(Request $request): RedirectResponse
+    public function bulkDestroy(BulkDestroySongRequest $request): RedirectResponse
     {
-        $this->authorize('delete', Song::class);
-
-        $request->validate([
-            'song_ids' => 'required|array',
-            'song_ids.*' => 'exists:songs,id',
-        ]);
-
-        $songIds = $request->input('song_ids');
+        $songIds = collect($request->validated('song_ids'));
 
         Song::whereIn('id', $songIds)->delete();
 
         return redirect()
             ->route('songs.index')
-            ->with(['status' => count($songIds) . ' songs deleted. ']);
+            ->with(['status' => $songIds->count() . ' songs deleted. ']);
     }
 
     private function getSongs(bool $includePending, array $defaultStatuses, bool $includeNonAuditionSongs, array $showForProspectsDefault): LengthAwarePaginator

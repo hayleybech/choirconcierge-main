@@ -81,6 +81,27 @@ it('includes the mandatory email preference footer in broadcast emails', functio
     $message->assertSeeInText('Message body');
 });
 
+it('renders markdown images in broadcast emails', function () {
+    $sender = $this->actingAsRole('Music Team');
+    $group = createGroup($sender);
+    $recipient = User::factory()->create();
+    $imageUrl = 'https://images.example.test/choir-photo.jpg';
+    $message = new OrganisationBroadcast(
+        $group,
+        'A broadcast',
+        '<p>![Choir rehearsal]('.$imageUrl.')</p>',
+        $sender,
+        collect(),
+        'broadcast-image-test',
+        20,
+    );
+    $message->forRecipient($recipient);
+
+    expect($message->render())
+        ->toContain('<img src="'.$imageUrl.'" alt="Choir rehearsal"')
+        ->not->toContain('![Choir rehearsal]');
+});
+
 it('renders the preference footer when the group delivery job sends a broadcast', function () {
     Mail::fake();
 

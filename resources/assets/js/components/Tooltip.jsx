@@ -4,7 +4,15 @@ import Popper from 'popper.js';
 
 let nextTooltipId = 0;
 
-const Tooltip = ({ children, content, placement = 'top', className = '', triggerProps = {}, asChild = false }) => {
+const Tooltip = ({
+	children,
+	content,
+	placement = 'top',
+	className = '',
+	triggerProps = {},
+	asChild = false,
+	as: Wrapper = 'div',
+}) => {
 	const [isHovered, setIsHovered] = useState(false);
 	const [isFocused, setIsFocused] = useState(false);
 	const [isClickOpen, setIsClickOpen] = useState(false);
@@ -90,11 +98,12 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 	const isButtonChild = child?.type === 'button' || child?.props.type === 'button';
 	const {
 		'aria-describedby': triggerDescription,
-		className: triggerClassName = '',
-		onClick: onTriggerClick,
+		'className': triggerClassName = '',
+		'onClick': onTriggerClick,
 		...additionalTriggerProps
 	} = triggerProps;
-	const existingDescription = [child?.props['aria-describedby'], triggerDescription].filter(Boolean).join(' ') || undefined;
+	const existingDescription =
+		[child?.props['aria-describedby'], triggerDescription].filter(Boolean).join(' ') || undefined;
 	const describedBy = isOpen
 		? [existingDescription, tooltipId.current].filter(Boolean).join(' ')
 		: existingDescription;
@@ -121,38 +130,39 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 			didLongPressRef.current = false;
 		}
 	};
-	const triggerElement = !isButtonChild && !asChild ? (
-		<button
-			{...additionalTriggerProps}
-			type="button"
-			className={triggerClassName}
-			aria-describedby={describedBy}
-			aria-expanded={isOpen}
-			onClick={event => {
-				onTriggerClick?.(event);
-				if (isClickOpen) {
-					setIsHovered(false);
-					setIsFocused(false);
-					setIsClickOpen(false);
-					setIsLongPressOpen(false);
-					setIsDismissed(true);
-					return;
-				}
+	const triggerElement =
+		!isButtonChild && !asChild ? (
+			<button
+				{...additionalTriggerProps}
+				type="button"
+				className={triggerClassName}
+				aria-describedby={describedBy}
+				aria-expanded={isOpen}
+				onClick={event => {
+					onTriggerClick?.(event);
+					if (isClickOpen) {
+						setIsHovered(false);
+						setIsFocused(false);
+						setIsClickOpen(false);
+						setIsLongPressOpen(false);
+						setIsDismissed(true);
+						return;
+					}
 
-				setIsClickOpen(true);
-				setIsDismissed(false);
-			}}
-		>
-			{children}
-		</button>
-	) : (
-		cloneElement(child, {
-			'aria-describedby': describedBy,
-		})
-	);
+					setIsClickOpen(true);
+					setIsDismissed(false);
+				}}
+			>
+				{children}
+			</button>
+		) : (
+			cloneElement(child, {
+				'aria-describedby': describedBy,
+			})
+		);
 
 	return (
-		<div
+		<Wrapper
 			ref={tooltipRef}
 			className={`relative inline-flex ${className}`.trim()}
 			onMouseDown={() => {
@@ -217,7 +227,7 @@ const Tooltip = ({ children, content, placement = 'top', className = '', trigger
 					</span>,
 					document.body
 				)}
-		</div>
+		</Wrapper>
 	);
 };
 
