@@ -4,8 +4,9 @@ import ButtonLinkV2 from '../inputs/ButtonLinkV2';
 import React from 'react';
 import { usePage } from '@inertiajs/react';
 
-export const SingerAttendanceSummary = ({ attendanceSummary }) => {
+export const SingerAttendanceSummary = ({ attendanceSummary, singer }) => {
 	const { user: authUser, tenant } = usePage().props;
+	const singerMembership = singer ?? authUser.membership;
 
 	return attendanceSummary ? (
 		<div>
@@ -15,7 +16,7 @@ export const SingerAttendanceSummary = ({ attendanceSummary }) => {
 					intent="secondary"
 					weight="outline"
 					size="sm"
-					href={route('singers.attendance', { singer: authUser.membership, tenant: tenant })}
+					href={route('singers.attendance', { singer: singerMembership, tenant: tenant })}
 					className="shrink-0"
 				>
 					<Icon icon="list" style={{ lineHeight: '1rem' }} />
