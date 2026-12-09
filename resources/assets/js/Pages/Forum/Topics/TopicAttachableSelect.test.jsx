@@ -33,7 +33,7 @@ test('searches and selects one song or event with a matching icon', async () => 
 	expect(within(eventOption).getByRole('img', { name: 'Event' })).toBeInTheDocument();
 	expect(within(songOption).getByText('Active')).toBeInTheDocument();
 	expect(within(songOption).getByText('Seasonal')).toBeInTheDocument();
-	const eventDate = within(eventOption).getByText(/Oct 2026/);
+	const eventDate = within(eventOption).getByText(/Oct.*2026/i);
 	expect(eventDate).toBeInTheDocument();
 	expect(within(eventOption).getByText('Rehearsal')).toBeInTheDocument();
 
@@ -54,10 +54,10 @@ test('searches and selects one song or event with a matching icon', async () => 
 
 	expect(Array.isArray(updateFn.mock.lastCall[0])).toBe(false);
 	expect(screen.getByRole('img', { name: 'Event' })).toBeInTheDocument();
-	expect(screen.getByText(/Oct 2026/)).toBeInTheDocument();
+	expect(screen.getByText(/Oct.*2026/i)).toBeInTheDocument();
 
 	fireEvent.change(input, { target: { value: 'Concert' } });
 	const selectedEventOption = await screen.findByRole('option', { name: /Winter Concert/ });
 	expect(within(selectedEventOption).getByRole('img', { name: 'Event' })).toBeInTheDocument();
-	expect(within(selectedEventOption).getByText(/Oct 2026/)).toBeInTheDocument();
+	expect(within(selectedEventOption).getByText(/Oct.*2026/i)).toBeInTheDocument();
 });

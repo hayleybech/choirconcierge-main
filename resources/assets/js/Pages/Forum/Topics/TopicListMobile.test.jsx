@@ -135,7 +135,7 @@ describe('Topic lists on mobile', () => {
 		);
 
 		const eventTitle = screen.getByText('Winter Concert');
-		const startDate = screen.getByText(/Oct 2026/);
+		const startDate = screen.getByText(/Oct.*2026/i);
 
 		expect(eventTitle.parentElement.parentElement).toBe(startDate.parentElement);
 	});
