@@ -88,7 +88,10 @@ const TopicList = ({
 						  ]
 						: []),
 					...groupTopics.map(topic => (
-						<tr key={topic.id} className={topic.is_pinned ? 'border-l-3 border-l-purple-500' : 'border-l-3 bg-white'}>
+						<tr
+							key={topic.id}
+							className={topic.is_pinned ? 'border-l-3 border-l-purple-500' : 'border-l-3 bg-white'}
+						>
 							<TableCell className="min-w-0 whitespace-normal relative">
 								<div className="min-w-0 w-full pl-2">
 									<div className="min-w-0 w-full">
@@ -158,7 +161,10 @@ const TopicList = ({
 										</div>
 										{showAttachable && topic.attachable && (
 											<div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-												<TopicAttachable attachable={topic.attachable} />
+												<div className="flex items-center gap-1">
+													<Icon icon="link" />
+													<TopicAttachable attachable={topic.attachable} />
+												</div>
 												{topic.attachable.type === 'event' && topic.attachable.start_date && (
 													<DateTag
 														date={topic.attachable.start_date}

@@ -142,14 +142,21 @@ describe('Forum thread show page', () => {
 
 	it('links the attached event from thread metadata', () => {
 		const props = createProps();
-		props.topic.attachable = { id: 31, type: 'event', title: 'Winter Concert' };
+		props.topic.attachable = {
+			id: 31,
+			type: 'event',
+			title: 'Winter Concert',
+			start_date: '2026-10-28T12:00:00Z',
+		};
 
 		render(<Show {...props} />);
 
 		const attachableTitle = screen.getByText('Winter Concert');
+		const startDate = screen.getByText(/Oct.*2026/i);
 
 		expect(attachableTitle.closest('a').getAttribute('href')).toBe('/events.show/31');
 		expect(within(screen.getByTestId('thread-metadata')).getByRole('img', { name: 'Event' })).toBeTruthy();
+		expect(attachableTitle.parentElement.parentElement).toBe(startDate.parentElement);
 	});
 
 	it('shows channel overview and members in the thread sidebar', () => {

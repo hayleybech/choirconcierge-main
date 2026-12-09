@@ -6,6 +6,7 @@ import Badge from '../../../components/Badge';
 import Button from '../../../components/inputs/ButtonV2';
 import ButtonLink from '../../../components/inputs/ButtonLinkV2';
 import Icon from '../../../components/Icon';
+import DateTag from '../../../components/DateTag';
 import Prose from '../../../components/Prose';
 import Tooltip from '../../../components/Tooltip';
 import useRoute from '../../../hooks/useRoute';
@@ -181,7 +182,7 @@ const Show = ({
 						</PageHeaderTitleRow>
 						<PageHeaderMeta>
 							<div className="inline-flex flex-wrap items-center gap-2">
-								<div className="flex items-center gap-2">
+								<div className="flex items-center gap-2 flex-wrap">
 									{topic.author_avatar_url && (
 										<img
 											src={topic.author_avatar_url}
@@ -213,11 +214,22 @@ const Show = ({
 									{topic.attachable && (
 										<>
 											<span aria-hidden="true">·</span>
-											<TopicAttachable
-												attachable={topic.attachable}
-												linked
-												className="text-purple-700 hover:text-purple-900"
-											/>
+											<div className="flex items-center gap-1">
+												<Icon icon="link" />
+												<TopicAttachable
+													attachable={topic.attachable}
+													linked
+													className="text-purple-700 hover:text-purple-900"
+												/>
+
+											</div>
+											{topic.attachable.type === 'event' && topic.attachable.start_date && (
+												<DateTag
+													date={topic.attachable.start_date}
+													label=""
+													className="inline-flex items-center"
+												/>
+											)}
 										</>
 									)}
 								</div>
