@@ -54,7 +54,8 @@ class ForumTopicController extends Controller
         $topicQuery = $options['view'] === 'following'
             ? request()->user()->membership->followedForumTopics()->getQuery()->select('forum_topics.*')
             : ForumTopic::query();
-        $topics = $this->orderedTopicQuery($this->filterTopicsBySearch($topicQuery, $options['search'])
+        $topics = $topicQuery
+            ->search($options['search'])
             ->whereIn('forum_category_id', $categories->pluck('id'))
             ->when(
                 $options['author'] !== null,
@@ -70,7 +71,8 @@ class ForumTopicController extends Controller
                 'latestReply.authorMembership.user',
                 'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
-            ]), $options['sort'], $options['sortDir'], $options['view'] === 'channels')
+            ])
+            ->orderedForListing($options['sort'], $options['sortDir'], $options['view'] === 'channels')
             ->get()
             ->map(fn(ForumTopic $topic): array => $this->forumTopicList->listItem($topic, $membershipId))
             ->when($options['filter'] === 'unread', fn(Collection $topics): Collection => $topics->where('is_unread', true)->values());
@@ -114,7 +116,8 @@ class ForumTopicController extends Controller
 
         $membershipId = request()->user()->membership->id;
         $options = $request->topicOptions();
-        $topics = $this->orderedTopicQuery($this->filterTopicsBySearch($forumCategory->topics()->getQuery(), $options['search'])
+        $topics = $forumCategory->topics()->getQuery()
+            ->search($options['search'])
             ->when(
                 $options['author'] !== null,
                 fn(EloquentBuilder $query): EloquentBuilder => $query->whereHas(
@@ -129,7 +132,8 @@ class ForumTopicController extends Controller
                 'latestReply.authorMembership.user',
                 'reads' => fn(HasMany $query) => $query->where('membership_id', $membershipId),
                 'reactions.membership.user',
-            ]), $options['sort'], $options['sortDir'])
+            ])
+            ->orderedForListing($options['sort'], $options['sortDir'])
             ->get()
             ->map(fn(ForumTopic $topic): array => $this->forumTopicList->listItem($topic, $membershipId))
             ->when($options['filter'] === 'unread', fn(Collection $topics): Collection => $topics->where('is_unread', true)->values());
@@ -218,16 +222,11 @@ class ForumTopicController extends Controller
             ->findOrFail($forumTopic);
         $this->authorize('view', $topic);
 
-        $followId = request()->user()->membership->forumTopicFollows()
+        $membership = $request->user()->membership;
+        $followId = $membership->forumTopicFollows()
             ->where('forum_topic_id', $topic->id)
             ->value('id');
-        $topic->reads()->updateOrCreate(
-            ['membership_id' => request()->user()->membership->id],
-            [
-                'last_read_reply_id' => $topic->latestReply?->id,
-                'read_at' => now(),
-            ]
-        );
+        $topic->markReadBy($membership);
         return Inertia::render('Forum/Topics/Show', [
             'category' => $topic->category
                 ? $this->categorySidebarData($topic->category)
@@ -443,46 +442,6 @@ class ForumTopicController extends Controller
                 ->values()
                 ->all(),
         ];
-    }
-
-    /** @return array{view: string, filter: string, search: string, author: int|null, sort: string, sortDir: string} */
-
-    private function filterTopicsBySearch(EloquentBuilder $query, string $search): EloquentBuilder
-    {
-        return $query->when($search !== '', fn(EloquentBuilder $query): EloquentBuilder => $query->where(
-            fn(EloquentBuilder $searchQuery): EloquentBuilder => $searchQuery
-                ->where('title', 'like', "%{$search}%")
-                ->orWhere('body', 'like', "%{$search}%")
-        ));
-    }
-
-    private function orderedTopicQuery(
-        EloquentBuilder $query,
-        string          $sort,
-        string          $sortDir,
-        bool            $groupByCategory = false
-    ): EloquentBuilder
-    {
-        $topicTable = $query->getModel()->getTable();
-        $qualifiedTopicTable = $query->getModel()->getConnection()->getTablePrefix() . $topicTable;
-
-        return $query
-            ->when($groupByCategory, fn(EloquentBuilder $query): EloquentBuilder => $query
-                ->select($topicTable . '.*')
-                ->join('forum_categories as forum_topic_category', 'forum_topic_category.id', '=', 'forum_category_id')
-                ->orderBy('forum_topic_category.title'))
-            ->withCount('replies')
-            ->withMax('replies', 'created_at')
-            ->orderByRaw("$qualifiedTopicTable.is_pinned desc")
-            ->when(
-                $sort === 'activity',
-                fn(EloquentBuilder $query): EloquentBuilder => $query->orderByRaw(
-                    "COALESCE(replies_max_created_at, $qualifiedTopicTable.created_at) $sortDir"
-                ),
-                fn(EloquentBuilder $query): EloquentBuilder => $query->orderByRaw(
-                    "$qualifiedTopicTable.created_at $sortDir"
-                )
-            );
     }
 
     /** @return array<string, mixed>|null */

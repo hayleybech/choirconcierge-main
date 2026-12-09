@@ -4,7 +4,7 @@ import classNames from '../../classNames';
 import CheckboxInput from './CheckboxInput';
 
 const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOption }) => (
-	<div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 md:gap-x-8 md:gap-y-4 lg:grid-cols-3">
+	<div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 md:gap-x-6 md:gap-y-4 lg:grid-cols-3">
 		{options.map((option, key) => {
 			const isChanged =
 				defaultValue !== undefined && (value ?? []).includes(option.id) !== defaultValue.includes(option.id);

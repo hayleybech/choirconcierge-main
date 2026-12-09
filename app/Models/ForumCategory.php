@@ -92,6 +92,27 @@ class ForumCategory extends Model
         $this->moderators()->sync($targets['moderator_ids']);
     }
 
+    /**
+     * @param array{title: string, description: string|null, colour: string} $attributes
+     * @param array<int, int|string> $ensembleIds
+     * @param array{
+     *     member_singer_ids: array<int, int|string>,
+     *     member_role_ids: array<int, int|string>,
+     *     member_voice_part_ids: array<int, int|string>,
+     *     moderator_ids: array<int, int|string>
+     * } $audienceTargets
+     */
+    public function configure(array $attributes, array $ensembleIds, array $audienceTargets): void
+    {
+        $this->fill([
+            ...$attributes,
+            'is_choir_wide' => $ensembleIds === [],
+        ])->save();
+
+        $this->ensembles()->sync($ensembleIds);
+        $this->syncAudience($audienceTargets);
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return app(ForumCategoryAudience::class)->visibleCategoriesTo($query, $user);

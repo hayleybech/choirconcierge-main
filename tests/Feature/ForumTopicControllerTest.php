@@ -223,6 +223,41 @@ test('channel managers can manage channels from the channel page', function () {
         );
 });
 
+test('topic query scopes search titles and bodies and order by pinned activity', function () {
+    $membership = createForumTopicMember();
+    $category = ForumCategory::factory()->create();
+    $otherCategory = ForumCategory::factory()->create();
+    $pinnedTopic = createForumTopic($category, $membership, ['title' => 'Needle pinned', 'is_pinned' => true]);
+    $pinnedTopic->created_at = now()->subDays(10);
+    $pinnedTopic->save();
+    $activeTopic = createForumTopic($category, $membership, [
+        'title' => 'Recent discussion',
+        'body' => 'Needle in the reply thread.',
+    ]);
+    $activeTopic->created_at = now()->subDays(4);
+    $activeTopic->save();
+    $latestReply = ForumReply::factory()->create([
+        'forum_topic_id' => $activeTopic->id,
+        'membership_id' => $membership->id,
+    ]);
+    $latestReply->created_at = now()->subDay();
+    $latestReply->save();
+    $createdTopic = createForumTopic($category, $membership, ['title' => 'Needle created']);
+    $createdTopic->created_at = now()->subDays(2);
+    $createdTopic->save();
+    createForumTopic($otherCategory, $membership, ['body' => 'Needle in a hidden category.']);
+    createForumTopic($category, $membership, ['title' => 'Unmatched topic']);
+
+    $matchingTopicIds = ForumTopic::query()
+        ->where('forum_category_id', $category->id)
+        ->search('Needle')
+        ->orderedForListing('activity', 'desc')
+        ->get()
+        ->modelKeys();
+
+    expect($matchingTopicIds)->toBe([$pinnedTopic->id, $activeTopic->id, $createdTopic->id]);
+});
+
 test('opening threads marks them read and later replies make them unread', function () {
     $membership = createForumTopicMember();
     $replyAuthor = createForumTopicMember();

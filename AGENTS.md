@@ -337,6 +337,10 @@ Choir Concierge is a multi-tenant SaaS platform for choir management, including 
 
 ## Hayley's Code Style
 - Strong preference for fluent method chaining rather than individual statements.
+- Prefer method chaining, list comprehensions, or functional pipelines over step-by-step intermediate state variables.
+- "If a function needs more than 3–4 local variables, extract sub-steps into small, pure helper functions instead.
+- Do not assign a value to a temporary variable if it is only used once on the very next line; inline it unless the expression is deeply nested.
 - Treat every loop as an opportunity to refactor to collections.
 - Look for opportunities to refactor existing collection code to a collection pipeline. e.g. Try replacing an early return inside an `each` callback with a prior `reject` call.
-- Limit of one react component per file. Exception granted for components 10 lines or less. 
+- Limit of one react component per file. Exception granted for components 10 lines or less.
+- Prefer php arrow functions over anonymous functions.

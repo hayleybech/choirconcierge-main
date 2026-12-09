@@ -24,10 +24,10 @@ class ForumCategoryController extends Controller
     public function index(): Response
     {
         $this->authorize('viewAny', ForumCategory::class);
-
+        $canManageCategories = auth()->user()->can('create', ForumCategory::class);
         return Inertia::render('Forum/Channels/Index', [
             'categories' => ForumCategory::query()
-                ->when(!(auth()->user()->can('create', ForumCategory::class)), fn(Builder $query) => $query->visibleTo(auth()->user()))
+                ->when(!$canManageCategories, fn(Builder $query): Builder => $query->whereIn('id', ForumCategory::query()->visibleTo(auth()->user())->pluck('id')))
                 ->with('ensembles:id,name')
                 ->withCount('topics')
                 ->orderBy('title')
@@ -45,8 +45,8 @@ class ForumCategoryController extends Controller
                     'topics_count' => $category->topics_count,
                 ])
                 ->values(),
-            'ensembles' => auth()->user()->can('create', ForumCategory::class) ? Ensemble::query()->orderBy('name')->get(['id', 'name'])->values() : [],
-            'canManageCategories' => auth()->user()->can('create', ForumCategory::class),
+            'ensembles' => $canManageCategories ? Ensemble::query()->orderBy('name')->get(['id', 'name'])->values() : [],
+            'canManageCategories' => $canManageCategories,
         ]);
     }
 
@@ -93,38 +93,18 @@ class ForumCategoryController extends Controller
 
     public function store(SaveForumCategoryRequest $request): RedirectResponse
     {
-        $data = $request->validated();
-        $ensembleIds = collect($data['ensemble_ids'] ?? []);
-
-        DB::transaction(function () use ($data, $ensembleIds): void {
-            $category = ForumCategory::create([
-                'title' => $data['title'],
-                'description' => $data['description'] ?? null,
-                'colour' => $data['colour'] ?? ForumCategory::DEFAULT_COLOUR,
-                'is_choir_wide' => $ensembleIds->isEmpty(),
-            ]);
-            $category->ensembles()->sync($ensembleIds->all());
-            $this->syncAudience($category, $data);
-        });
+        DB::transaction(fn () =>
+            $this->configureCategory($request->validated())
+        );
 
         return redirect()->route('forum.categories.index')->with(['status' => 'Forum category created.']);
     }
 
     public function update(SaveForumCategoryRequest $request, ForumCategory $forum_category): RedirectResponse
     {
-        $data = $request->validated();
-        $ensembleIds = collect($data['ensemble_ids'] ?? []);
-
-        DB::transaction(function () use ($data, $ensembleIds, $forum_category): void {
-            $forum_category->update([
-                'title' => $data['title'],
-                'description' => $data['description'] ?? null,
-                'colour' => $data['colour'] ?? $forum_category->colour,
-                'is_choir_wide' => $ensembleIds->isEmpty(),
-            ]);
-            $forum_category->ensembles()->sync($ensembleIds->all());
-            $this->syncAudience($forum_category, $data);
-        });
+        DB::transaction(fn () =>
+            $this->configureCategory($request->validated(), $forum_category)
+        );
 
         return redirect()->route('forum.categories.index')->with(['status' => 'Forum category saved.']);
     }
@@ -137,17 +117,24 @@ class ForumCategoryController extends Controller
     }
 
 
-    /**
-     * @param array<string, mixed> $data
-     */
-    private function syncAudience(ForumCategory $category, array $data): void
+    /** @param array<string, mixed> $data */
+    private function configureCategory(array $data, ?ForumCategory $category = null): void
     {
-        $category->syncAudience([
-            'member_singer_ids' => $data['member_singer_ids'] ?? [],
-            'member_role_ids' => $data['member_role_ids'] ?? [],
-            'member_voice_part_ids' => $data['member_voice_part_ids'] ?? [],
-            'moderator_ids' => $data['moderator_ids'] ?? [],
-        ]);
+        $category ??= new ForumCategory();
+        $category->configure(
+            [
+                'title' => $data['title'],
+                'description' => $data['description'] ?? null,
+                'colour' => $data['colour'] ?? $category->colour ?? ForumCategory::DEFAULT_COLOUR,
+            ],
+            $data['ensemble_ids'] ?? [],
+            [
+                'member_singer_ids' => $data['member_singer_ids'] ?? [],
+                'member_role_ids' => $data['member_role_ids'] ?? [],
+                'member_voice_part_ids' => $data['member_voice_part_ids'] ?? [],
+                'moderator_ids' => $data['moderator_ids'] ?? [],
+            ]
+        );
     }
 
 }

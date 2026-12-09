@@ -8,7 +8,9 @@ use App\Models\Membership;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\VoicePart;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
@@ -61,6 +63,25 @@ test('active members see choir-wide and matching ensemble channels only', functi
             ->where('categories.0.title', $matchingCategory->title)
             ->where('categories.1.title', $choirWideCategory->title)
         );
+});
+
+test('category index only queries visible category ids once', function () {
+    $manager = createForumMember(['forum_categories_manage']);
+    ForumCategory::factory()->count(3)->create();
+    $categoryQueries = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$categoryQueries): void {
+        if (str_contains($query->sql, 'forum_categories')) {
+            $categoryQueries[] = $query->sql;
+        }
+    });
+
+    $this->actingAs($manager->user)
+        ->get(the_tenant_route('forum.categories.index'))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page->has('categories', 3));
+
+    expect($categoryQueries)->toHaveCount(2);
 });
 
 test('inactive memberships cannot access forum channels', function () {
