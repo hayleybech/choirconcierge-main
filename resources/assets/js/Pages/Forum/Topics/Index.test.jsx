@@ -13,8 +13,26 @@ vi.mock('../../../hooks/useRoute', () => ({
 vi.mock('../../../components/AppHead', () => ({ default: () => null }));
 vi.mock('react-responsive', () => ({ useMediaQuery: () => true }));
 vi.mock('../ForumPageLayout', () => ({
-	default: ({ actions = [], children }) => (
+	default: ({ actions = [], breadcrumbs = [], headerLinks = [], children }) => (
 		<div>
+			{breadcrumbs.length > 0 && (
+				<nav aria-label="Breadcrumbs">
+					{breadcrumbs.map(({ name, url }) => (
+						<a key={url} href={url}>
+							{name}
+						</a>
+					))}
+				</nav>
+			)}
+			{headerLinks.length > 0 && (
+				<nav aria-label="Page header links">
+					{headerLinks.map(({ label, href, icon }) => (
+						<a key={label} href={href} data-icon={icon}>
+							{label}
+						</a>
+					))}
+				</nav>
+			)}
 			{actions.map(action =>
 				action.url ? (
 					<a key={action.label} href={action.url}>
@@ -177,5 +195,32 @@ describe('Forum topics index', () => {
 		expect(screen.getByText('1 thread')).toBeTruthy();
 		expect(screen.queryByRole('navigation', { name: 'Thread filters' })).toBeNull();
 		expect(screen.queryByRole('link', { name: 'Unread' })).toBeNull();
+	});
+
+	test('offers channel managers a link to the channels page from the channels widget', () => {
+		const { rerender } = render(
+			<Index category={null} topicCategories={[]} topics={[]} canManageCategories />
+		);
+
+		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
+			'/forum.categories.index'
+		);
+
+		rerender(<Index category={null} topicCategories={[]} topics={[]} canManageCategories={false} />);
+		expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+	});
+
+	test('shows Channels in PageHeaderLinks except when viewing an individual channel', () => {
+		const { rerender } = render(<Index category={null} topicCategories={[]} topics={[]} />);
+
+		const pageHeaderLinks = screen.getByRole('navigation', { name: 'Page header links' });
+		const channelsLink = within(pageHeaderLinks).getByRole('link', { name: 'Channels' });
+		expect(channelsLink.getAttribute('href')).toBe('/forum.categories.index');
+		expect(channelsLink.getAttribute('data-icon')).toBe('hashtag');
+		expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).toBeNull();
+
+		rerender(<Index category={{ id: 8, title: 'Announcements' }} topicCategories={[]} topics={[]} />);
+		expect(screen.queryByRole('navigation', { name: 'Page header links' })).toBeNull();
+		expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toBeTruthy();
 	});
 });

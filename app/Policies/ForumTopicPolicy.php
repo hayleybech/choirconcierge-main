@@ -11,13 +11,17 @@ class ForumTopicPolicy
 {
     public function before(User $user, string $ability): ?bool
     {
+        if ($user->isSuperAdmin) {
+            return true;
+        }
+
         $membership = $user->membership;
 
         if ($membership?->status?->status !== SingerStatus::MEMBERS) {
             return false;
         }
 
-        if ($user->isSuperAdmin || $membership->hasRole('Admin')) {
+        if ($membership->hasRole('Admin')) {
             return $ability === 'update' ? null : true;
         }
 

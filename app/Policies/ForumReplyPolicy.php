@@ -11,13 +11,20 @@ class ForumReplyPolicy
 {
     public function before(User $user, string $ability): ?bool
     {
+        if ($user->isSuperAdmin) {
+            if ($ability === 'update') {
+                return null;
+            }
+            return true;
+        }
+
         $membership = $user->membership;
 
         if ($membership?->status?->status !== SingerStatus::MEMBERS) {
             return false;
         }
 
-        if ($user->isSuperAdmin || $membership->hasRole('Admin')) {
+        if ($membership->hasRole('Admin')) {
             if ($ability === 'update') {
                 return null;
             }

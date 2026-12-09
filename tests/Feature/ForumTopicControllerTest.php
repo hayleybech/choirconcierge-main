@@ -137,6 +137,21 @@ test('unassigned channels show all active singers in the sidebar', function () {
         );
 });
 
+test('super admins can manage channels from the threads index', function () {
+    $superAdminEmail = 'super-admin@example.test';
+    config(['app.super_admin_email' => $superAdminEmail]);
+    $membership = createForumTopicMember();
+    $membership->user->update(['email' => $superAdminEmail]);
+
+    $this->actingAs($membership->user)
+        ->get(the_tenant_route('forum.topics.index'))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
+            ->component('Forum/Topics/Index')
+            ->where('canManageCategories', true)
+        );
+});
+
 test('topic listings include the body and latest reply activity', function () {
     $author = createForumTopicMember();
     $replyAuthor = createForumTopicMember();
@@ -165,6 +180,7 @@ test('topic listings include the body and latest reply activity', function () {
             ->component('Forum/Topics/Index')
             ->where('topics.0.body_html', $topic->body_html)
             ->where('topics.0.author_membership_id', $author->id)
+            ->where('canManageCategories', false)
             ->where('topicCategories.0.topics_count', 1)
             ->where('topics.0.latest_reply.author_name', $replyAuthor->user->name)
             ->where('topics.0.latest_reply.author_membership_id', $replyAuthor->id)

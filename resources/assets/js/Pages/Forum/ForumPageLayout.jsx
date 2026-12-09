@@ -4,6 +4,8 @@ import {
 	PageHeaderActions,
 	PageHeaderBreadcrumbs,
 	PageHeaderContent,
+	PageHeaderLink,
+	PageHeaderLinks,
 	PageHeaderTitleRow,
 	PageHeaderTitle,
 } from '../../components/PageHeader/PageHeader';
@@ -26,6 +28,7 @@ const ForumPageLayout = ({
 	selectedAuthor = null,
 	sort = 'created_at',
 	sortDir = 'desc',
+	headerLinks = [],
 	category = null,
 	flushContent = false,
 	actions = [],
@@ -68,6 +71,15 @@ const ForumPageLayout = ({
 							{titleIcon && <Icon icon={titleIcon} type="solid" className="mr-2 text-purple-700" />}
 							{title}
 						</PageHeaderTitle>
+						{headerLinks.length > 0 && (
+							<PageHeaderLinks>
+								{headerLinks.map(({ label, ...link }) => (
+									<PageHeaderLink key={label} {...link}>
+										{label}
+									</PageHeaderLink>
+								))}
+							</PageHeaderLinks>
+						)}
 						<PageHeaderActions>
 							{actions.map(action => (
 								<Button

@@ -131,6 +131,9 @@ const Index = ({
 						  ]
 						: []
 				}
+				headerLinks={
+					category ? [] : [{ label: 'Channels', href: route('forum.categories.index'), icon: 'hashtag' }]
+				}
 				category={category}
 				activeTab={view}
 				filter={filter}
@@ -191,6 +194,11 @@ const Index = ({
 							headerBackgroundClassName: 'bg-gray-50',
 							show: !category,
 							headerHorizontalPadding: 'px-4',
+							action: canManageCategories && (
+								<ButtonLink href={route('forum.categories.index')} intent="secondary" weight="clear" size="sm">
+									<Icon icon="pencil" /> Edit
+								</ButtonLink>
+							),
 							content: <ChannelsSidebarSection category={category} topicCategories={topicCategories} />,
 						},
 					];

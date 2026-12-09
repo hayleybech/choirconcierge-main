@@ -98,6 +98,7 @@ class ForumTopicController extends Controller
             'topicCategories' => $topicCategories,
             'topics' => $topics,
             'canCreateTopic' => $topicCategories->isNotEmpty(),
+            'canManageCategories' => $request->user()->can('create', ForumCategory::class),
             'filter' => $options['filter'],
             'search' => $options['search'],
             'author' => $options['author'] ?? '',
