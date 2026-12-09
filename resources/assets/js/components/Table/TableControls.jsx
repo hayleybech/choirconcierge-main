@@ -166,7 +166,7 @@ const TableControls = ({
 								size="xs"
 								intent="secondary"
 								weight="clear"
-								className="h-6 text-xs"
+								className="h-6 lg:h-8 text-xs"
 								onClick={resetAllFilters}
 							>
 								<Icon icon="undo" type="regular" />
@@ -232,7 +232,7 @@ const TableControls = ({
 							size="sm"
 							weight="outline"
 							intent={hasChangedFilters ? 'selected' : 'secondary'}
-							className="h-6"
+							className="h-6 lg:h-8"
 							onClick={onToggleFilters}
 							aria-label={`Filter ${filterLabel || 'items'}`}
 						>
@@ -311,7 +311,7 @@ const FilterPillContent = ({ filter, value, nonDefault, onChange, onClear, onRes
 				intent={nonDefault ? 'selected' : 'secondary'}
 				weight="outline"
 				aria-label={`${filter.label}: ${getFilterSummary(filter, value)}; open filter values`}
-				className="h-6 rounded"
+				className="h-6 lg:h-8 rounded pl-2.5"
 			>
 				{filter.type !== 'daterange' && <span>{filter.label}:</span>}
 				<div className={`${filter.type === 'daterange' ? 'max-w-auto' : 'max-w-32'} truncate text-xs`}>
@@ -518,7 +518,7 @@ const AddFilterMenuContent = ({
 
 	return (
 		<>
-			<Menu.Button ref={buttonRef} as={Button} size="sm" weight="clear" className="h-6">
+			<Menu.Button ref={buttonRef} as={Button} size="sm" weight="clear" className="h-6 lg:h-8">
 				<Icon icon="plus" type="regular" />
 				Add filter
 			</Menu.Button>
@@ -645,7 +645,7 @@ const AddFilterMenuContent = ({
 										className="block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-purple-500 focus:ring-purple-500"
 									/>
 								</div>
-								<div className="flex shrink-0 justify-between gap-1 border-t border-gray-200 px-2 pt-2 pb-1">
+								<div className="flex shrink-0 justify-between gap-1 border-t border-gray-200 px-2 mt-3 pt-3 pb-2">
 									<Menu.Item
 										as={Button}
 										type="button"
@@ -706,7 +706,7 @@ const AddFilterMenuContent = ({
 										optionCompact={selectedFilter.addFilterOptionCompact ?? false}
 									/>
 								)}
-								<div className="flex shrink-0 justify-between gap-1 border-t border-gray-200 px-2 pt-2 pb-1">
+								<div className="flex shrink-0 justify-between gap-1 border-t border-gray-200 px-2 pt-3 pb-2 mt-3">
 									<Button
 										role="menuitem"
 										type="button"
@@ -786,7 +786,7 @@ const SortDropdown = ({ sorts, form, compact = false, autoSubmit = false }) => {
 						as={Button}
 						size="sm"
 						weight="outline"
-						className="h-6"
+						className="h-6 lg:h-8"
 						aria-label={compact ? 'Sort options' : `Sort: ${activeSort}`}
 					>
 						<Icon icon="sort" type="regular" />
@@ -857,7 +857,7 @@ const TableActionButton = ({ action }) => (
 		onClick={action.onClick}
 		size="sm"
 		weight="outline"
-		className="h-6"
+		className="h-6 lg:h-8"
 		{...(action.download ? { external: true, download: action.download } : {})}
 	>
 		{action.icon && <Icon icon={action.icon} type="regular" />}
@@ -871,7 +871,7 @@ const MobileTableActions = ({ tableActions, tableActionContent, bulkEdit, filter
 			as={Button}
 			size="sm"
 			weight="outline"
-			className="h-6"
+			className="h-6 lg:h-8"
 			aria-label={`${filterLabel || 'Table'} table actions`}
 		>
 			<Icon icon="cog" />

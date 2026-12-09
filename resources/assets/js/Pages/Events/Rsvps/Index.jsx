@@ -171,7 +171,7 @@ const Index = ({
 	const columnsMenu = (
 		<ColumnsMenu
 			size="sm"
-			className="h-8"
+			className="h-8 px-2"
 			intent="secondary"
 			weight={isDesktop ? 'solid' : 'clear'}
 			visibleColumns={visibleColumns}
