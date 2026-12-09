@@ -112,6 +112,7 @@ test('channel pages include overview details and only active members with access
             ->has('category.members', 2)
             ->where('category.members.0.id', $moderator->id)
             ->where('category.members.1.id', $member->id)
+            ->where('canManageCategories', false)
         );
 });
 
@@ -211,6 +212,7 @@ test('channel managers can manage channels from the channel page', function () {
         'title' => 'Announcements',
         'description' => 'News and announcements for members.',
     ]);
+    $topic = createForumTopic($category, $manager);
 
     $this->actingAs($manager->user)
         ->get(the_tenant_route('forum.categories.topics.index', ['forum_category' => $category]))
@@ -219,6 +221,12 @@ test('channel managers can manage channels from the channel page', function () {
             ->component('Forum/Topics/Index')
             ->where('category.id', $category->id)
             ->where('category.description', 'News and announcements for members.')
+            ->where('canManageCategories', true)
+        );
+
+    $this->get(the_tenant_route('forum.topics.show', ['forum_topic' => $topic]))
+        ->assertOk()
+        ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('canManageCategories', true)
         );
 });

@@ -231,6 +231,8 @@ class ForumTopicController extends Controller
             'category' => $topic->category
                 ? $this->categorySidebarData($topic->category)
                 : ['id' => null, 'title' => null],
+            'canManageCategories' => $topic->category !== null
+                && request()->user()->can('update', $topic->category),
             'topic' => [
                 'id' => $topic->id,
                 'title' => $topic->title,

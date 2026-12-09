@@ -66,6 +66,10 @@ describe('Forum topics index', () => {
 		expect(screen.getByRole('link', { name: 'Edit channel' }).getAttribute('href')).toBe(
 			'/forum.categories.edit/8'
 		);
+		expect(screen.getAllByRole('link', { name: 'Edit' }).map(link => link.getAttribute('href'))).toEqual([
+			'/forum.categories.edit/8',
+			'/forum.categories.edit/8?tab=members',
+		]);
 		expect(screen.getByRole('button', { name: 'Delete channel' })).toBeTruthy();
 	});
 	test('links thread creation to its channel or the channel-agnostic create page', () => {

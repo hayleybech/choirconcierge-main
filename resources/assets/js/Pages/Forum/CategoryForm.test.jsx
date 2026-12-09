@@ -60,3 +60,15 @@ test('submits the selected channel colour when editing', () => {
 	expect(putSpy).toHaveBeenCalledTimes(1);
 	expect(putSpy.mock.calls[0][1].colour).toBe('teal');
 });
+
+test('opens the Members tab when requested in the query string', () => {
+	const originalUrl = window.location.href;
+	window.history.replaceState({}, '', '/?tab=members');
+
+	render(<CategoryForm category={{ id: 5, title: 'Announcements' }} ensembles={[]} />);
+
+	expect(screen.getByRole('tab', { name: 'Members' }).getAttribute('aria-selected')).toBe('true');
+	expect(screen.getByRole('tabpanel', { name: 'Members' }).className).not.toContain('md:hidden');
+
+	window.history.replaceState({}, '', originalUrl);
+});

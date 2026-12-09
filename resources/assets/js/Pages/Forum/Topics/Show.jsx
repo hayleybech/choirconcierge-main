@@ -4,6 +4,7 @@ import TenantLayout from '../../../Layouts/TenantLayout';
 import AppHead from '../../../components/AppHead';
 import Badge from '../../../components/Badge';
 import Button from '../../../components/inputs/ButtonV2';
+import ButtonLink from '../../../components/inputs/ButtonLinkV2';
 import Icon from '../../../components/Icon';
 import Prose from '../../../components/Prose';
 import Tooltip from '../../../components/Tooltip';
@@ -31,7 +32,16 @@ import ChannelOverviewSidebarSection from './ChannelOverviewSidebarSection';
 import ChannelMembersSidebarSection from './ChannelMembersSidebarSection';
 import TopicAttachable from './TopicAttachable';
 
-const Show = ({ category, topic, replies, canModerate, canReply, mentionableSingers = [], setSidebarOpen }) => {
+const Show = ({
+	category,
+	topic,
+	replies,
+	canModerate,
+	canReply,
+	canManageCategories = false,
+	mentionableSingers = [],
+	setSidebarOpen,
+}) => {
 	const { route } = useRoute();
 	const [replyTo, setReplyTo] = useState(null);
 	const rootReplies = replies.filter(reply => reply.parent_id === null);
@@ -372,6 +382,16 @@ const Show = ({ category, topic, replies, canModerate, canReply, mentionableSing
 										column: 'sidebar',
 										title: 'Channel overview',
 										headerHorizontalPadding: 'px-4',
+										action: canManageCategories && (
+											<ButtonLink
+												href={route('forum.categories.edit', { forum_category: category.id })}
+												intent="secondary"
+												weight="clear"
+												size="sm"
+											>
+												<Icon icon="pencil" /> Edit
+											</ButtonLink>
+										),
 										content: <ChannelOverviewSidebarSection category={category} />,
 										mobileContent: <ChannelOverviewSidebarSection category={category} mobile />,
 									},
@@ -380,6 +400,18 @@ const Show = ({ category, topic, replies, canModerate, canReply, mentionableSing
 										column: 'sidebar',
 										title: 'Channel members',
 										headerHorizontalPadding: 'px-4',
+										action: canManageCategories && (
+											<ButtonLink
+												href={`${route('forum.categories.edit', {
+													forum_category: category.id,
+												})}?tab=members`}
+												intent="secondary"
+												weight="clear"
+												size="sm"
+											>
+												<Icon icon="pencil" /> Edit
+											</ButtonLink>
+										),
 										className: 'flex min-h-0 flex-1 flex-col',
 										showOnMobile: false,
 										content: <ChannelMembersSidebarSection category={category} />,

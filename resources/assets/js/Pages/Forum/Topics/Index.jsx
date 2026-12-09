@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import TenantLayout from '../../../Layouts/TenantLayout';
 import AppHead from '../../../components/AppHead';
 import SectionLayout from '../../../components/SectionLayout';
+import ButtonLink from '../../../components/inputs/ButtonLinkV2';
+import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 import ForumPageLayout from '../ForumPageLayout';
 import DeleteChannelDialog from '../DeleteChannelDialog';
@@ -32,6 +34,7 @@ const Index = ({
 }) => {
 	const { route } = useRoute();
 	const [deletingCategory, setDeletingCategory] = useState(null);
+	const editChannelUrl = category ? route('forum.categories.edit', { forum_category: category.id }) : null;
 	const actions = [
 		...(canCreateTopic
 			? [
@@ -50,7 +53,7 @@ const Index = ({
 						label: 'Edit channel',
 						icon: 'pencil',
 						intent: 'secondary',
-						url: route('forum.categories.edit', { forum_category: category.id }),
+						url: editChannelUrl,
 					},
 					{
 						label: 'Delete channel',
@@ -70,6 +73,11 @@ const Index = ({
 					title: 'Channel overview',
 					headerBackgroundClassName: 'bg-gray-50',
 					headerHorizontalPadding: 'px-4',
+					action: canManageCategories && (
+						<ButtonLink href={editChannelUrl} intent="secondary" weight="clear" size="sm">
+							<Icon icon="pencil" /> Edit
+						</ButtonLink>
+					),
 					content: <ChannelOverviewSidebarSection category={category} />,
 					mobileContent: <ChannelOverviewSidebarSection category={category} mobile />,
 				},
@@ -79,6 +87,11 @@ const Index = ({
 					title: 'Channel members',
 					headerBackgroundClassName: 'bg-gray-50',
 					headerHorizontalPadding: 'px-4',
+					action: canManageCategories && (
+						<ButtonLink href={`${editChannelUrl}?tab=members`} intent="secondary" weight="clear" size="sm">
+							<Icon icon="pencil" /> Edit
+						</ButtonLink>
+					),
 					className: 'flex min-h-0 flex-1 flex-col',
 					showOnMobile: false,
 					content: <ChannelMembersSidebarSection category={category} />,

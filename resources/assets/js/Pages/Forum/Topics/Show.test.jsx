@@ -164,14 +164,22 @@ describe('Forum thread show page', () => {
 						available_filters: [{ id: 'ensemble-2', label: 'Ensemble: Sopranos' }],
 						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
 					},
+					canManageCategories: true,
 				})}
 			/>
 		);
 
 		const overview = screen.getByRole('region', { name: 'Channel overview' });
 		const members = screen.getByRole('region', { name: 'Channel members' });
+		const channelEditLinks = screen
+			.getAllByRole('link', { name: 'Edit' })
+			.filter(link => link.getAttribute('href').startsWith('/forum.categories.edit/'));
 
 		expect(within(overview).getByText('Ensemble: Sopranos')).toBeTruthy();
+		expect(channelEditLinks.map(link => link.getAttribute('href'))).toEqual([
+			'/forum.categories.edit/8',
+			'/forum.categories.edit/8?tab=members',
+		]);
 		expect(
 			within(overview)
 				.getByRole('link', { name: '#Announcements' })
@@ -204,6 +212,7 @@ describe('Forum thread show page', () => {
 						available_filters: [{ id: 'ensemble-2', label: 'Ensemble: Sopranos' }],
 						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
 					},
+					canManageCategories: true,
 				})}
 			/>
 		);
@@ -215,6 +224,12 @@ describe('Forum thread show page', () => {
 
 		fireEvent.click(tabs[1]);
 		expect(screen.getByRole('region', { name: 'Channel overview' })).toBeTruthy();
+		expect(
+			screen
+				.getAllByRole('link', { name: 'Edit' })
+				.find(link => link.getAttribute('href').startsWith('/forum.categories.edit/'))
+				.getAttribute('href')
+		).toBe('/forum.categories.edit/8');
 		expect(screen.getByRole('region', { name: 'Channel members' })).toBeTruthy();
 		expect(screen.getByText('Ensemble: Sopranos')).toBeTruthy();
 		expect(

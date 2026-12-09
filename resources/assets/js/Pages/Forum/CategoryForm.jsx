@@ -21,7 +21,9 @@ import useRoute from '../../hooks/useRoute';
 
 const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 	const { route } = useRoute();
-	const [activeTab, setActiveTab] = useState('about');
+	const [activeTab, setActiveTab] = useState(() =>
+		new URLSearchParams(window.location.search).get('tab') === 'members' ? 'members' : 'about'
+	);
 	const tabs = [
 		['about', 'About'],
 		['members', 'Members'],
