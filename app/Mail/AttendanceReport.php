@@ -3,10 +3,12 @@
 namespace App\Mail;
 
 use App\Enums\EmailCategory;
+use App\Models\Attendance;
 use App\Models\Event;
+use App\Models\Membership;
 use App\Models\User;
-use App\Services\EmailPreferenceLinks;
 use App\Models\VoicePart;
+use App\Services\EmailPreferenceLinks;
 use Illuminate\Bus\Queueable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Mail\Mailable;
@@ -14,6 +16,7 @@ use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
 
 class AttendanceReport extends Mailable
 {
@@ -22,8 +25,11 @@ class AttendanceReport extends Mailable
     /**
      * Create a new message instance.
      */
-    public function __construct(public Event $event, public ?User $recipient = null)
-    {
+    public function __construct(
+        public Event $event,
+        public ?User $recipient = null,
+        private ?Collection $previewMemberships = null,
+    ) {
         //
     }
 
@@ -43,15 +49,18 @@ class AttendanceReport extends Mailable
      */
     public function content(): Content
     {
-        $absent_singers = $this->event->considered_memberships()
-            ->whereHas('attendances', function (Builder $query) {
-                $query->where('event_id', $this->event->id)
-                    ->whereIn('response', ['absent', 'late_deemed_absent']);
-            })
-            ->with(['user', 'enrolments.voice_part', 'enrolments.ensemble', 'attendances' => function ($query) {
-                $query->where('event_id', $this->event->id);
-            }])
-            ->get();
+        $absent_singers = $this->previewMemberships === null
+            ? $this->event->considered_memberships()
+                ->whereHas('attendances', function (Builder $query) {
+                    $query->where('event_id', $this->event->id)
+                        ->whereIn('response', ['absent', 'late_deemed_absent']);
+                })
+                ->with(['user', 'enrolments.voice_part', 'enrolments.ensemble', 'attendances' => function ($query) {
+                    $query->where('event_id', $this->event->id);
+                }])
+                ->get()
+            : $this->previewMemberships->filter(fn (Membership $membership): bool => $membership->attendances
+                ->contains(fn (Attendance $attendance): bool => $this->isAbsentResponse($attendance->response)));
 
         $ensembleIds = $this->event->ensembles->pluck('id');
         $grouped = collect();
@@ -107,21 +116,33 @@ class AttendanceReport extends Mailable
             return $voiceParts->sortKeys(SORT_NATURAL | SORT_FLAG_CASE);
         });
 
-        $lateCount = $this->event->singers_attendance('late')->count();
-        $veryLateCount = $this->event->singers_attendance('late_deemed_absent')->count();
-        $apologiesCount = $this->event->considered_memberships()
-            ->whereHas('attendances', function (Builder $query) {
-                $query->where('event_id', $this->event->id)
-                    ->whereIn('response', ['absent', 'late_deemed_absent'])
-                    ->whereNotNull('absent_reason')
-                    ->where('absent_reason', '!=', '');
-            })
-            ->count();
+        $previewAttendances = $this->previewMemberships?->flatMap(fn (Membership $membership): Collection => $membership->attendances);
+        $lateCount = $previewAttendances?->where('response', 'late')->count()
+            ?? $this->event->singers_attendance('late')->count();
+        $veryLateCount = $previewAttendances?->where('response', 'late_deemed_absent')->count()
+            ?? $this->event->singers_attendance('late_deemed_absent')->count();
+        $presentCount = $previewAttendances?->where('response', 'present')->count()
+            ?? $this->event->singers_attendance('present')->count();
+        $absentCount = $previewAttendances?->where('response', 'absent')->count()
+            ?? $this->event->singers_attendance('absent')->count();
+        $apologiesCount = $previewAttendances !== null
+            ? $previewAttendances
+                ->filter(fn (Attendance $attendance): bool => $this->isAbsentResponse($attendance->response)
+                    && filled($attendance->absent_reason))
+                ->count()
+            : $this->event->considered_memberships()
+                ->whereHas('attendances', function (Builder $query) {
+                    $query->where('event_id', $this->event->id)
+                        ->whereIn('response', ['absent', 'late_deemed_absent'])
+                        ->whereNotNull('absent_reason')
+                        ->where('absent_reason', '!=', '');
+                })
+                ->count();
 
         $attendanceSummary = [
-            'present' => $this->event->singers_attendance('present')->count() + $lateCount,
+            'present' => $presentCount + $lateCount,
             'late' => $lateCount,
-            'absent' => $this->event->singers_attendance('absent')->count() + $veryLateCount,
+            'absent' => $absentCount + $veryLateCount,
             'very_late' => $veryLateCount,
             'apologies' => $apologiesCount,
         ];
@@ -150,5 +171,10 @@ class AttendanceReport extends Mailable
     public function attachments(): array
     {
         return [];
+    }
+
+    private function isAbsentResponse(string $response): bool
+    {
+        return in_array($response, ['absent', 'late_deemed_absent'], true);
     }
 }
