@@ -125,26 +125,26 @@ class AttendanceReport extends Mailable
             ?? $this->event->singers_attendance('present')->count();
         $absentCount = $previewAttendances?->where('response', 'absent')->count()
             ?? $this->event->singers_attendance('absent')->count();
-        $apologiesCount = $previewAttendances !== null
+        $reasonsGivenCount = $previewAttendances !== null
             ? $previewAttendances
-                ->filter(fn (Attendance $attendance): bool => $this->isAbsentResponse($attendance->response)
+                ->filter(fn (Attendance $attendance): bool => $this->isAbsenceOrLatenessResponse($attendance->response)
                     && filled($attendance->absent_reason))
                 ->count()
             : $this->event->considered_memberships()
                 ->whereHas('attendances', function (Builder $query) {
                     $query->where('event_id', $this->event->id)
-                        ->whereIn('response', ['absent', 'late_deemed_absent'])
+                        ->whereIn('response', ['absent', 'late', 'late_deemed_absent'])
                         ->whereNotNull('absent_reason')
                         ->where('absent_reason', '!=', '');
                 })
                 ->count();
 
         $attendanceSummary = [
-            'present' => $presentCount + $lateCount,
+            'present' => $presentCount,
             'late' => $lateCount,
-            'absent' => $absentCount + $veryLateCount,
+            'absent' => $absentCount,
             'very_late' => $veryLateCount,
-            'apologies' => $apologiesCount,
+            'reasons_given' => $reasonsGivenCount,
         ];
 
         $emailPreferenceLinks = $this->recipient !== null
@@ -176,5 +176,10 @@ class AttendanceReport extends Mailable
     private function isAbsentResponse(string $response): bool
     {
         return in_array($response, ['absent', 'late_deemed_absent'], true);
+    }
+
+    private function isAbsenceOrLatenessResponse(string $response): bool
+    {
+        return in_array($response, ['absent', 'late', 'late_deemed_absent'], true);
     }
 }
