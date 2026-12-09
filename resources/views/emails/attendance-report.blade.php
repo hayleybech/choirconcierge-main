@@ -8,24 +8,24 @@ The following attendance has been recorded for **{{ $event->title }}**:
 
 <table width="100%" cellpadding="0" cellspacing="0">
     <tr>
-        <td style="padding-right: 15px; padding-bottom: 15px;">
-            <img src="{{ global_asset('/img/email/check.png') }}" alt="Present" height="16px" style="vertical-align: middle;"> <span style="color: #10b981; font-weight: bold;">Present</span> <small>(includes Late)</small>: {{ $attendance_summary['present'] }}
+        <td width="50%" style="padding-right: 15px; padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/check.png') }}" alt="Present" height="16px" style="vertical-align: middle;"> <span style="color: #10b981; font-weight: bold;">Present</span>: {{ $attendance_summary['present'] }}
         </td>
-        <td style="padding-right: 15px; padding-bottom: 15px;">
-            <img src="{{ global_asset('/img/email/alarm-snooze.png') }}" alt="Late" height="16px" style="vertical-align: middle;"> <span style="color: #eab308; font-weight: bold;">Late</span> <small>(subset of Present)</small>: {{ $attendance_summary['late'] }}
-        </td>
-        <td style="padding-bottom: 15px;">
-            <img src="{{ global_asset('/img/email/times.png') }}" alt="Absent" height="16px" style="vertical-align: middle;"> <span style="color: #ef4444; font-weight: bold;">Absent</span> <small>(includes Very Late)</small>: {{ $attendance_summary['absent'] }}
+        <td width="50%" style="padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/alarm-snooze.png') }}" alt="Late" height="16px" style="vertical-align: middle;"> <span style="color: #eab308; font-weight: bold;">Late</span>: {{ $attendance_summary['late'] }}
         </td>
     </tr>
     <tr>
-        <td colspan="3" style="text-align:center; padding-bottom: 15px;">
-            <img src="{{ global_asset('/img/email/alarm-exclamation.png') }}" alt="Very Late" height="16px" style="vertical-align: middle;"> <span style="color: #f97316; font-weight: bold;">Very Late</span> <small>(subset of Absent)</small>: {{ $attendance_summary['very_late'] }}
-            &nbsp; | &nbsp;
-            <span style="font-weight: bold;">Apologies</span> <small>(with a reason; subset of Absent, not an additional status)</small>: {{ $attendance_summary['apologies'] }}
+        <td width="50%" style="padding-right: 15px; padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/times.png') }}" alt="Absent" height="16px" style="vertical-align: middle;"> <span style="color: #ef4444; font-weight: bold;">Absent</span>: {{ $attendance_summary['absent'] }}
+        </td>
+        <td width="50%" style="padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/alarm-exclamation.png') }}" alt="Very Late" height="16px" style="vertical-align: middle;"> <span style="color: #f97316; font-weight: bold;">Very Late</span>: {{ $attendance_summary['very_late'] }}
         </td>
     </tr>
 </table>
+
+<p style="text-align: center; margin-top: 0;"><small>{{ $attendance_summary['reasons_given'] }} {{ $attendance_summary['reasons_given'] === 1 ? 'singer gave' : 'singers gave' }} a reason for their absence/lateness.</small></p>
 
 @if($absent_singers->isNotEmpty())
 <h2>Absent Singers</h2>

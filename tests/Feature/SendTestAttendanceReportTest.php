@@ -57,11 +57,12 @@ it('sends a sample report when no event is specified', function () {
 
         expect($mail->hasTo($testEmail))->toBeTrue();
         expect($mail->event->exists)->toBeFalse();
-        expect($summary)->toContain('Present (includes Late): 2');
-        expect($summary)->toContain('Late (subset of Present): 1');
-        expect($summary)->toContain('Absent (includes Very Late): 4');
-        expect($summary)->toContain('Very Late (subset of Absent): 2');
-        expect($summary)->toContain('Apologies (with a reason; subset of Absent, not an additional status): 2');
+        expect($summary)->toContain('Present: 1');
+        expect($summary)->toContain('Late: 1');
+        expect($summary)->toContain('Absent: 2');
+        expect($summary)->toContain('Very Late: 2');
+        expect($summary)->toContain('3 singers gave a reason for their absence/lateness.');
+        expect($summary)->not->toContain('Apologies');
         expect($html)->toContain('Absent Singers');
         expect($html)->toContain('Harmony Choir');
         expect($html)->toContain('Chamber Voices');

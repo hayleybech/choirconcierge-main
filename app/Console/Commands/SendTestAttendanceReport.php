@@ -132,7 +132,7 @@ class SendTestAttendanceReport extends Command
     {
         $singers = collect([
             ['first_name' => 'Lena', 'last_name' => 'Park', 'response' => 'present', 'reason' => null, 'ensemble_id' => 1, 'voice_part_id' => 1, 'voice_part' => 'Soprano'],
-            ['first_name' => 'Drew', 'last_name' => 'Patel', 'response' => 'late', 'reason' => null, 'ensemble_id' => 1, 'voice_part_id' => 2, 'voice_part' => 'Alto'],
+            ['first_name' => 'Drew', 'last_name' => 'Patel', 'response' => 'late', 'reason' => 'Traffic delay', 'ensemble_id' => 1, 'voice_part_id' => 2, 'voice_part' => 'Alto'],
             ['first_name' => 'Alex', 'last_name' => 'Morgan', 'response' => 'absent', 'reason' => 'Sick', 'ensemble_id' => 1, 'voice_part_id' => 2, 'voice_part' => 'Alto'],
             ['first_name' => 'Jamie', 'last_name' => 'Chen', 'response' => 'absent', 'reason' => null, 'ensemble_id' => 1, 'voice_part_id' => 1, 'voice_part' => 'Soprano'],
             ['first_name' => 'Casey', 'last_name' => 'Rivera', 'response' => 'late_deemed_absent', 'reason' => 'Train delay', 'ensemble_id' => 2, 'voice_part_id' => 3, 'voice_part' => 'Bass'],

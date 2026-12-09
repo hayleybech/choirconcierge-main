@@ -83,7 +83,7 @@ class AttendanceReportTest extends TestCase
         $this->assertStringContainsString('Work', $html);
         $this->assertStringContainsString('Late (Deemed Absent)', $html);
         $summary = preg_replace('/\s+/', ' ', strip_tags($html)) ?? '';
-        $this->assertStringContainsString('Very Late (subset of Absent): 1', $summary);
+        $this->assertStringContainsString('Very Late: 1', $summary);
 
         // Verify order: Alto before Soprano (alphabetical)
         $sopranoPos = strpos($html, 'Soprano');
@@ -91,7 +91,7 @@ class AttendanceReportTest extends TestCase
         $this->assertLessThan($sopranoPos, $altoPos, 'Alto should appear before Soprano alphabetically');
     }
 
-    public function test_it_renders_overall_attendance_totals_with_subset_counts(): void
+    public function test_it_renders_separate_attendance_totals_and_reason_count(): void
     {
         $event = Event::factory()->create([
             'title' => 'Rehearsal',
@@ -107,7 +107,7 @@ class AttendanceReportTest extends TestCase
 
         collect([
             ['response' => 'present', 'absent_reason' => null],
-            ['response' => 'late', 'absent_reason' => null],
+            ['response' => 'late', 'absent_reason' => 'Traffic'],
             ['response' => 'absent', 'absent_reason' => 'Sick'],
             ['response' => 'absent', 'absent_reason' => null],
             ['response' => 'late_deemed_absent', 'absent_reason' => 'No response'],
@@ -131,11 +131,13 @@ class AttendanceReportTest extends TestCase
         $html = (new AttendanceReport($event))->render();
         $summary = preg_replace('/\s+/', ' ', strip_tags($html)) ?? '';
 
-        $this->assertStringContainsString('Present (includes Late): 2', $summary);
-        $this->assertStringContainsString('Late (subset of Present): 1', $summary);
-        $this->assertStringContainsString('Absent (includes Very Late): 3', $summary);
-        $this->assertStringContainsString('Very Late (subset of Absent): 1', $summary);
-        $this->assertStringContainsString('Apologies (with a reason; subset of Absent, not an additional status): 2', $summary);
+        $this->assertStringContainsString('Present: 1', $summary);
+        $this->assertStringContainsString('Late: 1', $summary);
+        $this->assertStringContainsString('Absent: 2', $summary);
+        $this->assertStringContainsString('Very Late: 1', $summary);
+        $this->assertStringContainsString('3 singers gave a reason for their absence/lateness.', $summary);
+        $this->assertStringNotContainsString('Apologies', $summary);
+        $this->assertGreaterThan(strpos($html, '</table>'), strpos($html, '3 singers gave a reason for their absence/lateness.'));
         $this->assertStringContainsString('Sick', $html);
         $this->assertStringContainsString('No response', $html);
     }
