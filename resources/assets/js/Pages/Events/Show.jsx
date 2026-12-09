@@ -17,8 +17,6 @@ import Button from '../../components/inputs/ButtonV2';
 import AppHead from '../../components/AppHead';
 import DateTag from '../../components/DateTag';
 import EventTypeBadge from '../../components/EventTypeBadge';
-import GoogleMap from '../../components/GoogleMap';
-import MyAttendance from '../../components/Event/MyAttendance';
 import RsvpSummary from '../../components/Event/RsvpSummary';
 import AttendanceSummary from '../../components/Event/AttendanceSummary';
 import { usePage } from '@inertiajs/react';
@@ -35,15 +33,22 @@ import RsvpDropdown from '../../components/Event/RsvpDropdown';
 import AddToCalendarDropdown from '../../components/Event/AddToCalendarDropdown';
 import SelfCheckInDialog from '../../components/Event/SelfCheckInDialog';
 import Badge from '../../components/Badge';
+import { DetailList, DetailListItem } from '../Singers/components/DetailList';
+import RsvpTag from '../../components/Event/RsvpTag';
+import CompactTopicForm from '../Forum/Topics/CompactTopicForm';
+import AttachedTopicList from '../Forum/Topics/AttachedTopicList';
 
 const Show = ({
 	event,
+	discussionTopics = [],
 	rsvpCount,
 	voicePartsRsvpCount,
 	attendanceCount,
 	voicePartsAttendanceCount,
 	addToCalendarLinks,
 	individualCheckInUrl,
+	topicCategories = [],
+	mentionableSingersByCategory = {},
 	setSidebarOpen,
 }) => {
 	const [deleteDialogIsOpen, setDeleteDialogIsOpen] = useState(false);
@@ -52,6 +57,7 @@ const Show = ({
 
 	const { route } = useRoute();
 	const { props: pageProps } = usePage();
+	const canSeeAttendance = Boolean(pageProps.can['list_attendances'] || pageProps.can['create_attendance']);
 	const links = [
 		{
 			label: 'Launch Kiosk',
@@ -176,12 +182,6 @@ const Show = ({
 								))}
 							</div>
 						)}
-						<div className="gap-1.5 inline-flex items-start">
-							{DateTime.fromISO(event.call_time) > DateTime.now() && (
-								<RsvpDropdown event={event} size="md" />
-							)}
-							<AddToCalendarDropdown urls={addToCalendarLinks} size="md" />
-						</div>
 					</PageHeaderMeta>
 				</PageHeaderContent>
 			</PageHeader>
@@ -205,56 +205,109 @@ const Show = ({
 
 			<SectionLayout
 				layout={{
-					className:
-						'grid-cols-1 h-full divide-y divide-gray-300 sm:grid sm:grid-cols-2 sm:divide-x sm:divide-y-0 md:grid-cols-3 xl:grid-cols-4',
-					columns: [
-						{ id: 'main', className: 'sm:col-span-1 md:col-span-2 xl:col-span-3 divide-y divide-gray-300' },
-						{ id: 'aside', className: 'sm:col-span-1 divide-y divide-gray-300' },
+					className: 'flex h-full min-h-0 flex-col',
+					desktopTabLayouts: [
+						{
+							id: 'summary',
+							title: 'Summary',
+							className: 'grid h-full min-h-0 grid-cols-5 divide-x divide-gray-300',
+							columns: [
+								{
+									id: 'description',
+									className: 'min-w-0 overflow-y-auto col-span-3',
+									sections: ['description', 'discussion'],
+								},
+								{
+									id: 'details',
+									className: 'min-w-0 divide-y divide-gray-300 overflow-y-auto col-span-2',
+									sections: ['details', 'rsvps', 'attendance'],
+								},
+							],
+						},
+						{
+							id: 'schedule',
+							title: 'Schedule/Songs',
+							className: 'grid h-full min-h-0 grid-cols-1',
+							columns: [{ id: 'schedule', className: 'min-w-0 overflow-y-auto', sections: ['schedule'] }],
+						},
 					],
 				}}
 				sections={[
 					{
-						id: 'summary',
-						column: 'main',
-						title: 'Summary',
+						id: 'description',
+						title: 'Description',
 						show: true,
-						content: <EventSummary event={event} timezone={pageProps.tenant.timezone_label} />,
+						content: <EventDescription event={event} />,
 					},
 					{
-						id: 'location',
-						column: 'main',
-						title: 'Location',
+						id: 'discussion',
+						title: 'Discussion',
+						show: pageProps.forumEnabled === true,
+						className: 'bg-gray-50',
+						content: (
+							<>
+								{topicCategories.length > 0 && (
+									<CompactTopicForm
+									fixedAttachable={{ id: event.id, type: 'event', title: event.title }}
+									topicCategories={topicCategories}
+									mentionableSingersByCategory={mentionableSingersByCategory}
+								/>
+								)}
+								<AttachedTopicList topics={discussionTopics} />
+							</>
+						),
+					},
+					{
+						id: 'details',
+						title: 'Details',
 						show: true,
-						content: <EventLocation event={event} />,
+						content: (
+							<EventDetails
+								event={event}
+								timezone={pageProps.tenant.timezone_label}
+								addToCalendarLinks={addToCalendarLinks}
+							/>
+						),
 					},
 					{
 						id: 'schedule',
-						column: 'main',
 						title: 'Schedule',
+						hideTitleOnDesktop: true,
 						show: true,
 						content: <EventSchedule event={event} />,
 					},
 					{
+						id: 'rsvps',
+						title: 'RSVPs',
+						hideTitleOnDesktop: true,
+						show: pageProps.can['list_attendances'],
+						showOnMobile: false,
+						content: (
+							<RsvpSectionContent
+								event={event}
+								rsvpCount={rsvpCount}
+								voicePartsRsvpCount={voicePartsRsvpCount}
+							/>
+						),
+					},
+					{
 						id: 'attendance',
-						column: 'aside',
 						title: 'Attendance',
 						hideTitleOnDesktop: true,
-						show: true,
+						show: canSeeAttendance,
 						content: (
+							<AttendanceSectionContent
+								event={event}
+								attendanceCount={attendanceCount}
+								voicePartsAttendanceCount={voicePartsAttendanceCount}
+							/>
+						),
+						mobileContent: (
 							<>
-								<div className="py-2 px-4 bg-gray-100 border-b border-gray-200">
-									<h3 className="font-semibold text-gray-700">My Attendance</h3>
-								</div>
-								<MyAttendance event={event} addToCalendarLinks={addToCalendarLinks} />
 								{pageProps.can['list_attendances'] && (
 									<>
 										<hr className="border-gray-200" />
-										<div className="py-2 px-4 bg-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
-											<h3 className="font-semibold text-gray-700">RSVPs</h3>
-											<ViewRsvpsButton event={event} />
-										</div>
-
-										<RsvpSummary
+										<RsvpSectionContent
 											event={event}
 											rsvpCount={rsvpCount}
 											voicePartsRsvpCount={voicePartsRsvpCount}
@@ -264,12 +317,7 @@ const Show = ({
 								{pageProps.can['create_attendance'] && (
 									<>
 										<hr className="border-gray-200" />
-										<div className="py-2 px-4 bg-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
-											<h3 className="font-semibold text-gray-700">Attendance</h3>
-											<EditAttendanceButton event={event} />
-										</div>
-
-										<AttendanceSummary
+										<AttendanceSectionContent
 											event={event}
 											attendanceCount={attendanceCount}
 											voicePartsAttendanceCount={voicePartsAttendanceCount}
@@ -289,61 +337,159 @@ Show.layout = page => <TenantLayout children={page} />;
 
 export default Show;
 
-const EventSummary = ({ event, timezone }) => (
+const EventDetails = ({ event, timezone, addToCalendarLinks }) => (
 	<SimplePanel>
-		<h3 className="pt-4 font-semibold text-gray-700">Date/Time</h3>
-
-		{DateTime.fromISO(event.start_date).hasSame(DateTime.fromISO(event.end_date), 'day') ? (
-			<div className="font-bold">
-				<Icon icon="calendar-day" type="regular" mr className="text-gray-500" />
-				<span>{DateTime.fromISO(event.start_date).toLocaleString(DateTime.DATETIME_MED)}</span>
-				{' - '}
-				<span>{DateTime.fromISO(event.end_date).toLocaleString(DateTime.TIME_SIMPLE)}</span>
-			</div>
-		) : (
-			<div className="font-bold flex items-center">
-				<Icon icon="calendar-day" type="regular" mr />
-				<div>
-					<span className="whitespace-nowrap">
-						{DateTime.fromISO(event.start_date).toLocaleString(DateTime.DATETIME_MED)}
-					</span>
-					{' - '}
-					<span className="whitespace-nowrap">
-						{DateTime.fromISO(event.end_date).toLocaleString(DateTime.DATETIME_MED)}
-					</span>
-				</div>
-			</div>
-		)}
-
-		<DateTag label="Arrive" date={event.call_time} format="TIME_SIMPLE" />
-
-		{event.is_repeating && (
-			<div>
-				<Icon icon="repeat" mr className="text-gray-400" /> Repeat every {event.repeat_frequency_unit} until{' '}
-				{DateTime.fromISO(event.repeat_until).toLocaleString(DateTime.DATE_MED)}
-			</div>
-		)}
-		<p className="text-sm text-gray-500 my-2">Choir's Timezone: {timezone}</p>
-
-		<h3 className="pt-4 font-semibold text-gray-700">Description</h3>
-		<Prose content={event.description} className="mb-8" />
-
-		<div className="flex items-center justify-between gap-2 text-sm text-gray-500">
-			<DateTag icon="pencil" date={event.created_at} label="Created" />
-			<DateTag icon="pencil" date={event.updated_at} label="Updated" />
-		</div>
+		<EventDetailsContent event={event} timezone={timezone} addToCalendarLinks={addToCalendarLinks} />
 	</SimplePanel>
 );
 
-const EventLocation = ({ event }) => (
-	<SimplePanel>
-		<p>
-			<strong>{event.location_name}</strong>
-		</p>
-		<p className="mb-8">{event.location_address}</p>
+const EventDetailsContent = ({ event, timezone, addToCalendarLinks }) => (
+	<>
+		<DetailList gridCols="sm:grid-cols-2">
+			<DetailListItem label="Date/Time">
+				{DateTime.fromISO(event.start_date).hasSame(DateTime.fromISO(event.end_date), 'day') ? (
+					<div className="font-bold">
+						<Icon icon="calendar-day" type="regular" mr className="text-gray-500" />
+						<span>{DateTime.fromISO(event.start_date).toLocaleString(DateTime.DATETIME_MED)}</span>
+						{' - '}
+						<span>{DateTime.fromISO(event.end_date).toLocaleString(DateTime.TIME_SIMPLE)}</span>
+					</div>
+				) : (
+					<div className="font-bold flex items-center">
+						<Icon icon="calendar-day" type="regular" mr />
+						<div>
+							<span className="whitespace-nowrap">
+								{DateTime.fromISO(event.start_date).toLocaleString(DateTime.DATETIME_MED)}
+							</span>
+							{' - '}
+							<span className="whitespace-nowrap">
+								{DateTime.fromISO(event.end_date).toLocaleString(DateTime.DATETIME_MED)}
+							</span>
+						</div>
+					</div>
+				)}
+				<DateTag date={event.call_time} format="TIME_SIMPLE" label="Arrive" />
+			</DetailListItem>
+			{event.is_repeating ? (
+				<DetailListItem label="Repeat">
+					<div>
+						<Icon icon="repeat" mr className="text-gray-400" />
+						Every {event.repeat_frequency_unit} until{' '}
+						{DateTime.fromISO(event.repeat_until).toLocaleString(DateTime.DATE_MED)}
+					</div>
+				</DetailListItem>
+			) : (
+				<div />
+			)}
+			<DetailListItem label="My Attendance">
+				<div className="flex flex-col gap-1.5">
+					{event.in_future ? (
+						<>
+							<RsvpDropdown event={event} size="sm" />
+							<AddToCalendarDropdown urls={addToCalendarLinks} size="sm" />
+						</>
+					) : (
+						<div>
+							<div>
+								<RsvpTag
+									label={event.my_attendance.label}
+									icon={event.my_attendance.icon}
+									colour={event.my_attendance.colour}
+								/>
+							</div>
+							<div>
+								<RsvpTag
+									label={event.my_rsvp.label}
+									icon={event.my_rsvp.icon}
+									colour={event.my_rsvp.colour}
+								/>
+							</div>
+						</div>
+					)}
+				</div>
+			</DetailListItem>
+			<DetailListItem label="Location" colClass="col-span-1">
+				<EventLocationContent event={event} showHeading={false} />
+			</DetailListItem>
+			<DetailListItem label="Editing">
+				<DateTag icon="pencil" date={event.created_at} label="Created" />
+				<DateTag icon="pencil" date={event.updated_at} label="Updated" />
+			</DetailListItem>
+			<DetailListItem label="Choir Timezone">{timezone}</DetailListItem>
+		</DetailList>
+	</>
+);
 
-		<GoogleMap placeId={event.location_place_id} />
+const EventDescription = ({ event }) => (
+	<SimplePanel>
+		<EventDescriptionContent event={event} showHeading={false} />
 	</SimplePanel>
+);
+
+const EventDescriptionContent = ({ event, showHeading = true }) => (
+	<>
+		{showHeading && <h3 className="pt-4 font-semibold text-gray-700">Description</h3>}
+		<Prose content={event.description} className="mb-8" />
+	</>
+);
+
+const EventLocationContent = ({ event, showHeading = true }) => {
+	const locationQuery = [event.location_name, event.location_address].filter(Boolean).join(', ');
+	const mapsQuery = locationQuery || event.location_place_id;
+	const googleMapsUrl = mapsQuery
+		? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}${
+				event.location_place_id ? `&query_place_id=${encodeURIComponent(event.location_place_id)}` : ''
+		  }`
+		: null;
+
+	return (
+		<>
+			{showHeading && <h3 className="pt-4 font-semibold text-gray-700">Location</h3>}
+			<p>
+				<strong>{event.location_name}</strong>
+			</p>
+			<p>{event.location_address}</p>
+			{googleMapsUrl && (
+				<p>
+					<a
+						href={googleMapsUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="inline-flex items-center gap-1 text-purple-600 hover:text-purple-800 hover:underline"
+					>
+						Open in Maps
+						<Icon icon="external-link" type="regular" size="text-xs" />
+					</a>
+				</p>
+			)}
+		</>
+	);
+};
+
+const RsvpSectionContent = ({ event, rsvpCount, voicePartsRsvpCount }) => (
+	<>
+		<div className="py-2 px-4 bg-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
+			<h3 className="font-semibold text-gray-700">RSVPs</h3>
+			<ViewRsvpsButton event={event} />
+		</div>
+
+		<RsvpSummary event={event} rsvpCount={rsvpCount} voicePartsRsvpCount={voicePartsRsvpCount} />
+	</>
+);
+
+const AttendanceSectionContent = ({ event, attendanceCount, voicePartsAttendanceCount }) => (
+	<>
+		<div className="py-2 px-4 bg-gray-100 border-b border-gray-200 flex items-center justify-between gap-2">
+			<h3 className="font-semibold text-gray-700">Attendance</h3>
+			<EditAttendanceButton event={event} />
+		</div>
+
+		<AttendanceSummary
+			event={event}
+			attendanceCount={attendanceCount}
+			voicePartsAttendanceCount={voicePartsAttendanceCount}
+		/>
+	</>
 );
 
 const ViewRsvpsButton = ({ event }) => {

@@ -42,7 +42,7 @@ const AttendanceSummary = ({ attendanceCount, voicePartsAttendanceCount }) => (
 						{ label: 'Absent', colour: 'red-500', icon: 'times', count: attendanceCount.absent },
 						{ label: 'Not recorded', colour: 'gray-500', icon: 'circle', count: attendanceCount.unknown },
 					].map(({ label, colour, icon, count }) => (
-						<div className="grow w-1/2 text-center" key={label}>
+						<div className="grow w-1/2 sm:w-1/3 text-center" key={label}>
 							<Icon
 								icon={icon}
 								type={icon === 'circle' ? 'regular' : 'solid'}

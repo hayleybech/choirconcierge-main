@@ -2,7 +2,7 @@ import React from "react";
 import classNames from "../../../classNames";
 
 export const DetailList = ({ gridCols = 'sm:grid-cols-2 md:grid-cols-4', children }) => (
-    <dl className={classNames("grid grid-cols-1 gap-x-4 gap-y-8", gridCols)}>
+    <dl className={classNames("grid grid-cols-1 gap-x-4 gap-y-6", gridCols)}>
         {children}
     </dl>
 );

@@ -7,7 +7,7 @@ export const PageHeader = ({ children, className = '', hideOnMobile = false }) =
 	<div
 		className={`${
 			hideOnMobile ? 'hidden xl:block ' : ''
-		}py-3 xl:py-4 bg-white border-b border-gray-100 px-4 sm:px-6 md:px-8`}
+		}py-3 xl:py-4 bg-white border-gray-100 px-4 sm:px-6 md:px-8`}
 	>
 		<div className={`lg:flex lg:items-center lg:justify-between ${className}`}>{children}</div>
 	</div>
@@ -24,6 +24,12 @@ export const PageHeaderMeta = ({ children }) => (
 		{children}
 	</div>
 );
+
+export const PageMetaSeparator = () => (
+			<span className="hidden text-[4px] text-gray-400 sm:inline" aria-hidden="true">
+				<Icon icon="circle" />
+			</span>
+		);
 
 export const PageHeaderBreadcrumbs = ({ breadcrumbs }) => (
 	<div className="hidden xl:block">

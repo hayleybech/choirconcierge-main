@@ -23,7 +23,8 @@ describe('SectionLayout', () => {
 		{ id: 'hidden', column: 1, title: 'Hidden', show: false, content: <div>Hidden content</div> },
 	];
 	const layout = {
-		className: 'grid-cols-1 divide-y divide-gray-300 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-4',
+		className:
+			'grid-cols-1 divide-y divide-gray-300 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-4',
 		columns: [{ className: 'sm:col-span-2' }, { className: 'sm:col-span-1' }],
 	};
 
@@ -40,10 +41,74 @@ describe('SectionLayout', () => {
 		expect(screen.queryByText('Hidden')).toBeNull();
 	});
 
+	it('renders the configured desktop column as tabs', () => {
+		useMediaQuery.mockReturnValue(true);
+
+		render(<SectionLayout sections={sections} layout={{ ...layout, desktopTabbedColumn: 0 }} />);
+
+		const tabs = screen.getAllByRole('tab');
+		expect(tabs).toHaveLength(2);
+		expect(screen.getByRole('tabpanel').textContent).toContain('Personal content');
+		expect(screen.getByRole('heading', { name: 'Attendance' })).toBeTruthy();
+
+		fireEvent.click(screen.getByRole('tab', { name: 'Membership Details' }));
+		expect(screen.getByRole('tabpanel').textContent).toContain('Membership content');
+	});
+
+	it('keeps desktop tab layouts separate from the aside column', () => {
+		useMediaQuery.mockReturnValue(true);
+
+		const desktopTabLayouts = [
+			{
+				id: 'summary',
+				title: 'Summary',
+				className: 'grid-cols-1',
+				columns: [{ id: 'description', className: 'col-span-1', sections: ['personal'] }],
+			},
+			{
+				id: 'music',
+				title: 'Music',
+				className: 'grid-cols-3',
+				columns: [
+					{ id: 'attachments', className: 'col-span-1', sections: ['membership'] },
+					{ id: 'viewer', className: 'col-span-2', sections: ['desktop-only'] },
+				],
+			},
+		];
+
+		render(
+			<SectionLayout
+				sections={sections}
+				layout={{
+					...layout,
+					className: 'grid grid-cols-4',
+					desktopTabColumnClassName: 'tab-main col-span-3',
+					desktopTabAside: { className: 'tab-aside col-span-1', sections: ['attendance'] },
+					desktopTabLayouts,
+				}}
+			/>
+		);
+
+		expect(screen.getByRole('tabpanel').textContent).toContain('Personal content');
+		expect(screen.getByText('Attendance content')).toBeTruthy();
+		expect(screen.getByRole('tab', { name: 'Summary' }).closest('.tab-main')).toBeTruthy();
+		expect(screen.getByText('Attendance content').closest('.tab-aside')).toBeTruthy();
+		expect(screen.getByRole('tabpanel').contains(screen.getByText('Attendance content'))).toBe(false);
+		expect(screen.getByRole('tabpanel').textContent).not.toContain('Membership content');
+
+		fireEvent.click(screen.getByRole('tab', { name: 'Music' }));
+		expect(screen.getByRole('tabpanel').textContent).toContain('Membership content');
+		expect(screen.getByRole('tabpanel').textContent).toContain('Desktop content');
+		expect(screen.getByRole('tabpanel').textContent).not.toContain('Personal content');
+		expect(screen.getByRole('tabpanel').textContent).not.toContain('Attendance content');
+		expect(screen.getByText('Attendance content')).toBeTruthy();
+		expect(screen.getByRole('tabpanel').contains(screen.getByText('Attendance content'))).toBe(false);
+	});
+
 	it('renders only the mobile layout on mobile', () => {
 		useMediaQuery.mockReturnValue(false);
 
-		render(<SectionLayout sections={sections} layout={layout} />);
+		render(<SectionLayout sections={sections} layout={{ ...layout, desktopTabbedColumn: 0 }} />);
 
 		const tabs = screen.getAllByRole('tab');
 		expect(tabs).toHaveLength(3);

@@ -134,22 +134,19 @@ class Event extends Model
 
         $this->save();
 
-        $second_event_call_time = $this->call_time->copy()->add($this->repeat_frequency_unit, 1);
-        $second_event_start_date = $this->start_date->copy()->add($this->repeat_frequency_unit, 1);
-        $second_event_end_date = $this->end_date->copy()->add($this->repeat_frequency_unit, 1);
-
         $mysql_date_format = 'Y-m-d H:i:s';
 
         $event_occurrences = [];
-        for (
-            $current_event_call_time = $second_event_call_time,
-            $current_start_date = $second_event_start_date,
-            $current_event_end_date = $second_event_end_date;
-            $current_event_call_time <= $this->repeat_until;
-            $current_event_call_time->add($this->repeat_frequency_unit, 1),
-            $current_start_date->add($this->repeat_frequency_unit, 1),
-            $current_event_end_date->add($this->repeat_frequency_unit, 1)
-        ) {
+        for ($occurrence = 1; ; $occurrence++) {
+            $current_event_call_time = $this->repeatOccurrenceDate($this->call_time, $occurrence);
+
+            if ($current_event_call_time > $this->repeat_until) {
+                break;
+            }
+
+            $current_start_date = $this->repeatOccurrenceDate($this->start_date, $occurrence);
+            $current_event_end_date = $this->repeatOccurrenceDate($this->end_date, $occurrence);
+
             $event_occurrences[] = $this->replicate()
                 ->fill([
                     'start_date' => tz_from_tenant_to_utc($current_start_date->toString())->format($mysql_date_format),
@@ -168,6 +165,13 @@ class Event extends Model
                 ->attributesToArray();
         }
         DB::table('events')->insert($event_occurrences);
+    }
+
+    private function repeatOccurrenceDate(Carbon $date, int $occurrence): Carbon
+    {
+        return $this->repeat_frequency_unit === 'months'
+            ? $date->copy()->addMonthsNoOverflow($occurrence)
+            : $date->copy()->add($this->repeat_frequency_unit, $occurrence);
     }
 
     public function type(): BelongsTo

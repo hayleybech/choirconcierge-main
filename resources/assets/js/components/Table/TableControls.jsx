@@ -270,6 +270,34 @@ const NameSearchInput = ({ filter, filterLabel, value, onChange, className = 'w-
 };
 
 const FilterPill = props => {
+	if (props.filter.toolbarMode === 'segmented') {
+		const { filter, value, onChange } = props;
+
+		return (
+			<div role="group" aria-label={filter.label} className="inline-flex shrink-0 items-center">
+				{getFilterOptions(filter).map((option, index, options) => {
+					const isSelected = String(value) === String(option.id);
+
+					return (
+						<Button
+							key={option.id}
+							intent={isSelected ? 'selected' : 'secondary'}
+							weight="outline"
+							size="sm"
+							className={`h-6 rounded-none ${index === 0 ? 'rounded-l-md' : '-ml-px'} ${
+								index === options.length - 1 ? 'rounded-r-md' : ''
+							}`}
+							aria-pressed={isSelected}
+							onClick={() => onChange(option.id)}
+						>
+							{option.name ?? option.label ?? option.id}
+						</Button>
+					);
+				})}
+			</div>
+		);
+	}
+
 	if (props.filter.toolbarMode === 'select') {
 		return (
 			<div className="shrink-0">
@@ -313,7 +341,7 @@ const FilterPillContent = ({ filter, value, nonDefault, onChange, onClear, onRes
 				aria-label={`${filter.label}: ${getFilterSummary(filter, value)}; open filter values`}
 				className="h-6 rounded"
 			>
-				{filter.type !== 'daterange' && <span>{filter.label}:</span>}
+				{filter.type !== 'daterange' && !filter.hideToolbarLabel && <span>{filter.label}:</span>}
 				<div className={`${filter.type === 'daterange' ? 'max-w-auto' : 'max-w-32'} truncate text-xs`}>
 					<FilterValueSummary filter={filter} value={value} />
 				</div>

@@ -2,24 +2,26 @@
 
 namespace App\Http\Middleware;
 
+use App\Features\ForumFeature;
 use App\Features\InboxFeature;
+use App\Http\Controllers\MailLogController;
 use App\Models\Attendance;
 use App\Models\CustomField;
 use App\Models\CustomFieldEntry;
 use App\Models\Document;
 use App\Models\Event;
 use App\Models\Folder;
+use App\Models\ForumCategory;
 use App\Models\MailLog;
-use App\Models\RiserStack;
-use App\Models\Role;
 use App\Models\Membership;
 use App\Models\Poll;
+use App\Models\RiserStack;
+use App\Models\Role;
 use App\Models\Song;
 use App\Models\Task;
 use App\Models\Tenant;
 use App\Models\UserGroup;
 use App\Models\VoicePart;
-use App\Http\Controllers\MailLogController;
 use App\Navigation\Navigation;
 use App\Navigation\UserNavigation;
 use Illuminate\Http\Request;
@@ -61,6 +63,7 @@ class HandleInertiaRequests extends Middleware
         $tenant = tenancy()->initialized ? tenancy()->tenant : null;
         $inboxEnabled = $tenant instanceof TenantContract
             && InboxFeature::isEnabledFor($tenant, $request->user());
+        $forumEnabled = $tenant instanceof TenantContract && ForumFeature::tenantEnabled($tenant);
 
         return array_merge(parent::share($request), [
             'flash' => [
@@ -120,6 +123,8 @@ class HandleInertiaRequests extends Middleware
                 'create_poll' => auth()->user()?->can('create', Poll::class),
                 'update_poll' => auth()->user()?->can('update', [Poll::class, null]),
                 'delete_poll' => auth()->user()?->can('delete', [Poll::class, null]),
+                'list_forum_categories' => $forumEnabled && auth()->user()?->can('viewAny', ForumCategory::class),
+                'manage_forum_categories' => $forumEnabled && auth()->user()?->can('create', ForumCategory::class),
                 'impersonate' => auth()->user()?->isSuperAdmin || auth()->user()?->membership?->hasRole('Admin'),
                 'manage_finances' => Gate::allows('update-fees'),
                 'update_tenant' => auth()->user()?->can('update', [Tenant::class, null]),
@@ -133,6 +138,7 @@ class HandleInertiaRequests extends Middleware
             'tenant' => tenancy()?->tenant?->loadMissing('ensembles')->append('billing_status'), // billing status needed for global alerts
             'user' => auth()->user(),
             'inboxEnabled' => $inboxEnabled,
+            'forumEnabled' => $forumEnabled,
             'unreadCommunicationsCount' => fn () => $inboxEnabled
                 ? MailLogController::unreadCommunicationsCount()
                 : null,

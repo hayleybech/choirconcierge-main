@@ -1,10 +1,36 @@
+# 2026-12-09
+## Early Access: Discussions
+We're adding a new way for choirs to communicate! This is a massive new module, so we're releasing early to some choirs to get some valuable feedback.  
+
+### What's in the Discussions module
+- Post a discussion topic (a Thread).
+- Reply to a Thread.
+- Organise Threads into groups (Channels).
+- Assign Channels to specific, people, teams or groups.  
+- Create Threads linked to a Song or Event.
+- Use Discussions directly from Song and Event pages.
+
+### Features
+- Lock a Thread from receiving replies.
+- Pin an important Thread to the top of the list.
+- Subscribe to a Thread to save it and include in email updates (email updates coming soon).
+- Include images via URL in Threads and replies.
+- React to Threads and replies.
+- Give each Channel a different colour.
+- View your Unread Threads.
+- Write using Markdown.
+
+## General Improvements
+- Major improvements to the layout Event and Song pages to allow more space, especially on tablet devices.
+
+---
 # 2026-12-01
 ## Easier-to-use Tables and Filters
 - Redesigned list controls to make searching, filtering, and sorting more consistent across the app.
 - Improved responsive layouts and navigation for rosters, attendance, and RSVP lists.
 - Added and improved search and sorting options for mailing lists and riser stacks.
 
-## Polls
+## Non-Anonymous Polls
 - Poll creators can now choose whether a poll is anonymous. For non-anonymous polls, members can see who voted for each option.
 ---
 # 2026-10-25
