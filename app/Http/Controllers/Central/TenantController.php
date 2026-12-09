@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Central;
 
+use App\Features\ForumFeature;
 use App\Features\InboxFeature;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateTenantRequest;
@@ -11,15 +12,12 @@ use App\Services\TenantStats;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Inertia\Response as InertiaResponse;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
-use Stancl\Tenancy\Database\Models\Domain;
 
 class TenantController extends Controller
 {
@@ -87,6 +85,7 @@ class TenantController extends Controller
         return Inertia::render('Central/Tenants/Show', [
             'tenant' => $tenant->append(['billing_status', 'plan', 'setup_done']),
             'inbox_enabled' => InboxFeature::tenantEnabled($tenant),
+            'forum_enabled' => ForumFeature::tenantEnabled($tenant),
         ]);
     }
 

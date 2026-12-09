@@ -31,6 +31,18 @@ const renderToolbarSelect = (value, updateFn = vi.fn()) =>
 		/>
 	);
 
+it('allows changing the selected mailing list when a default value is provided', async () => {
+	const user = userEvent.setup();
+	const updateFn = vi.fn();
+	render(<MailingListSelect options={options} defaultValue={options[0]} updateFn={updateFn} />);
+
+	await user.click(screen.getByRole('combobox'));
+	await user.click(screen.getByRole('option', { name: /Choir/ }));
+
+	expect(updateFn).toHaveBeenLastCalledWith(options[1].value);
+	expect(screen.getByText('Choir')).toBeInTheDocument();
+});
+
 it('renders selected mailing list chips and preserves their full labels', () => {
 	const longOption = {
 		label: 'Very Long Rehearsal Mailing List Name',

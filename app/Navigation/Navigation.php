@@ -2,6 +2,7 @@
 
 namespace App\Navigation;
 
+use App\Features\ForumFeature;
 use App\Features\InboxFeature;
 use App\Models\Tenant;
 
@@ -11,7 +12,10 @@ class Navigation
     {
         $tenantModel = $tenant ? Tenant::find($tenant) : null;
         $items = $tenantModel
-            ? $this->tenantItems(InboxFeature::isEnabledFor($tenantModel, auth()->user()))
+            ? $this->tenantItems(
+                InboxFeature::isEnabledFor($tenantModel, auth()->user()),
+                ForumFeature::tenantEnabled($tenantModel),
+            )
             : $this->centralItems();
 
         if ($forApi) {
@@ -75,7 +79,7 @@ class Navigation
         ];
     }
 
-    protected function tenantItems(bool $inboxEnabled): array
+    protected function tenantItems(bool $inboxEnabled, bool $forumEnabled): array
     {
         return [
             [
@@ -179,6 +183,22 @@ class Navigation
                     ['name' => 'Add New', 'route' => 'polls.create', 'icon' => 'fa-plus-square', 'can' => 'create_poll', 'showAsActiveForRoutes' => ['polls.create']],
                 ]
             ],
+            ...($forumEnabled ? [[
+                'name' => 'Discussions',
+                'route' => 'forum.topics.index',
+                'icon' => 'fa-comments',
+                'can' => 'list_forum_categories',
+                'showAsActiveForRoutes' => ['forum.*'],
+                'items' => [
+                    [
+                        'name' => 'Channels',
+                        'route' => 'forum.categories.index',
+                        'icon' => 'fa-hashtag',
+                        'can' => 'list_forum_categories',
+                        'showAsActiveForRoutes' => ['forum.categories.*'],
+                    ],
+                ],
+            ]] : []),
         ];
     }
 

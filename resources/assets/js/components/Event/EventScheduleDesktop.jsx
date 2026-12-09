@@ -6,7 +6,7 @@ import DeleteDialog from '../DeleteDialog';
 import { Link } from '@inertiajs/react';
 import EditScheduleItemDialog from '../EditScheduleItemDialog';
 import useRoute from '../../hooks/useRoute';
- 
+
 const EventScheduleDesktop = ({ event, onAddActivity }) => {
 	const { route } = useRoute();
 
@@ -23,7 +23,7 @@ const EventScheduleDesktop = ({ event, onAddActivity }) => {
 					<tr>
 						<TableHeading>Title</TableHeading>
 						<TableHeading>Duration</TableHeading>
-						{event.can.update_event && <TableHeading>Actions</TableHeading>}
+						{event.can.update_event && <TableHeading className="text-right">Actions</TableHeading>}
 					</tr>
 				</THead>
 				<TBody>
@@ -42,7 +42,7 @@ const EventScheduleDesktop = ({ event, onAddActivity }) => {
 							</TableCell>
 							<TableCell>{activity.duration} min</TableCell>
 							{event.can.update_event && (
-								<TableCell>
+								<TableCell className="text-right">
 									<ButtonV2
 										intent="secondary"
 										weight="clear"

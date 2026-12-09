@@ -17,8 +17,6 @@
     --color-brand-light-pink: #e5e3e8;
     --color-brand-off-white: #f2f1f3;
     --color-brand-blue: #21a7eb;
-    --color-1: var(--color-sky-400);
-    --color-2: var(--color-cyan-400);
 
     --width-250px: 250px;
 
@@ -88,6 +86,11 @@ body,
 
 .prose a {
     color: var(--color-purple-500);
+}
+
+.singer-mention {
+    color: var(--color-purple-700);
+    font-weight: 700;
 }
 
 .prose h1,

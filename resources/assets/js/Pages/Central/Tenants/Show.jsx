@@ -36,7 +36,7 @@ const DetailList = ({ items, gridCols = 'sm:grid-cols-2 md:grid-cols-4' }) => (
 	</dl>
 );
 
-const Show = ({ tenant, inbox_enabled, setSidebarOpen }) => {
+const Show = ({ tenant, inbox_enabled, forum_enabled, setSidebarOpen }) => {
 	const { route } = useRoute();
 	const { can } = usePage().props;
 	const breadcrumbs = [
@@ -148,6 +148,31 @@ const Show = ({ tenant, inbox_enabled, setSidebarOpen }) => {
 							weight="solid"
 						>
 							{inbox_enabled ? 'Disable Inbox' : 'Enable Inbox'}
+						</Button>
+					</div>
+				</SimplePanel>
+			)}
+			{can.list_tenants && (
+				<SimplePanel>
+					<div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+						<div>
+							<h2 className="text-lg font-medium text-gray-900">Tenant Forum</h2>
+							<p className="mt-1 text-sm text-gray-600">
+								The Forum experience is currently {forum_enabled ? 'enabled' : 'disabled'} for this choir.
+							</p>
+						</div>
+						<Button
+							onClick={() =>
+								router.put(
+									route('central.tenants.forum-feature.update', { tenant }),
+									{ enabled: !forum_enabled },
+									{ preserveScroll: true },
+								)
+							}
+							intent="primary"
+							weight="solid"
+						>
+							{forum_enabled ? 'Disable Forum' : 'Enable Forum'}
 						</Button>
 					</div>
 				</SimplePanel>

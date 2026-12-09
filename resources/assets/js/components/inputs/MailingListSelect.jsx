@@ -56,7 +56,8 @@ const MailingListSelect = ({
 			className={constrainWidth ? 'w-full min-w-0 max-w-full' : undefined}
 			aria-label={ariaLabel}
 			prefixLabel={prefixLabel}
-			value={value ?? defaultValue ?? null}
+			value={value}
+			defaultValue={defaultValue}
 			onChange={option =>
 				multiple ? updateFn(option?.map(item => item.value) ?? []) : updateFn(option?.value ?? '')
 			}

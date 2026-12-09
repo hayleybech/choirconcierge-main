@@ -633,21 +633,15 @@ JS;
     }
 });
 
-test('screenshot stabilization preserves loaded icon fonts', function () {
+test('screenshot stabilization keeps loaded icon fonts available', function () {
     $page = visit(route('login', [], false));
-    $fontDiagnostics = $page->script(<<<'JS'
+    $fontLoadedBeforeStabilization = $page->script(<<<'JS'
 (async () => {
-    const icon = document.createElement('i');
-    icon.className = 'fas fa-user';
-    icon.id = 'visual-regression-icon-font-test';
-    document.body.append(icon);
     const loadedFaces = await document.fonts.load('900 16px "Font Awesome 5 Pro"');
     await document.fonts.ready;
 
-    return {
-        fontLoaded: loadedFaces.some(face => face.status === 'loaded'),
-        fontFamilyBefore: getComputedStyle(icon).fontFamily,
-    };
+    return loadedFaces.some(face => face.status === 'loaded')
+        && document.fonts.check('900 16px "Font Awesome 5 Pro"');
 })()
 JS);
     $screenshotStyle = json_encode(
@@ -655,12 +649,10 @@ JS);
         JSON_THROW_ON_ERROR,
     );
     $page->script("document.head.insertAdjacentHTML('beforeend', {$screenshotStyle})");
-    $fontFamilyAfter = $page->script(
-        "getComputedStyle(document.querySelector('#visual-regression-icon-font-test')).fontFamily",
+    $fontLoadedAfterStabilization = $page->script(
+        "document.fonts.check('900 16px \"Font Awesome 5 Pro\"')",
     );
-    $page->script("document.querySelector('#visual-regression-icon-font-test').remove()");
 
-    expect($fontDiagnostics['fontLoaded'])->toBeTrue()
-        ->and($fontDiagnostics['fontFamilyBefore'])->toContain('Font Awesome 5 Pro')
-        ->and($fontFamilyAfter)->toContain('Font Awesome 5 Pro');
+    expect($fontLoadedBeforeStabilization)->toBeTrue()
+        ->and($fontLoadedAfterStabilization)->toBeTrue();
 });

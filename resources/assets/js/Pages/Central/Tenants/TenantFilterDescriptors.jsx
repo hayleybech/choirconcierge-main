@@ -15,6 +15,7 @@ export function createTenantFilterDescriptors() {
 			name: 'billing_status',
 			label: 'Billing Status',
 			type: 'choice',
+			multiple: true,
 			defaultValue: '',
 			showActions: true,
 			showDefaultMarker: true,

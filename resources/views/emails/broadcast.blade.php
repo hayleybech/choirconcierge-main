@@ -1,5 +1,5 @@
 @component('mail::message')
-    {!! $body !!}
+    {!! $renderedBody !!}
 
     @include('emails.partials.email-preference-footer')
 @endcomponent

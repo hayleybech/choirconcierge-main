@@ -6,13 +6,13 @@ import {Popover} from '@headlessui/react';
 import TextInput from './TextInput';
 import {useMediaQuery} from "react-responsive";
  
-const RichTextMenu = ({editor}) => {
+const RichTextMenu = ({editor, compact = false}) => {
     if (!editor) {
         return null;
     }
 
     return (
-        <div className="p-2 flex gap-x-3 bg-gray-50 rounded-tl-sm rounded-tr-sm">
+        <div className={`flex bg-gray-50 rounded-tl-sm rounded-tr-sm ${compact ? 'gap-x-2 p-1' : 'gap-x-3 p-2'}`}>
             <PopoverOnMobile label={<Icon icon="heading"/>}>
                 <MenuButton
                     title="Heading Level 1"
@@ -164,6 +164,13 @@ const RichTextMenu = ({editor}) => {
                 />
             </div>
             <div>
+                <MarkdownImagePopover
+                    onSave={(src, alt) =>
+                        editor.chain().focus().insertContent({type: 'markdownImage', attrs: {src, alt}}).run()
+                    }
+                />
+            </div>
+            <div>
                 <MenuButton
                     title="Horizontal Rule"
                     onClick={() =>
@@ -249,7 +256,14 @@ const LinkPopover = props => {
 
     return (
         <Popover className="relative">
-            <Popover.Button as={MenuButton} title="Link" ref={buttonRef}>
+            <Popover.Button
+                as={ButtonV2}
+                intent="secondary"
+                weight="clear"
+                size="md"
+                title="Link"
+                ref={buttonRef}
+            >
                 <Icon icon="link" type="regular"/>
             </Popover.Button>
             <Popover.Panel as={PopoverPanel} className="w-52">
@@ -270,6 +284,65 @@ const LinkPopover = props => {
             </Popover.Panel>
         </Popover>
     );
+};
+
+const MarkdownImagePopover = props => {
+    const [url, setUrl] = useState('');
+    const [description, setDescription] = useState('');
+    const imageUrl = url.trim();
+    const imageDescription = description.replace(/[\r\n]+/g, ' ');
+
+    return (
+        <Popover className="relative">
+            <Popover.Button
+                as={ButtonV2}
+                intent="secondary"
+                weight="clear"
+                size="sm"
+                title="Insert markdown image"
+                aria-label="Insert markdown image"
+            >
+                <Icon icon="image" type="regular"/>
+            </Popover.Button>
+            <Popover.Panel as={PopoverPanel} className="w-72 flex-col">
+                <TextInput
+                    name="markdown-image-url"
+                    type="url"
+                    aria-label="Image URL"
+                    placeholder="https://example.com/image.jpg"
+                    value={url}
+                    updateFn={value => setUrl(value)}
+                    required
+                />
+                <TextInput
+                    name="markdown-image-description"
+                    aria-label="Image description"
+                    placeholder="Image description"
+                    value={description}
+                    updateFn={value => setDescription(value)}
+                />
+                <ButtonV2
+                    intent="primary"
+                    weight="solid"
+                    size="sm"
+                    type="button"
+                    disabled={!isValidImageUrl(imageUrl)}
+                    onClick={() => props.onSave(imageUrl, imageDescription)}
+                >
+                    Insert image
+                </ButtonV2>
+            </Popover.Panel>
+        </Popover>
+    );
+};
+
+const isValidImageUrl = url => {
+    try {
+        const parsedUrl = new URL(url);
+        return ['http:', 'https:'].includes(parsedUrl.protocol) && parsedUrl.hostname !== '';
+    } catch {
+        return false;
+    }
 };
 
 const PopoverPanel = React.forwardRef((props, ref) => (

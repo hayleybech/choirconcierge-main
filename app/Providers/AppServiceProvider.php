@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Features\ForumFeature;
 use App\Features\InboxFeature;
 use App\Http\View\Composers\SingerStatusComposer;
 use Barryvdh\LaravelIdeHelper\IdeHelperServiceProvider;
@@ -25,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         InboxFeature::define();
+        ForumFeature::define();
 
         Model::preventLazyLoading($this->app->environment(['local', 'testing']));
 

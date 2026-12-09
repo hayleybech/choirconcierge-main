@@ -7,6 +7,9 @@ use App\CustomSorts\SingerVoicePartSort;
 use App\Traits\HasSingerSorts;
 use App\Http\Requests\CreateSingerRequest;
 use App\Http\Requests\EditSingerRequest;
+use App\Http\Requests\BulkDestroySingersRequest;
+use App\Http\Requests\BulkUpdateSingerFeesRequest;
+use App\Http\Requests\BulkUpdateSingerRequest;
 use App\Models\CustomField;
 use App\Models\Ensemble;
 use App\Models\Event;
@@ -24,7 +27,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Mailgun\Mailgun;
@@ -275,17 +277,12 @@ class SingerController extends Controller
             ->with(['status' => 'Singer deleted. ']);
     }
 
-    public function bulkUpdate(Request $request): RedirectResponse
+    public function bulkUpdate(BulkUpdateSingerRequest $request): RedirectResponse
     {
-        $this->authorize('update', Membership::class);
+        $data = $request->validated();
+        $singerIds = collect($data['singer_ids']);
 
-        $data = $request->validate([
-            'singer_ids' => 'required|array',
-            'singer_ids.*' => 'exists:memberships,id',
-            'status' => ['required', Rule::enum(SingerStatus::class)],
-        ]);
-
-        Membership::whereIn('id', $data['singer_ids'])
+        Membership::whereIn('id', $singerIds)
             ->get()
             ->each(function (Membership $membership) use ($data): void {
                 $membership->statuses()->create(['status' => $data['status']]);
@@ -293,20 +290,15 @@ class SingerController extends Controller
 
         return redirect()
             ->route('singers.index')
-            ->with(['status' => count($data['singer_ids']) . ' singers updated. ']);
+            ->with(['status' => $singerIds->count() . ' singers updated. ']);
     }
 
-    public function bulkUpdateFees(Request $request): RedirectResponse
+    public function bulkUpdateFees(BulkUpdateSingerFeesRequest $request): RedirectResponse
     {
-        Gate::authorize('update-fees');
+        $data = $request->validated();
+        $singerIds = collect($data['singer_ids']);
 
-        $data = $request->validate([
-            'singer_ids' => ['required', 'array', 'min:1'],
-            'singer_ids.*' => ['required', 'integer', 'distinct', 'exists:memberships,id'],
-            'freq' => ['required', Rule::in(['month', 'quarter', 'halfyear', 'year'])],
-        ]);
-
-        $singers = Membership::whereIn('id', $data['singer_ids'])
+        $singers = Membership::whereIn('id', $singerIds)
             ->get()
             ->each(function (Membership $singer) use ($data): void {
                 $expiry = $singer->paid_until?->copy() ?? now();
@@ -327,15 +319,9 @@ class SingerController extends Controller
             ->with(['status' => $singers->count() . ' singers fees renewed. ']);
     }
 
-    public function bulkDestroy(Request $request): RedirectResponse
+    public function bulkDestroy(BulkDestroySingersRequest $request): RedirectResponse
     {
-        $this->authorize('viewAny', Membership::class);
-        $this->authorize('delete', Membership::class);
-
-        $data = $request->validate([
-            'singer_ids' => ['required', 'array'],
-            'singer_ids.*' => ['exists:memberships,id'],
-        ]);
+        $data = $request->validated();
 
         Membership::whereIn('id', $data['singer_ids'])->delete();
 
@@ -418,9 +404,12 @@ class SingerController extends Controller
 
     private function maybeCreateUser(CreateSingerRequest $request): Builder|Model
     {
-        if ($request->has('user_id') && !empty($request->input('user_id'))) {
-            return User::find($request->input('user_id'));
+        $userId = $request->validated('user_id');
+
+        if ($userId) {
+            return User::query()->findOrFail($userId);
         }
+
         return User::create(Arr::only($request->validated(), [
             'email',
             'first_name',
