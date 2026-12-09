@@ -25,6 +25,7 @@ import {
 	PageHeaderMeta,
 	PageHeaderTitle,
 	PageHeaderTitleRow,
+	PageMetaSeparator,
 } from '../../../components/PageHeader/PageHeader';
 import PageTopBar, { PageActionsMenu, PageTopNavigation } from '../../../components/PageTopBar';
 import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
@@ -211,36 +212,35 @@ const Show = ({
 											</Link>
 										</>
 									)}
-									{topic.attachable && (
-										<>
-											<span aria-hidden="true">·</span>
-											<div className="flex items-center gap-1">
-												<Icon icon="link" />
-												<TopicAttachable
-													attachable={topic.attachable}
-													linked
-													className="text-purple-700 hover:text-purple-900"
-												/>
-
-											</div>
-											{topic.attachable.type === 'event' && topic.attachable.start_date && (
-												<DateTag
-													date={topic.attachable.start_date}
-													label=""
-													className="inline-flex items-center"
-												/>
-											)}
-										</>
-									)}
 								</div>
-								<span aria-hidden="true">·</span>
+								{topic.attachable && (
+									<div className="flex items-center gap-2">
+										<PageMetaSeparator />
+										<div className="flex items-center gap-1">
+											<Icon icon="link" />
+											<TopicAttachable
+												attachable={topic.attachable}
+												linked
+												className="text-purple-700 hover:text-purple-900"
+											/>
+										</div>
+										{topic.attachable.type === 'event' && topic.attachable.start_date && (
+											<DateTag
+												date={topic.attachable.start_date}
+												label=""
+												className="inline-flex items-center"
+											/>
+										)}
+									</div>
+								)}
+								<PageMetaSeparator />
 								<Tooltip
 									content={formatFullDateTime(topic.created_at)}
 									triggerProps={{ className: 'cursor-help border-0 bg-transparent p-0 text-inherit' }}
 								>
 									<time dateTime={topic.created_at}>{formatRelativeDate(topic.created_at)}</time>
 								</Tooltip>
-								<span aria-hidden="true">·</span>
+								<PageMetaSeparator />
 								<Badge colour="bg-gray-200">
 									{replies.filter(reply => !reply.is_deleted).length} Replies
 								</Badge>

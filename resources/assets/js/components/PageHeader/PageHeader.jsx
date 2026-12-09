@@ -25,6 +25,12 @@ export const PageHeaderMeta = ({ children }) => (
 	</div>
 );
 
+export const PageMetaSeparator = () => (
+			<span className="hidden text-[4px] text-gray-400 sm:inline" aria-hidden="true">
+				<Icon icon="circle" />
+			</span>
+		);
+
 export const PageHeaderBreadcrumbs = ({ breadcrumbs }) => (
 	<div className="hidden xl:block">
 		<Breadcrumbs breadcrumbs={breadcrumbs} showLastChevron={false} />
