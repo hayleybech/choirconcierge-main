@@ -216,14 +216,12 @@ const Show = ({
 								{topic.attachable && (
 									<div className="flex items-center gap-2">
 										<PageMetaSeparator />
-										<div className="flex items-center gap-1">
-											<Icon icon="link" />
-											<TopicAttachable
-												attachable={topic.attachable}
-												linked
-												className="text-purple-700 hover:text-purple-900"
-											/>
-										</div>
+										<Icon icon="link" />
+										<TopicAttachable
+											attachable={topic.attachable}
+											linked
+											className="text-purple-700 hover:text-purple-900"
+										/>
 										{topic.attachable.type === 'event' && topic.attachable.start_date && (
 											<DateTag
 												date={topic.attachable.start_date}

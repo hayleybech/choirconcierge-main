@@ -73,6 +73,7 @@ vi.mock('../../../components/PageHeader/PageHeader', () => ({
 	PageHeaderBreadcrumbs: () => null,
 	PageHeaderContent: ({ children }) => <div data-testid="thread-header-content">{children}</div>,
 	PageHeaderMeta: ({ children }) => <div data-testid="thread-metadata">{children}</div>,
+	PageMetaSeparator: () => <span aria-hidden="true" />,
 	PageHeaderTitleRow: ({ children }) => <div className="flex w-full min-w-0 items-center gap-4">{children}</div>,
 	PageHeaderTitle: ({ children }) => <h2>{children}</h2>,
 }));

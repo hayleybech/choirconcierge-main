@@ -12,6 +12,10 @@ class ForumTopicPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isSuperAdmin) {
+            if ($ability === 'update') {
+                return null;
+            }
+
             return true;
         }
 

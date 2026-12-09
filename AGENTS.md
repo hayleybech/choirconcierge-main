@@ -245,6 +245,7 @@ This section contains repository-specific information maintained alongside the g
 - Prefer Laravel collections over PHP array functions.
 
 ### Commands
+IMPORTANT: On local hosts running Herd (the default for this project), always prefix php and composer commands with `herd` eg `herd php artisan list`.
 
 #### PHP / Laravel
 

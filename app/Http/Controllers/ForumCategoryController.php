@@ -25,9 +25,11 @@ class ForumCategoryController extends Controller
     {
         $this->authorize('viewAny', ForumCategory::class);
         $canManageCategories = auth()->user()->can('create', ForumCategory::class);
+        $visibleCategoryIds = ForumCategory::query()->visibleTo(auth()->user())->pluck('id');
+
         return Inertia::render('Forum/Channels/Index', [
             'categories' => ForumCategory::query()
-                ->when(!$canManageCategories, fn(Builder $query): Builder => $query->whereIn('id', ForumCategory::query()->visibleTo(auth()->user())->pluck('id')))
+                ->when(!$canManageCategories, fn(Builder $query): Builder => $query->whereIn('id', $visibleCategoryIds))
                 ->with('ensembles:id,name')
                 ->withCount('topics')
                 ->orderBy('title')
@@ -41,7 +43,7 @@ class ForumCategoryController extends Controller
                         'id' => $ensemble->id,
                         'name' => $ensemble->name,
                     ]),
-                    'can_view_topics' => ForumCategory::query()->visibleTo(auth()->user())->pluck('id')->contains($category->id),
+                    'can_view_topics' => $visibleCategoryIds->contains($category->id),
                     'topics_count' => $category->topics_count,
                 ])
                 ->values(),

@@ -139,10 +139,8 @@ const TopicListMobile = ({
 							</TableMobileLink>
 							{showAttachable && topic.attachable && (
 								<div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-3 text-xs text-gray-500 sm:px-6">
-									<div className="flex items-center gap-1">
-										<Icon icon="link" />
-										<TopicAttachable attachable={topic.attachable} />
-									</div>
+									<Icon icon="link" />
+									<TopicAttachable attachable={topic.attachable} />
 									{topic.attachable.type === 'event' && topic.attachable.start_date && (
 										<DateTag
 											date={topic.attachable.start_date}
