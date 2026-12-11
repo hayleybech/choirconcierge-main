@@ -40,7 +40,7 @@ const CompactTopicForm = ({
 		body: '',
 		attachable_type: fixedAttachable?.type ?? '',
 		attachable_id: fixedAttachable?.id ?? '',
-		selectedCategoryId: category?.id ?? topicCategories[0]?.id ?? '',
+		selectedCategoryId: category?.id ?? '',
 	});
 
 	const submit = event => {
@@ -108,6 +108,8 @@ const CompactTopicForm = ({
 								formatOptionLabel={option => <ChannelName name={option.label} colour={option.colour} />}
 								styles={compactReactSelectStyles}
 								isSearchable
+								isClearable
+								placeholder="Select a Channel..."
 								required
 							/>
 						)}

@@ -13,7 +13,7 @@ Provide a tenant-scoped forum with flat categories, category-level ensemble rest
 ## User Stories
 
 1. As an active choir member, I want to browse categories available to my membership, so that I can find relevant discussions.
-2. As an active choir member, I want to see choir-wide categories, so that I can participate in conversations intended for the whole choir.
+2. As an active choir member, I want to see categories available to all ensembles, so that I can participate in conversations intended for the whole choir.
 3. As an ensemble member, I want to see categories restricted to my ensembles, so that ensemble conversations remain appropriately scoped.
 4. As a member without access to an ensemble-restricted category, I want its topics and replies hidden, so that category visibility is respected throughout the discussion.
 5. As an authorized member, I want to create, edit, and delete categories, so that the forum can remain organized.
@@ -44,7 +44,7 @@ Provide a tenant-scoped forum with flat categories, category-level ensemble rest
 
 - Follow the existing Laravel Eloquent, controller, policy, tenant-route, and Inertia React conventions; do not introduce a dedicated service layer.
 - Scope forum content to active memberships, using the glossary definition of Active Member (`SingerStatus::MEMBERS`).
-- Use flat categories; categories may be choir-wide or restricted to selected ensembles. Topics and their replies inherit category visibility.
+- Use flat categories; categories may be available to all ensembles or restricted to selected ensembles. Topics and their replies inherit category visibility.
 - Store categories, topics, replies, reactions, follows, and mentions relationally. Enforce a maximum of one reply-to-reply level.
 - Allow any emoji on topics and replies, with uniqueness per member, emoji, and target.
 - Allow authors to edit and remove their own content; assign moderators per channel rather than through a membership role ability. Channel moderators may delete others’ topics and replies and use the existing topic lock, pin, and restore controls, but may not edit another member’s content. Admins and super admins may moderate any channel. Membership role abilities govern category management only.

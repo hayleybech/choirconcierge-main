@@ -124,7 +124,7 @@ const TopicListMobile = ({
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
 								{topic.reactions?.length > 0 && <ReactionSummary reactions={topic.reactions} compact />}
 								<span>
-									{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
+									{topic.replies_count ?? 0} {Number(topic.replies_count) === 1 ? 'reply' : 'replies'}
 								</span>
 								<Tooltip
 									content={formatFullDateTime(topic.created_at)}

@@ -384,7 +384,9 @@ const RichTextInput = ({
 						<div className="text-gray-500">Markdown supported</div>
 						<span aria-hidden="true">·</span>
 						<div className={`${charsUsed >= max ? 'text-red-500' : 'text-gray-500'}`}>
-							{charsUsed} / {max} chars used (Includes HTML)
+							{charsUsed} /{' '}
+							<span className="sm:hidden">{max === 20000 ? '20k' : max} ch used incl. HTML</span>
+							<span className="hidden sm:inline">{max} chars used (Includes HTML)</span>
 						</div>
 					</div>
 				)}

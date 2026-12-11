@@ -7,231 +7,255 @@ import TextInput from './TextInput';
 import {useMediaQuery} from "react-responsive";
  
 const RichTextMenu = ({editor, compact = false}) => {
+	const isMobileOrTablet = useMediaQuery({ query: '(max-width: 1279px)' });
+
     if (!editor) {
         return null;
     }
 
+	const size= isMobileOrTablet ? 'sm' : 'md';
+
     return (
-        <div className={`flex bg-gray-50 rounded-tl-sm rounded-tr-sm ${compact ? 'gap-x-2 p-1' : 'gap-x-3 p-2'}`}>
-            <PopoverOnMobile label={<Icon icon="heading"/>}>
-                <MenuButton
-                    title="Heading Level 1"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleHeading({level: 1})
-                            .run()
-                    }
-                    isActive={editor.isActive('heading', {level: 1})}
-                >
-                    <Icon icon="h1" type="regular"/>
-                </MenuButton>
+		<div className={`flex bg-gray-50 rounded-tl-sm rounded-tr-sm ${compact ? 'gap-x-1 p-1' : 'gap-x-2 p-2'}`}>
+			<PopoverOnMobile label={<Icon icon="heading" />}>
+				<MenuButton
+					title="Heading Level 1"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleHeading({ level: 1 })
+							.run()
+					}
+					isActive={editor.isActive('heading', { level: 1 })}
+					size={size}
+				>
+					<Icon icon="h1" type="regular" />
+				</MenuButton>
 
-                <MenuButton
-                    title="Heading Level 2"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleHeading({level: 2})
-                            .run()
-                    }
-                    isActive={editor.isActive('heading', {level: 2})}
-                >
-                    <Icon icon="h2" type="regular"/>
-                </MenuButton>
+				<MenuButton
+					title="Heading Level 2"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleHeading({ level: 2 })
+							.run()
+					}
+					isActive={editor.isActive('heading', { level: 2 })}
+					size={size}
+				>
+					<Icon icon="h2" type="regular" />
+				</MenuButton>
 
-                <MenuButton
-                    title="Heading Level 3"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleHeading({level: 3})
-                            .run()
-                    }
-                    isActive={editor.isActive('heading', {level: 3})}
-                >
-                    <Icon icon="h3" type="regular"/>
-                </MenuButton>
-            </PopoverOnMobile>
-            <PopoverOnMobile label={<Icon icon="text" />}>
-                <MenuButton
-                    title="Bold"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleBold()
-                            .run()
-                    }
-                    isActive={editor.isActive('bold')}
-                >
-                    <Icon icon="bold" type="regular"/>
-                </MenuButton>
+				<MenuButton
+					title="Heading Level 3"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleHeading({ level: 3 })
+							.run()
+					}
+					isActive={editor.isActive('heading', { level: 3 })}
+					size={size}
+				>
+					<Icon icon="h3" type="regular" />
+				</MenuButton>
+			</PopoverOnMobile>
+			<PopoverOnMobile label={<Icon icon="text" />}>
+				<MenuButton
+					title="Bold"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleBold()
+							.run()
+					}
+					isActive={editor.isActive('bold')}
+					size={size}
+				>
+					<Icon icon="bold" type="regular" />
+				</MenuButton>
 
-                <MenuButton
-                    title="Italic"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleItalic()
-                            .run()
-                    }
-                    isActive={editor.isActive('italic')}
-                >
-                    <Icon icon="italic" type="regular"/>
-                </MenuButton>
+				<MenuButton
+					title="Italic"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleItalic()
+							.run()
+					}
+					isActive={editor.isActive('italic')}
+					size={size}
+				>
+					<Icon icon="italic" type="regular" />
+				</MenuButton>
 
-                <MenuButton
-                    title="Underline"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleUnderline()
-                            .run()
-                    }
-                    isActive={editor.isActive('underline')}
-                >
-                    <Icon icon="underline" type="regular"/>
-                </MenuButton>
+				<MenuButton
+					title="Underline"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleUnderline()
+							.run()
+					}
+					isActive={editor.isActive('underline')}
+					size={size}
+				>
+					<Icon icon="underline" type="regular" />
+				</MenuButton>
 
-                <MenuButton
-                    title="Strikethrough"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleStrike()
-                            .run()
-                    }
-                    isActive={editor.isActive('strike')}
-                >
-                    <Icon icon="strikethrough" type="regular"/>
-                </MenuButton>
-                <MenuButton
-                    title="Bullet List"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleBulletList()
-                            .run()
-                    }
-                    isActive={editor.isActive('bulletList')}
-                >
-                    <Icon icon="list-ul" type="regular"/>
-                </MenuButton>
+				<MenuButton
+					title="Strikethrough"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleStrike()
+							.run()
+					}
+					isActive={editor.isActive('strike')}
+					size={size}
+				>
+					<Icon icon="strikethrough" type="regular" />
+				</MenuButton>
+				<MenuButton
+					title="Bullet List"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleBulletList()
+							.run()
+					}
+					isActive={editor.isActive('bulletList')}
+					size={size}
+				>
+					<Icon icon="list-ul" type="regular" />
+				</MenuButton>
 
-                <MenuButton
-                    title="Ordered List"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .toggleOrderedList()
-                            .run()
-                    }
-                    isActive={editor.isActive('orderedList')}
-                >
-                    <Icon icon="list-ol" type="regular"/>
-                </MenuButton>
-            </PopoverOnMobile>
-            <div>
-                <MenuButton
-                    title="Clear Formatting"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .unsetAllMarks()
-                            .clearNodes()
-                            .run()
-                    }
-                >
-                    <Icon icon="remove-format" type="regular"/>
-                </MenuButton>
-            </div>
-            <div>
-                <LinkPopover
-                    onSave={href => editor.commands.setLink({href})}
-                    onRemove={() => editor.commands.unsetLink()}
-                    initialUrl={editor.getAttributes('link').href}
-                    key={editor.getAttributes('link').href}
-                />
-            </div>
-            <div>
-                <MarkdownImagePopover
-                    onSave={(src, alt) =>
-                        editor.chain().focus().insertContent({type: 'markdownImage', attrs: {src, alt}}).run()
-                    }
-                />
-            </div>
-            <div>
-                <MenuButton
-                    title="Horizontal Rule"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .setHorizontalRule()
-                            .run()
-                    }
-                >
-                    <Icon icon="horizontal-rule" type="regular"/>
-                </MenuButton>
-            </div>
-            <div>
-                <MenuButton
-                    title="Undo"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .undo()
-                            .run()
-                    }
-                >
-                    <Icon icon="undo" type="regular"/>
-                </MenuButton>
-                <MenuButton
-                    title="Redo"
-                    onClick={() =>
-                        editor
-                            .chain()
-                            .focus()
-                            .redo()
-                            .run()
-                    }
-                >
-                    <Icon icon="redo" type="regular"/>
-                </MenuButton>
-            </div>
-        </div>
-    );
+				<MenuButton
+					title="Ordered List"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.toggleOrderedList()
+							.run()
+					}
+					isActive={editor.isActive('orderedList')}
+					size={size}
+				>
+					<Icon icon="list-ol" type="regular" />
+				</MenuButton>
+			</PopoverOnMobile>
+			<div>
+				<MenuButton
+					title="Clear Formatting"
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.unsetAllMarks()
+							.clearNodes()
+							.run()
+					}
+					size={size}
+				>
+					<Icon icon="remove-format" type="regular" />
+				</MenuButton>
+			</div>
+			<div>
+				<LinkPopover
+					onSave={href => editor.commands.setLink({ href })}
+					onRemove={() => editor.commands.unsetLink()}
+					initialUrl={editor.getAttributes('link').href}
+					key={editor.getAttributes('link').href}
+					size={size}
+				/>
+			</div>
+			<div>
+				<MarkdownImagePopover
+					size={size}
+					onSave={(src, alt) =>
+						editor
+							.chain()
+							.focus()
+							.insertContent({ type: 'markdownImage', attrs: { src, alt } })
+							.run()
+					}
+				/>
+			</div>
+			<div>
+				<MenuButton
+					title="Horizontal Rule"
+					size={size}
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.setHorizontalRule()
+							.run()
+					}
+				>
+					<Icon icon="horizontal-rule" type="regular" />
+				</MenuButton>
+			</div>
+			<div>
+				<MenuButton
+					title="Undo"
+					size={size}
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.undo()
+							.run()
+					}
+				>
+					<Icon icon="undo" type="regular" />
+				</MenuButton>
+				<MenuButton
+					title="Redo"
+					size={size}
+					onClick={() =>
+						editor
+							.chain()
+							.focus()
+							.redo()
+							.run()
+					}
+				>
+					<Icon icon="redo" type="regular" />
+				</MenuButton>
+			</div>
+		</div>
+	);
 };
 
 export default RichTextMenu;
 
-const MenuButton = React.forwardRef(({onClick, isActive, title, children, ...props}, ref) => (
-	<Tooltip content={title}>
-		<ButtonV2
-			intent="secondary"
-			weight="clear"
-			onClick={onClick}
-			type="button"
-			size="md"
-			className={isActive ? 'text-purple-500' : ''}
-			{...props}
-			ref={ref}
-		>
-			{children}
-		</ButtonV2>
-	</Tooltip>
-));
+const MenuButton = React.forwardRef(({onClick, isActive, title, children, ...props}, ref) => {
+	return (
+		<Tooltip content={title}>
+			<ButtonV2
+				intent="secondary"
+				weight="clear"
+				onClick={onClick}
+				type="button"
+				className={isActive ? 'text-purple-500' : ''}
+				{...props}
+				ref={ref}
+			>
+				{children}
+			</ButtonV2>
+		</Tooltip>
+	)
+});
 
 const LinkPopover = props => {
     const [url, setUrl] = useState(props.initialUrl ?? '');
@@ -260,7 +284,7 @@ const LinkPopover = props => {
                 as={ButtonV2}
                 intent="secondary"
                 weight="clear"
-                size="md"
+                size={props.size}
                 title="Link"
                 ref={buttonRef}
             >
@@ -293,47 +317,47 @@ const MarkdownImagePopover = props => {
     const imageDescription = description.replace(/[\r\n]+/g, ' ');
 
     return (
-        <Popover className="relative">
-            <Popover.Button
-                as={ButtonV2}
-                intent="secondary"
-                weight="clear"
-                size="sm"
-                title="Insert markdown image"
-                aria-label="Insert markdown image"
-            >
-                <Icon icon="image" type="regular"/>
-            </Popover.Button>
-            <Popover.Panel as={PopoverPanel} className="w-72 flex-col">
-                <TextInput
-                    name="markdown-image-url"
-                    type="url"
-                    aria-label="Image URL"
-                    placeholder="https://example.com/image.jpg"
-                    value={url}
-                    updateFn={value => setUrl(value)}
-                    required
-                />
-                <TextInput
-                    name="markdown-image-description"
-                    aria-label="Image description"
-                    placeholder="Image description"
-                    value={description}
-                    updateFn={value => setDescription(value)}
-                />
-                <ButtonV2
-                    intent="primary"
-                    weight="solid"
-                    size="sm"
-                    type="button"
-                    disabled={!isValidImageUrl(imageUrl)}
-                    onClick={() => props.onSave(imageUrl, imageDescription)}
-                >
-                    Insert image
-                </ButtonV2>
-            </Popover.Panel>
-        </Popover>
-    );
+		<Popover className="relative">
+			<Popover.Button
+				as={ButtonV2}
+				intent="secondary"
+				weight="clear"
+				size={props.size}
+				title="Insert markdown image"
+				aria-label="Insert markdown image"
+			>
+				<Icon icon="image" type="regular" />
+			</Popover.Button>
+			<Popover.Panel as={PopoverPanel} className="w-72 flex-col">
+				<TextInput
+					name="markdown-image-url"
+					type="url"
+					aria-label="Image URL"
+					placeholder="https://example.com/image.jpg"
+					value={url}
+					updateFn={value => setUrl(value)}
+					required
+				/>
+				<TextInput
+					name="markdown-image-description"
+					aria-label="Image description"
+					placeholder="Image description"
+					value={description}
+					updateFn={value => setDescription(value)}
+				/>
+				<ButtonV2
+					intent="primary"
+					weight="solid"
+					size="sm"
+					type="button"
+					disabled={!isValidImageUrl(imageUrl)}
+					onClick={() => props.onSave(imageUrl, imageDescription)}
+				>
+					Insert image
+				</ButtonV2>
+			</Popover.Panel>
+		</Popover>
+	);
 };
 
 const isValidImageUrl = url => {
@@ -361,7 +385,7 @@ const PopoverOnMobile = (props) => {
         <div>
             {isMobile ? (
                 <Popover className="relative">
-                    <Popover.Button as={MenuButton}>
+                    <Popover.Button as={MenuButton} size="sm">
                         {props.label}
                     </Popover.Button>
 

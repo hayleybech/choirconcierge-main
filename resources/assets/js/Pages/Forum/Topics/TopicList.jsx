@@ -196,7 +196,7 @@ const TopicList = ({
 								</div>
 							</TableCell>
 							<TableCell>
-								{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
+								{topic.replies_count ?? 0} {Number(topic.replies_count) === 1 ? 'reply' : 'replies'}
 							</TableCell>
 							<TableCell>
 								<Tooltip

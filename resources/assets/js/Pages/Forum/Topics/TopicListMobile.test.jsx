@@ -53,7 +53,7 @@ describe('Topic lists on mobile', () => {
 						created_at: '2026-10-28T12:00:00Z',
 						author_name: 'Alex Singer',
 						is_unread: true,
-						replies_count: 1,
+						replies_count: '1',
 						reactions: [],
 						latest_reply: {
 							author_name: 'Jamie Singer',
@@ -175,6 +175,24 @@ describe('Topic lists on mobile', () => {
 		expect(screen.getByRole('link', { name: /Song discussion/ })).toBeTruthy();
 		expect(screen.queryByText('Autumn Leaves')).toBeNull();
 		expect(screen.queryByRole('img', { name: 'Song' })).toBeNull();
+	});
+
+	it('uses singular reply wording for one embedded discussion reply', () => {
+		render(
+			<AttachedTopicList
+				topics={[
+					{
+						id: 2,
+						title: 'Song discussion',
+						created_at: '2026-10-28T12:00:00Z',
+						replies_count: '1',
+						reactions: [],
+					},
+				]}
+			/>
+		);
+
+		expect(screen.getByText('1 reply')).toBeTruthy();
 	});
 
 	it('keeps the show more control outside the discussion link', async () => {

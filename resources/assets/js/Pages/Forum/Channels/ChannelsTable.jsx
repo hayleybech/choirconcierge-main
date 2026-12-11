@@ -7,7 +7,7 @@ import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 import ChannelName from '../ChannelName';
 
-const ChannelsTable = ({ categories, canManageCategories, showDeleteCategory }) => {
+const ChannelsTable = ({ categories, canManageCategories, showEnsemblesColumn, showDeleteCategory }) => {
 	const { route } = useRoute();
 
 	return (
@@ -15,7 +15,7 @@ const ChannelsTable = ({ categories, canManageCategories, showDeleteCategory }) 
 			<THead>
 				<tr>
 					<TableHeading>Channel</TableHeading>
-					<TableHeading>Availability</TableHeading>
+					{showEnsemblesColumn && <TableHeading>Ensembles</TableHeading>}
 					<TableHeading>Threads</TableHeading>
 					<TableHeading className="text-right">Actions</TableHeading>
 				</tr>
@@ -36,13 +36,15 @@ const ChannelsTable = ({ categories, canManageCategories, showDeleteCategory }) 
 									<ChannelName name={category.title} colour={category.colour} />
 								)}
 							</TableCell>
-							<TableCell>
-								{category.is_choir_wide
-									? 'Choir-wide'
-									: category.ensembles.length > 0
-									? category.ensembles.map(ensemble => ensemble.name).join(', ')
-									: 'No active ensembles'}
-							</TableCell>
+							{showEnsemblesColumn && (
+								<TableCell>
+									{category.is_choir_wide
+										? 'All Ensembles'
+										: category.ensembles.length > 0
+										? category.ensembles.map(ensemble => ensemble.name).join(', ')
+										: 'No active ensembles'}
+								</TableCell>
+							)}
 							<TableCell>
 								{category.can_view_topics ? (
 									<Link
@@ -83,7 +85,7 @@ const ChannelsTable = ({ categories, canManageCategories, showDeleteCategory }) 
 					))
 				) : (
 					<tr>
-						<TableCell colSpan={4} className="text-center">
+						<TableCell colSpan={showEnsemblesColumn ? 4 : 3} className="text-center">
 							No channels have been created yet.
 						</TableCell>
 					</tr>

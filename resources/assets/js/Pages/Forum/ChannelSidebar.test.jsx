@@ -72,7 +72,7 @@ describe('ChannelSidebar', () => {
 		).toBe('/alex.jpg');
 	});
 
-	it('shows choir-wide access for channels available to every active member', () => {
+	it('shows all-active-singers access for channels available to every active member', () => {
 		render(
 			<ChannelSidebar
 				category={{
