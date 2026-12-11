@@ -220,8 +220,8 @@ const toolbarPillStyles = {
 	...mailingListSelectStyles,
 	control: (base, state) => ({
 		...base,
-		'minHeight': '26px',
-		'height': '26px',
+		'minHeight': '32px',
+		'height': '32px',
 		'backgroundColor': state.hasValue ? '#faf5ff' : '#ffffff',
 		'borderColor': state.isFocused ? '#a855f7' : state.hasValue ? '#e9d5ff' : '#e5e7eb',
 		'borderRadius': '0.25rem',
@@ -253,7 +253,7 @@ const toolbarPillStyles = {
 	}),
 	indicatorsContainer: base => ({
 		...base,
-		height: '24px',
+		height: '32px',
 	}),
 	indicatorSeparator: base => ({
 		...base,

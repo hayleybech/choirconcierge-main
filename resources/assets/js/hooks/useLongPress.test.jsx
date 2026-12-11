@@ -5,7 +5,11 @@ import useLongPress from './useLongPress';
 
 const TestComponent = ({ onLongPress, onClick }) => {
 	const props = useLongPress(onLongPress, onClick);
-	return <div {...props} data-testid="target">Target</div>;
+	return (
+		<div {...props} data-testid="target">
+			Target
+		</div>
+	);
 };
 
 describe('useLongPress', () => {
@@ -24,7 +28,7 @@ describe('useLongPress', () => {
 		const target = getByTestId('target');
 
 		const preventDefault = vi.fn();
-		
+
 		// fireEvent doesn't easily allow mocking preventDefault on the event object that reaches the DOM listener
 		// so we'll manually dispatch
 		const touchStartEvent = new Event('touchstart', { bubbles: true, cancelable: true });
@@ -49,7 +53,7 @@ describe('useLongPress', () => {
 		const target = getByTestId('target');
 
 		const preventDefault = vi.fn();
-		
+
 		const touchStartEvent = new Event('touchstart', { bubbles: true, cancelable: true });
 		target.dispatchEvent(touchStartEvent);
 
@@ -67,6 +71,32 @@ describe('useLongPress', () => {
 		});
 
 		expect(preventDefault).toHaveBeenCalled();
+	});
+
+	it('should prevent the click generated after a long touch', () => {
+		const onLongPress = vi.fn();
+		const onClick = vi.fn();
+		const { getByTestId } = render(<TestComponent onLongPress={onLongPress} onClick={onClick} />);
+		const target = getByTestId('target');
+
+		const touchStartEvent = new Event('touchstart', { bubbles: true, cancelable: true });
+		target.dispatchEvent(touchStartEvent);
+
+		act(() => {
+			vi.advanceTimersByTime(600);
+		});
+
+		const touchEndEvent = new Event('touchend', { bubbles: true, cancelable: true });
+		act(() => {
+			target.dispatchEvent(touchEndEvent);
+		});
+
+		const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+		target.dispatchEvent(clickEvent);
+
+		expect(onLongPress).toHaveBeenCalledTimes(1);
+		expect(onClick).not.toHaveBeenCalled();
+		expect(clickEvent.defaultPrevented).toBe(true);
 	});
 
 	it('should NOT call onLongPress if dragged', () => {
@@ -98,10 +128,20 @@ describe('useLongPress', () => {
 		const { getByTestId } = render(<TestComponent onLongPress={onLongPress} onClick={onClick} />);
 		const target = getByTestId('target');
 
-		const mouseDownEvent = new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
+		const mouseDownEvent = new MouseEvent('mousedown', {
+			bubbles: true,
+			cancelable: true,
+			clientX: 10,
+			clientY: 10,
+		});
 		target.dispatchEvent(mouseDownEvent);
 
-		const mouseMoveEvent = new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
+		const mouseMoveEvent = new MouseEvent('mousemove', {
+			bubbles: true,
+			cancelable: true,
+			clientX: 50,
+			clientY: 50,
+		});
 		target.dispatchEvent(mouseMoveEvent);
 
 		act(() => {
@@ -118,10 +158,20 @@ describe('useLongPress', () => {
 		const { getByTestId } = render(<TestComponent onLongPress={onLongPress} onClick={onClick} />);
 		const target = getByTestId('target');
 
-		const mouseDownEvent = new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
+		const mouseDownEvent = new MouseEvent('mousedown', {
+			bubbles: true,
+			cancelable: true,
+			clientX: 10,
+			clientY: 10,
+		});
 		target.dispatchEvent(mouseDownEvent);
 
-		const mouseMoveEvent = new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: 15, clientY: 15 }); // Moved ~7px
+		const mouseMoveEvent = new MouseEvent('mousemove', {
+			bubbles: true,
+			cancelable: true,
+			clientX: 15,
+			clientY: 15,
+		}); // Moved ~7px
 		target.dispatchEvent(mouseMoveEvent);
 
 		act(() => {

@@ -7,6 +7,7 @@ import TableControls from './TableControls';
 import TableHeadingSort from './TableHeadingSort';
 import { createRiserStackFilterDescriptors } from '../RiserStack/RiserStackFilterDescriptors';
 import { createSingerAttendanceFilterDescriptors } from '../../Pages/Singers/Attendance/SingerAttendanceFilterDescriptors';
+import { createAttendanceFilterDescriptors } from '../../Pages/Events/Attendance/AttendanceFilterDescriptors';
 
 const { mockUseMediaQuery } = vi.hoisted(() => ({ mockUseMediaQuery: vi.fn() }));
 
@@ -210,7 +211,9 @@ const renderControls = ({
 				/>
 				{includeSortableHeaders && (
 					<div>
-						<div data-testid="sort-state">{formData.sort}:{formData.sortDir}</div>
+						<div data-testid="sort-state">
+							{formData.sort}:{formData.sortDir}
+						</div>
 						{['full-name', 'status', 'team'].map(sort => (
 							<TableHeadingSort key={sort} form={form} sort={sort}>
 								{sort}
@@ -661,7 +664,6 @@ it('places a Select All action at the right of a multi-filter popover header', a
 	expect(setData).toHaveBeenLastCalledWith('fee_status', ['paid', 'expired']);
 });
 
-
 it('stages all configured values from Add Filter before applying them', async () => {
 	const user = userEvent.setup();
 	const feeFilter = {
@@ -695,7 +697,6 @@ it('stages all configured values from Add Filter before applying them', async ()
 
 	expect(setData).toHaveBeenCalledWith('fee_status', ['paid', 'expired']);
 });
-
 
 it('closes the entire Add Filter menu when closing staged values without applying them', async () => {
 	const user = userEvent.setup();
@@ -874,4 +875,26 @@ it('applies and resets Riser Stacks ensemble choices', async () => {
 	);
 
 	expect(setData).toHaveBeenLastCalledWith('ensembles.id', []);
+});
+
+it('shows attendance status help in the status pill dropdown', async () => {
+	const user = userEvent.setup();
+	const statusFilter = createAttendanceFilterDescriptors({
+		voiceParts: [],
+		ensembles: [],
+		singerStatuses: [{ id: 'members', name: 'Members' }],
+	}).find(filter => filter.name === 'status.id');
+
+	renderControls({
+		controlFilters: [statusFilter],
+		data: { 'status.id': ['members'], 'sort': 'full-name', 'sortDir': 'asc' },
+	});
+
+	await user.click(screen.getByRole('button', { name: /Singer Status:.*open filter values/ }));
+
+	expect(
+		screen.getByText(
+			'By default, the roster shows singers who were active at the event. Selecting a status instead matches singers by their current status, including singers who were not active then.'
+		)
+	).toBeInTheDocument();
 });

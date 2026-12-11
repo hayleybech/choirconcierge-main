@@ -36,7 +36,7 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
         location_address: event?.location_address ?? '',
         description: event?.description ?? '',
         ensembles: event?.ensembles?.map(ensemble => ensemble.id) ?? [],
-        ...(event ? { send_notification: false, notification_message: '' } : {}),
+        ...(event ? { send_notification: false, notification_message: '' } : { send_notification: true }),
         is_repeating: event?.is_repeating ?? false,
         repeat_frequency_unit: event?.repeat_frequency_unit ?? null,
 
@@ -307,29 +307,27 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
                     </FormSection>
                 )}
 
-                {event && (
-                    <FormSection title="Notifications">
-                        <CheckboxWithLabel
-                            label={'Send "Event Updated" notification to singers?'}
-                            id="send_notification"
-                            name="send_notification"
-                            value={true}
-                            checked={data.send_notification}
-                            onChange={e => setData('send_notification', e.target.checked)}
-                            className="mr-8 mb-4"
-                        />
-                        {data.send_notification && (
-                            <div className="sm:col-span-6">
-                                <Label label="Message (optional)" forInput="notification_message" />
-                                <TextareaInput
-                                    name="notification_message"
-                                    value={data.notification_message}
-                                    updateFn={value => setData('notification_message', value)}
-                                />
-                            </div>
-                        )}
-                    </FormSection>
-                )}
+                <FormSection title="Notifications">
+                    <CheckboxWithLabel
+                        label={event ? 'Send "Event Updated" notification to singers?' : 'Send "Event Created" notification to singers?'}
+                        id="send_notification"
+                        name="send_notification"
+                        value={true}
+                        checked={data.send_notification}
+                        onChange={e => setData('send_notification', e.target.checked)}
+                        className="mr-8 mb-4"
+                    />
+                    {event && data.send_notification && (
+                        <div className="sm:col-span-6">
+                            <Label label="Message (optional)" forInput="notification_message" />
+                            <TextareaInput
+                                name="notification_message"
+                                value={data.notification_message}
+                                updateFn={value => setData('notification_message', value)}
+                            />
+                        </div>
+                    )}
+                </FormSection>
 
                 <FormFooter>
                     <ButtonLink href={event ? route('events.show', {event}) : route('events.index')}>Cancel</ButtonLink>

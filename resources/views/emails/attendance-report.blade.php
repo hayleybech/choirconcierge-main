@@ -8,22 +8,24 @@ The following attendance has been recorded for **{{ $event->title }}**:
 
 <table width="100%" cellpadding="0" cellspacing="0">
     <tr>
-        <td style="padding-right: 15px; padding-bottom: 15px;">
-            <img src="{{ global_asset('/img/email/check.png') }}" alt="Present" height="16px" style="vertical-align: middle;"> <span style="color: #10b981; font-weight: bold;">Present</span>: {{ $event->singers_attendance('present')->count() + $event->singers_attendance('late')->count() }}
+        <td width="50%" style="padding-right: 15px; padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/check.png') }}" alt="Present" height="16px" style="vertical-align: middle;"> <span style="color: #10b981; font-weight: bold;">Present</span>: {{ $attendance_summary['present'] }}
         </td>
-        <td style="padding-right: 15px; padding-bottom: 15px;">
-            <img src="{{ global_asset('/img/email/alarm-snooze.png') }}" alt="Late" height="16px" style="vertical-align: middle;"> <span style="color: #eab308; font-weight: bold;">Late</span>: {{ $event->singers_attendance('late')->count() }}
-        </td>
-        <td style="padding-bottom: 15px;">
-            <img src="{{ global_asset('/img/email/times.png') }}" alt="Absent" height="16px" style="vertical-align: middle;"> <span style="color: #ef4444; font-weight: bold;">Absent</span>: {{ $event->singers_attendance('absent')->count() }}
+        <td width="50%" style="padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/alarm-snooze.png') }}" alt="Late" height="16px" style="vertical-align: middle;"> <span style="color: #eab308; font-weight: bold;">Late</span>: {{ $attendance_summary['late'] }}
         </td>
     </tr>
-    @if($event->singers_attendance('late_deemed_absent')->count() > 0)
     <tr>
-        <td colspan="3" style="text-align:center; padding-bottom: 15px;"><img src="{{ global_asset('/img/email/alarm-exclamation.png') }}" alt="Absent" height="16px" style="vertical-align: middle;"> <span style="color: #f97316; font-weight: bold;">Late (Deemed Absent)</span>: {{ $event->singers_attendance('late_deemed_absent')->count() }}</td>
+        <td width="50%" style="padding-right: 15px; padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/times.png') }}" alt="Absent" height="16px" style="vertical-align: middle;"> <span style="color: #ef4444; font-weight: bold;">Absent</span>: {{ $attendance_summary['absent'] }}
+        </td>
+        <td width="50%" style="padding-bottom: 15px;">
+            <img src="{{ global_asset('/img/email/alarm-exclamation.png') }}" alt="Very Late" height="16px" style="vertical-align: middle;"> <span style="color: #f97316; font-weight: bold;">Very Late</span>: {{ $attendance_summary['very_late'] }}
+        </td>
     </tr>
-        @endif
 </table>
+
+<p style="text-align: center; margin-top: 0;"><small>{{ $attendance_summary['reasons_given'] }} {{ $attendance_summary['reasons_given'] === 1 ? 'singer gave' : 'singers gave' }} a reason for their absence/lateness.</small></p>
 
 @if($absent_singers->isNotEmpty())
 <h2>Absent Singers</h2>

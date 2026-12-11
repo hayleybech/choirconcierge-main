@@ -2,6 +2,7 @@
 namespace Tests\Feature;
 
 use App\Mail\AttendanceReport;
+use App\Models\Attendance;
 use App\Models\Event;
 use Illuminate\Support\Facades\Mail;
 use function Pest\Laravel\artisan;
@@ -32,4 +33,53 @@ it('sends test attendance report email', function () {
         return $mail->hasTo($testEmail) &&
                $mail->event->id === $event->id;
     });
+});
+
+it('sends a sample report when no event is specified', function () {
+    Mail::fake();
+
+    $testEmail = 'tester@example.com';
+    $eventCount = Event::query()->count();
+    $attendanceCount = Attendance::query()->count();
+
+    artisan('attendance:send-test-report', [
+        'event' => $testEmail,
+    ])
+        ->expectsOutput("Attendance report preview sent to {$testEmail}.")
+        ->assertSuccessful();
+
+    expect(Event::query()->count())->toBe($eventCount);
+    expect(Attendance::query()->count())->toBe($attendanceCount);
+
+    Mail::assertSent(AttendanceReport::class, function (AttendanceReport $mail) use ($testEmail): bool {
+        $html = $mail->render();
+        $summary = preg_replace('/\s+/', ' ', strip_tags($html)) ?? '';
+
+        expect($mail->hasTo($testEmail))->toBeTrue();
+        expect($mail->event->exists)->toBeFalse();
+        expect($summary)->toContain('Present: 1');
+        expect($summary)->toContain('Late: 1');
+        expect($summary)->toContain('Absent: 2');
+        expect($summary)->toContain('Very Late: 2');
+        expect($summary)->toContain('3 singers gave a reason for their absence/lateness.');
+        expect($summary)->not->toContain('Apologies');
+        expect($html)->toContain('Absent Singers');
+        expect($html)->toContain('Harmony Choir');
+        expect($html)->toContain('Chamber Voices');
+        expect($html)->toContain('Alex Morgan');
+        expect($html)->toContain('Jamie Chen');
+        expect($html)->toContain('Casey Rivera');
+        expect($html)->toContain('Taylor Quinn');
+        expect($html)->toContain('Late (Deemed Absent)');
+        expect($html)->toContain('Sick');
+        expect($html)->toContain('Train delay');
+
+        return true;
+    });
+});
+
+it('requires an email address when no event is specified', function () {
+    artisan('attendance:send-test-report')
+        ->expectsOutput('Provide an email address, optionally preceded by an event ID.')
+        ->assertExitCode(1);
 });

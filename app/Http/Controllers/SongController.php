@@ -82,7 +82,10 @@ class SongController extends Controller
     {
         $song = Song::create($request->safe()->except(['send_notification', 'notification_message']));
 
-        if ($song->status->title !== 'Pending') {
+        if (
+            $song->status->title !== 'Pending'
+            && (!$request->has('send_notification') || $request->boolean('send_notification'))
+        ) {
             $notification = new SongUploaded($song);
             $recipients = Membership::active()->with('user')->get()->pluck('user');
             Notification::send($recipients, $notification);

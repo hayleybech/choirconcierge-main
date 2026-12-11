@@ -36,7 +36,7 @@ export function createRsvpFilterDescriptors({ voiceParts, ensembles, singerStatu
 			showActions: true,
 			showDefaultMarker: true,
 			drawerAllValuesLabel: 'All',
-			renderOption: option => <RsvpTag label={option.name} icon={option.icon} colour={option.colour} />,
+			renderOption: option => <RsvpTag label={option.name} icon={option.icon} colour={option.colour} size="xs" />,
 		},
 	];
 }

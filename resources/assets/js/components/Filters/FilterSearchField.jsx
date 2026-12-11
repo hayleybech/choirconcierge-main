@@ -25,7 +25,7 @@ const FilterSearchField = ({ filter, value, onChange, filterLabel, className = '
 				placeholder={isDateInput ? '' : 'Search'}
 				value={isDateInput ? formatDateInputValue(value) : value ?? ''}
 				onChange={event => onChange(event.target.value)}
-				className="block h-6 w-full rounded-full border-gray-300 py-0 pl-8 pr-8 text-xs shadow-none focus:border-purple-500 focus:ring-purple-500"
+				className="block h-6 lg:h-8 w-full rounded-full border-gray-300 py-0 pl-8 pr-8 text-xs shadow-none focus:border-purple-500 focus:ring-purple-500"
 			/>
 			{value && (
 				<button

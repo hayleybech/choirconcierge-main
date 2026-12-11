@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '../../../components/Icon';
+import CheckboxGroup from '../../../components/inputs/CheckboxGroup';
 import {
 	createSingerChoiceFilter,
 	createSingerEnsembleFilters,
@@ -7,7 +8,56 @@ import {
 	createSingerVoicePartFilter,
 } from '../../../components/SingerFilterDescriptors';
 
-export function createAttendanceFilterDescriptors({ voiceParts, ensembles, singerStatuses }) {
+export function createAttendanceFilterDescriptors({ voiceParts, ensembles, eventEnsembles = [], singerStatuses }) {
+	const eventEnsembleIds = eventEnsembles.map(ensemble => String(ensemble.id));
+	const ensembleOptions = ensembles.map(ensemble => {
+		const wasInvited = eventEnsembleIds.includes(String(ensemble.id));
+
+		return {
+			id: ensemble.id,
+			name: ensemble.name,
+			...(!wasInvited && {
+				disabled: true,
+				tooltip: "This ensemble wasn't invited to the event.",
+			}),
+		};
+	});
+	const singerStatusFilter = createSingerStatusFilter({
+		statuses: singerStatuses,
+		name: 'status.id',
+		label: 'Singer Status',
+		defaultValue: [],
+		drawerOrder: 1,
+		clearLabel: 'None',
+		description:
+			'By default, the roster shows singers who were active at the event. Selecting a status instead matches singers by their current status, including singers who were not active then.',
+		renderField: ({ value, onChange, options, filter, surface }) => (
+			<div
+				className={
+					surface === 'drawer'
+						? 'space-y-2'
+						: surface === 'add-filter'
+						? 'min-h-0 flex-1 overflow-y-auto px-2'
+						: 'min-h-0 flex-1 overflow-y-auto'
+				}
+			>
+				<p className="text-xs text-gray-500">{filter.description}</p>
+				<CheckboxGroup
+					name={filter.name}
+					options={options}
+					value={Array.isArray(value) ? value : []}
+					updateFn={onChange}
+					renderOption={option =>
+						filter.renderOption(
+							option,
+							surface === 'drawer' ? filter.drawerOptionCompact : filter.addFilterOptionCompact
+						)
+					}
+				/>
+			</div>
+		),
+	});
+
 	return [
 		{
 			name: 'user.name',
@@ -20,6 +70,8 @@ export function createAttendanceFilterDescriptors({ voiceParts, ensembles, singe
 		createSingerVoicePartFilter(voiceParts, { drawerOrder: 2, clearLabel: 'None' }),
 		...createSingerEnsembleFilters(ensembles, {
 			name: 'enrolments.ensemble_id',
+			defaultValue: eventEnsembles.map(ensemble => ensemble.id),
+			options: ensembleOptions,
 			drawerOrder: 4,
 			clearLabel: 'None',
 		}),
@@ -50,13 +102,6 @@ export function createAttendanceFilterDescriptors({ voiceParts, ensembles, singe
 				</span>
 			),
 		}),
-		createSingerStatusFilter({
-			statuses: singerStatuses,
-			name: 'status.id',
-			label: 'Singer Status',
-			defaultValue: [],
-			drawerOrder: 1,
-			clearLabel: 'None',
-		}),
+		singerStatusFilter,
 	];
 }

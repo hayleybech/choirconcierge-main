@@ -147,19 +147,65 @@ class AttendanceControllerTest extends TestCase
     public function test_index_can_filter_by_member_status(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
 
+        $ensemble = Ensemble::factory()->create();
         $event = Event::factory()->create(['start_date' => '2026-06-01 10:00:00']);
-        $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        $event->ensembles()->attach($ensemble);
+        $member = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
         $archived = $this->createMembershipWithStatusHistory([
             [SingerStatus::MEMBERS, '2025-01-01'],
             [SingerStatus::ARCHIVED_MEMBERS, '2026-07-01'],
         ]);
+        Enrolment::factory()->create(['membership_id' => $member->id, 'ensemble_id' => $ensemble->id]);
+        Enrolment::factory()->create(['membership_id' => $archived->id, 'ensemble_id' => $ensemble->id]);
+
+        $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'filter[status.id]' => SingerStatus::MEMBERS->value]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('allSingers', 1)
+                ->where('allSingers.0.id', $member->id)
+            );
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'filter[status.id]' => SingerStatus::ARCHIVED_MEMBERS->value]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('allSingers', 1)
                 ->where('allSingers.0.id', $archived->id)
+            );
+    }
+
+    public function test_index_defaults_to_members_active_at_event_but_explicit_status_uses_current_status(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $ensemble = Ensemble::factory()->create();
+        $event = Event::factory()->create(['start_date' => '2026-06-01 10:00:00']);
+        $event->ensembles()->attach($ensemble);
+        $active = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        $archivedAfterEvent = $this->createMembershipWithStatusHistory([
+            [SingerStatus::PROSPECTS, '2026-05-01'],
+            [SingerStatus::ARCHIVED_MEMBERS, '2026-07-01'],
+        ]);
+        $archivedOutsideEnsemble = $this->createMembershipWithStatusHistory([
+            [SingerStatus::PROSPECTS, '2026-05-01'],
+            [SingerStatus::ARCHIVED_MEMBERS, '2026-07-01'],
+        ]);
+
+        Enrolment::factory()->create(['membership_id' => $active->id, 'ensemble_id' => $ensemble->id]);
+        Enrolment::factory()->create(['membership_id' => $archivedAfterEvent->id, 'ensemble_id' => $ensemble->id]);
+
+        $this->get(the_tenant_route('events.attendances.index', ['event' => $event]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('allSingers', fn ($singers) => collect($singers)->pluck('id')->all() === [$active->id])
+            );
+
+        $this->get(the_tenant_route('events.attendances.index', [
+            'event' => $event,
+            'filter[status.id]' => SingerStatus::ARCHIVED_MEMBERS->value,
+        ]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('allSingers', fn ($singers) => collect($singers)->pluck('id')->all() === [$archivedAfterEvent->id])
             );
     }
 
@@ -326,6 +372,77 @@ class AttendanceControllerTest extends TestCase
         ]);
     }
 
+    public function test_update_persists_reason_for_late_deemed_absent(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+
+        $this->put(the_tenant_route('events.attendances.update', [$event, $singer]), [
+            'response' => 'late_deemed_absent',
+            'absent_reason' => 'Train delay',
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'late_deemed_absent',
+            'absent_reason' => 'Train delay',
+        ]);
+    }
+
+    public function test_update_persists_reason_for_late_attendance(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+
+        $this->put(the_tenant_route('events.attendances.update', [$event, $singer]), [
+            'response' => 'late',
+            'absent_reason' => 'Traffic delay',
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'late',
+            'absent_reason' => 'Traffic delay',
+        ]);
+    }
+
+    public function test_update_clears_late_deemed_absent_reason_when_response_is_not_absent(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+
+        Attendance::factory()->create([
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'late_deemed_absent',
+            'absent_reason' => 'Train delay',
+        ]);
+
+        $this->put(the_tenant_route('events.attendances.update', [$event, $singer]), [
+            'response' => 'present',
+            'absent_reason' => 'Train delay',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'present',
+            'absent_reason' => null,
+        ]);
+    }
+
     public function test_bulk_update_clears_absent_reasons(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));
@@ -375,6 +492,50 @@ class AttendanceControllerTest extends TestCase
             'membership_id' => $singer->id,
             'response' => 'present',
             'absent_reason' => null,
+        ]);
+    }
+
+    public function test_update_all_persists_reason_for_late_deemed_absent(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+
+        $this->post(the_tenant_route('events.attendances.updateAll', [$event]), [
+            'attendance_response' => [$singer->id => 'late_deemed_absent'],
+            'absent_reason' => [$singer->id => 'Train delay'],
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'late_deemed_absent',
+            'absent_reason' => 'Train delay',
+        ]);
+    }
+
+    public function test_update_all_persists_reason_for_late_attendance(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $this->withoutVite();
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+
+        $this->post(the_tenant_route('events.attendances.updateAll', [$event]), [
+            'attendance_response' => [$singer->id => 'late'],
+            'absent_reason' => [$singer->id => 'Traffic delay'],
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+            'response' => 'late',
+            'absent_reason' => 'Traffic delay',
         ]);
     }
 }

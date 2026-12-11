@@ -81,10 +81,13 @@ describe('EventForm notifications', () => {
 		});
 	});
 
-	it('omits the notification toggle and note from event creation', () => {
+	it('shows a checked notification toggle that can be disabled on event creation', () => {
 		render(<EventForm types={[]} ensembles={[]} />);
+		const notificationToggle = screen.getByRole('checkbox', { name: 'Send "Event Created" notification to singers?' });
 
-		expect(screen.queryByRole('checkbox', { name: /notification/i })).toBeNull();
+		expect(notificationToggle.checked).toBe(true);
+		fireEvent.click(notificationToggle);
+		expect(notificationToggle.checked).toBe(false);
 		expect(screen.queryByText('Message (optional)')).toBeNull();
 	});
 

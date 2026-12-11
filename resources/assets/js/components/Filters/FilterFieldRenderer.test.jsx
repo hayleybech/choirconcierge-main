@@ -21,9 +21,7 @@ const ensembleFilter = {
 
 it('renders multi-choice options and applies drawer filter actions', () => {
 	const onChange = vi.fn();
-	render(
-		<FilterFieldRenderer filter={ensembleFilter} value={[1]} onChange={onChange} variant="drawer" />
-	);
+	render(<FilterFieldRenderer filter={ensembleFilter} value={[1]} onChange={onChange} variant="drawer" />);
 
 	expect(screen.getByText('Ensemble')).toBeInTheDocument();
 	expect(screen.getByText('1 selected')).toBeInTheDocument();
@@ -57,11 +55,50 @@ it('renders the same option adapter in the compact toolbar option panel', () => 
 	expect(onChange).toHaveBeenCalledWith([1]);
 });
 
+it('excludes disabled options when selecting all drawer choices', () => {
+	const onChange = vi.fn();
+	const filter = {
+		...ensembleFilter,
+		options: [
+			{ id: 1, name: 'Choir' },
+			{ id: 2, name: 'Youth', disabled: true },
+		],
+	};
+
+	render(<FilterFieldRenderer filter={filter} value={[]} onChange={onChange} variant="drawer" />);
+	fireEvent.click(screen.getByRole('button', { name: 'Select All' }));
+
+	expect(onChange).toHaveBeenCalledWith([1]);
+});
+
+it('shows disabled option help with the shared tooltip component', () => {
+	const filter = {
+		...ensembleFilter,
+		options: [{ id: 2, name: 'Youth', disabled: true, tooltip: 'This ensemble was not invited.' }],
+	};
+	render(<FilterFieldRenderer filter={filter} value={[]} onChange={vi.fn()} variant="toolbar" />);
+
+	const disabledOption = screen.getByLabelText('Youth');
+	expect(disabledOption).toBeDisabled();
+	expect(screen.queryByTitle('This ensemble was not invited.')).not.toBeInTheDocument();
+	const tooltipTrigger = disabledOption.closest('label');
+	expect(tooltipTrigger).toHaveAttribute('tabindex', '0');
+
+	fireEvent.focus(tooltipTrigger);
+
+	const tooltip = screen.getByRole('tooltip');
+	expect(tooltip).toHaveTextContent('This ensemble was not invited.');
+	expect(tooltipTrigger).toHaveAttribute('aria-describedby', tooltip.id);
+
+	fireEvent.blur(tooltipTrigger);
+	fireEvent.mouseEnter(tooltipTrigger.parentElement);
+
+	expect(screen.getByRole('tooltip')).toHaveTextContent('This ensemble was not invited.');
+});
+
 it('marks a modified drawer filter without marking individual option values', () => {
 	const filter = { ...ensembleFilter, defaultValue: [1] };
-	render(
-		<FilterFieldRenderer filter={filter} value={[]} onChange={vi.fn()} variant="drawer" />
-	);
+	render(<FilterFieldRenderer filter={filter} value={[]} onChange={vi.fn()} variant="drawer" />);
 
 	expect(screen.getByTitle('Filter differs from default')).toBeInTheDocument();
 	expect(screen.queryByTitle('Filter value differs from default')).not.toBeInTheDocument();

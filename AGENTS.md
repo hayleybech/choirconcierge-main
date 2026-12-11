@@ -244,6 +244,10 @@ This section contains repository-specific information maintained alongside the g
 - If resolving an N+1 issue would require a larger refactor, ask before proceeding.
 - Prefer Laravel collections over PHP array functions.
 
+### React UI Tooltips
+
+- Use `resources/assets/js/components/Tooltip.jsx` for user-facing UI tooltips; pass the message through its `content` prop instead of a native `title` attribute.
+
 ### Commands
 IMPORTANT: On local hosts running Herd (the default for this project), always prefix php and composer commands with `herd` eg `herd php artisan list`.
 
