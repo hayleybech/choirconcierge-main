@@ -28,6 +28,21 @@ describe('Topic lists on mobile', () => {
 		vi.useRealTimers();
 	});
 
+	it('shows the create-thread action in an empty topic list', () => {
+		render(
+			<TopicListMobile
+				topics={[]}
+				emptyHref="/forum.categories.topics.create/8"
+				emptyActionLabel="Start a thread"
+				emptyActionIcon="plus"
+			/>
+		);
+
+		expect(screen.getByRole('link', { name: 'Start a thread' }).getAttribute('href')).toBe(
+			'/forum.categories.topics.create/8'
+		);
+	});
+
 	it('shows thread status, reply count, and a full date and time tooltip', () => {
 		render(
 			<TopicListMobile

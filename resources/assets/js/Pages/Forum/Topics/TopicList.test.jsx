@@ -17,6 +17,19 @@ describe('Topic lists', () => {
 		vi.useRealTimers();
 	});
 
+	test('shows the create-thread action in an empty topic list', () => {
+		render(
+			<TopicList
+				topics={[]}
+				emptyHref="/forum.topics.create"
+				emptyActionLabel="Create a thread"
+				emptyActionIcon="plus"
+			/>
+		);
+
+		expect(screen.getByRole('link', { name: 'Create a thread' }).getAttribute('href')).toBe('/forum.topics.create');
+	});
+
 	test('shows the topic author avatar next to their name in the table layout', () => {
 		render(
 			<TopicList
