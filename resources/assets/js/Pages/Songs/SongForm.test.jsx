@@ -76,10 +76,13 @@ describe('SongForm notifications', () => {
 		});
 	});
 
-	it('omits the notification toggle and note from song creation', () => {
+	it('shows a checked notification toggle that can be disabled on song creation', () => {
 		render(<SongForm categories={[]} statuses={[]} pitches={{}} ensembles={[]} />);
+		const notificationToggle = screen.getByRole('checkbox', { name: 'Send "Song Uploaded" notification to singers?' });
 
-		expect(screen.queryByRole('checkbox', { name: /notification/i })).toBeNull();
+		expect(notificationToggle.checked).toBe(true);
+		fireEvent.click(notificationToggle);
+		expect(notificationToggle.checked).toBe(false);
 		expect(screen.queryByText('Message (optional)')).toBeNull();
 	});
 

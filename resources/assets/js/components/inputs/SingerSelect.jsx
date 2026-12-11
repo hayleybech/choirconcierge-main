@@ -165,8 +165,8 @@ const toolbarSingerSelectStyles = {
     }),
     control: (base, state) => ({
         ...base,
-        minHeight: '24px',
-        height: '24px',
+        minHeight: '32px',
+        height: '32px',
         backgroundColor: state.hasValue ? '#faf5ff' : '#ffffff',
         borderColor: state.isFocused ? '#a855f7' : state.hasValue ? '#e9d5ff' : '#e5e7eb',
         borderRadius: '0.25rem',
@@ -198,7 +198,7 @@ const toolbarSingerSelectStyles = {
     }),
     clearIndicator: base => ({ ...base, padding: '0 4px' }),
     dropdownIndicator: base => ({ ...base, padding: '0 4px' }),
-    indicatorsContainer: base => ({ ...base, height: '24px' }),
+    indicatorsContainer: base => ({ ...base, height: '32px' }),
     indicatorSeparator: base => ({ ...base, display: 'none' }),
     menuPortal: base => ({ ...base, zIndex: 50 }),
 };

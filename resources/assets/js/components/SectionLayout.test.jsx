@@ -4,6 +4,14 @@ import { vi } from 'vitest';
 import { useMediaQuery } from 'react-responsive';
 import SectionLayout from './SectionLayout';
 
+const setScrollDimensions = (element, { clientWidth, scrollWidth, scrollLeft = 0 }) => {
+	Object.defineProperties(element, {
+		clientWidth: { configurable: true, value: clientWidth },
+		scrollWidth: { configurable: true, value: scrollWidth },
+		scrollLeft: { configurable: true, writable: true, value: scrollLeft },
+	});
+};
+
 vi.mock('react-responsive', () => ({
 	useMediaQuery: vi.fn(),
 }));
@@ -120,5 +128,44 @@ describe('SectionLayout', () => {
 		expect(screen.queryByText('Hidden')).toBeNull();
 		expect(screen.queryByText('Desktop only')).toBeNull();
 		expect(screen.queryByText('Desktop content')).toBeNull();
+	});
+
+	it('shows an accessible forward scroll control only while mobile tabs have remaining overflow', () => {
+		useMediaQuery.mockReturnValue(false);
+
+		render(<SectionLayout sections={sections} layout={layout} />);
+
+		const tabList = screen.getByRole('tablist');
+		setScrollDimensions(tabList, { clientWidth: 200, scrollWidth: 200 });
+		fireEvent.resize(window);
+		expect(screen.queryByRole('button', { name: 'Scroll tabs to the right' })).toBeNull();
+
+		setScrollDimensions(tabList, { clientWidth: 200, scrollWidth: 600 });
+		const scrollBy = vi.fn(({ left }) => {
+			tabList.scrollLeft = Math.min(tabList.scrollLeft + left, tabList.scrollWidth - tabList.clientWidth);
+			fireEvent.scroll(tabList);
+		});
+		tabList.scrollBy = scrollBy;
+		fireEvent.resize(window);
+
+		const scrollButton = screen.getByRole('button', { name: 'Scroll tabs to the right' });
+		fireEvent.click(scrollButton);
+
+		expect(scrollBy).toHaveBeenCalledWith({ left: 160, behavior: 'smooth' });
+		expect(tabList.scrollLeft).toBe(160);
+		expect(screen.getByRole('button', { name: 'Scroll tabs to the left' })).toBeTruthy();
+
+		tabList.scrollLeft = 400;
+		fireEvent.scroll(tabList);
+		expect(screen.queryByRole('button', { name: 'Scroll tabs to the right' })).toBeNull();
+		const scrollBackwardButton = screen.getByRole('button', { name: 'Scroll tabs to the left' });
+		fireEvent.click(scrollBackwardButton);
+
+		expect(scrollBy).toHaveBeenLastCalledWith({ left: -160, behavior: 'smooth' });
+		expect(tabList.scrollLeft).toBe(240);
+
+		tabList.scrollLeft = 0;
+		fireEvent.scroll(tabList);
+		expect(screen.queryByRole('button', { name: 'Scroll tabs to the left' })).toBeNull();
 	});
 });

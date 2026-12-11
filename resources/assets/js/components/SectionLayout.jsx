@@ -2,6 +2,7 @@ import React from 'react';
 import { Tab } from '@headlessui/react';
 import { useMediaQuery } from 'react-responsive';
 import classNames from '../classNames';
+import ScrollableTabList from './ScrollableTabList';
 
 const SectionHeader = ({ section, mobile = false }) => {
 	if (!section.title || (mobile ? !section.action : section.hideTitleOnDesktop)) {
@@ -149,7 +150,11 @@ const SectionLayout = ({ sections, layout }) => {
 	return (
 		<div>
 			<Tab.Group>
-				<Tab.List className="flex overflow-x-auto border-b border-gray-200">
+				<ScrollableTabList
+					as={Tab.List}
+					id="section-layout-mobile-tabs"
+					className="flex border-b border-gray-200"
+				>
 					{mobileSections.map(section => (
 						<Tab
 							key={section.id}
@@ -158,14 +163,14 @@ const SectionLayout = ({ sections, layout }) => {
 									selected
 										? 'border-purple-500 text-purple-600 bg-gray-50'
 										: 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 bg-gray-100 hover:bg-gray-50',
-									'flex-1 cursor-pointer whitespace-nowrap border-b-2 px-3 py-3 text-center text-sm font-medium'
+									'flex-1 min-w-max cursor-pointer whitespace-nowrap border-b-2 px-3 py-3 text-center text-sm font-medium'
 								)
 							}
 						>
 							{section.title}
 						</Tab>
 					))}
-				</Tab.List>
+				</ScrollableTabList>
 
 				<Tab.Panels>
 					{mobileSections.map(section => (
