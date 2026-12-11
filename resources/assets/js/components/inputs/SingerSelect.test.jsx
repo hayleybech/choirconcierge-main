@@ -48,7 +48,7 @@ it('matches standard filter pill sizing, text, and indicators in toolbar mode', 
 	const select = screen.getByTestId('async-select');
 
 	expect(select).toHaveAttribute('data-toolbar-value-container-display', 'flex');
-	expect(select).toHaveAttribute('data-toolbar-control-height', '24px');
+	expect(select).toHaveAttribute('data-toolbar-control-height', '32px');
 	expect(select).toHaveAttribute('data-placeholder', 'Any Author');
 	expect(select).toHaveAttribute('data-toolbar-placeholder-font-size', '0.75rem');
 	expect(select).toHaveAttribute('data-toolbar-placeholder-color', '#4b5563');

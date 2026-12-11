@@ -33,6 +33,7 @@ describe('Tenant settings tabs', () => {
 					primary_domain: 'choir',
 					timezone: 'UTC',
 					logo_url: null,
+					billing_status: { onTrial: false },
 					domains: [],
 					ensembles: [],
 				}}
