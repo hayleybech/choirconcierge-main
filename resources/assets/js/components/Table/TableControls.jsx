@@ -284,7 +284,7 @@ const FilterPill = props => {
 							intent={isSelected ? 'selected' : 'secondary'}
 							weight="outline"
 							size="sm"
-							className={`h-6 rounded-none ${index === 0 ? 'rounded-l-md' : '-ml-px'} ${
+							className={`h-8 rounded-none ${index === 0 ? 'rounded-l-md' : '-ml-px'} ${
 								index === options.length - 1 ? 'rounded-r-md' : ''
 							}`}
 							aria-pressed={isSelected}
