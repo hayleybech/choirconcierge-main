@@ -31,7 +31,7 @@ function createForumMember(array $abilities = []): Membership
     return $membership;
 }
 
-test('active members see choir-wide and matching ensemble channels only', function () {
+test('active members see channels available to all ensembles and matching ensemble channels only', function () {
     $matchingEnsemble = Ensemble::factory()->create(['name' => 'Alto Ensemble']);
     $otherEnsemble = Ensemble::factory()->create(['name' => 'Tenor Ensemble']);
     $membership = createForumMember();
@@ -40,7 +40,7 @@ test('active members see choir-wide and matching ensemble channels only', functi
         'voice_part_id' => VoicePart::factory()->create()->id,
     ]);
 
-    $choirWideCategory = ForumCategory::create(['title' => 'Choir-wide']);
+    $choirWideCategory = ForumCategory::create(['title' => 'All Ensembles']);
     $matchingCategory = ForumCategory::create(['title' => 'Alto only', 'is_choir_wide' => false]);
     $matchingCategory->ensembles()->attach($matchingEnsemble);
     ForumCategory::create(['title' => 'Tenor only', 'is_choir_wide' => false])
@@ -60,8 +60,8 @@ test('active members see choir-wide and matching ensemble channels only', functi
         ->assertInertia(fn(AssertableInertia $page) => $page
             ->component('Forum/Channels/Index')
             ->has('categories', 2)
-            ->where('categories.0.title', $matchingCategory->title)
-            ->where('categories.1.title', $choirWideCategory->title)
+            ->where('categories.0.title', $choirWideCategory->title)
+            ->where('categories.1.title', $matchingCategory->title)
         );
 });
 
@@ -82,6 +82,20 @@ test('category index only queries visible category ids once', function () {
         ->assertInertia(fn(AssertableInertia $page) => $page->has('categories', 3));
 
     expect($categoryQueries)->toHaveCount(2);
+});
+
+test('channel index shows the ensemble column only when the choir does not have one ensemble', function () {
+    $manager = createForumMember(['forum_categories_manage']);
+    Ensemble::factory()->create();
+
+    $this->actingAs($manager->user)
+        ->get(the_tenant_route('forum.categories.index'))
+        ->assertInertia(fn(AssertableInertia $page) => $page->where('showEnsemblesColumn', false));
+
+    Ensemble::factory()->create();
+
+    $this->get(the_tenant_route('forum.categories.index'))
+        ->assertInertia(fn(AssertableInertia $page) => $page->where('showEnsemblesColumn', true));
 });
 
 test('inactive memberships cannot access forum channels', function () {
@@ -166,7 +180,7 @@ test('channel managers cannot save a colour outside the picker palette', functio
     expect($category->refresh()->colour)->toBe('blue');
 });
 
-test('creating a category without selected ensembles makes it choir-wide', function () {
+test('creating a category without selected ensembles makes it available to all ensembles', function () {
     $membership = createForumMember(['forum_categories_manage']);
 
     $this->actingAs($membership->user)
@@ -487,7 +501,7 @@ test('only channel managers can request a member preview', function () {
         ->assertForbidden();
 });
 
-test('deleting an ensemble does not make its restricted category choir-wide', function () {
+test('deleting an ensemble does not make its restricted category available to all ensembles', function () {
     $membership = createForumMember();
     $ensemble = Ensemble::factory()->create();
     $category = ForumCategory::create([

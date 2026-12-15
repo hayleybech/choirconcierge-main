@@ -7,6 +7,50 @@ import TopicForm from './TopicForm';
 
 vi.mock('@inertiajs/react', () => ({ useForm: vi.fn() }));
 vi.mock('axios', () => ({ default: { get: vi.fn() } }));
+vi.mock('react-select', async () => {
+	const React = await vi.importActual('react');
+
+	return {
+		default: ({
+			options = [],
+			value,
+			onChange,
+			inputId,
+			isClearable,
+			formatOptionLabel,
+			isSearchable,
+			styles,
+			...props
+		}) =>
+			React.createElement(
+				'div',
+				null,
+				React.createElement(
+					'select',
+					{
+						...props,
+						id: inputId,
+						value: value?.value ?? '',
+						onChange: event =>
+							onChange(options.find(option => String(option.value) === event.target.value) ?? null),
+					},
+					[
+						React.createElement('option', { key: '', value: '' }, 'Select a channel'),
+						...options.map(option =>
+							React.createElement('option', { key: option.value, value: option.value }, option.label)
+						),
+					]
+				),
+				isClearable &&
+					value &&
+					React.createElement(
+						'button',
+						{ type: 'button', 'aria-label': 'Clear channel', onClick: () => onChange(null) },
+						'Clear channel'
+					)
+			),
+	};
+});
 vi.mock('../../../components/FormSection', async () => {
 	const React = await vi.importActual('react');
 	return {
@@ -124,14 +168,40 @@ describe('TopicForm editing', () => {
 		expect(setData).toHaveBeenNthCalledWith(2, 'attachable_id', 31);
 	});
 
-	test('offers a channel selector rendered with the channel name component for global creation', () => {
+	test('starts global thread creation without a selected channel', () => {
 		render(<TopicForm topicCategories={[{ id: 8, title: 'Announcements' }]} />);
 
 		expect(screen.getByLabelText('Channel')).toBeInTheDocument();
-		expect(screen.getByText('Announcements')).toBeInTheDocument();
+		expect(screen.getByRole('combobox', { name: 'Channel' })).toHaveValue('');
+		expect(useForm).toHaveBeenCalledWith(expect.objectContaining({ selectedCategoryId: '' }));
+	});
+
+	test('allows a selected channel to be cleared', () => {
+		const setData = vi.fn();
+		useForm.mockImplementation(initialData => ({
+			data: { ...initialData, selectedCategoryId: 8 },
+			setData,
+			post: vi.fn(),
+			put: vi.fn(),
+			processing: false,
+			errors: {},
+		}));
+		render(<TopicForm topicCategories={[{ id: 8, title: 'Announcements' }]} />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Clear channel' }));
+
+		expect(setData).toHaveBeenCalledWith('selectedCategoryId', '');
 	});
 
 	test('uses only the selected channel mention suggestions for global creation', () => {
+		useForm.mockImplementation(initialData => ({
+			data: { ...initialData, selectedCategoryId: 8 },
+			setData: vi.fn(),
+			post: vi.fn(),
+			put: vi.fn(),
+			processing: false,
+			errors: {},
+		}));
 		render(
 			<TopicForm
 				topicCategories={[
@@ -163,7 +233,7 @@ describe('TopicForm editing', () => {
 	test('posts a globally created thread to the selected channel route', () => {
 		const post = vi.fn();
 		useForm.mockImplementation(initialData => ({
-			data: initialData,
+			data: { ...initialData, selectedCategoryId: 8 },
 			setData: vi.fn(),
 			post,
 			put: vi.fn(),

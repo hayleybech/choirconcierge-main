@@ -27,7 +27,14 @@ const channels = [
 test('shows channel details and links channel managers to the edit page', () => {
 	const deleteChannel = vi.fn();
 
-	render(<ChannelsTable categories={channels} canManageCategories showDeleteCategory={deleteChannel} />);
+	render(
+		<ChannelsTable
+			categories={channels}
+			canManageCategories
+			showEnsemblesColumn
+			showDeleteCategory={deleteChannel}
+		/>
+	);
 
 	const channelRow = screen.getByRole('row', { name: /Announcements/ });
 
@@ -35,7 +42,9 @@ test('shows channel details and links channel managers to the edit page', () => 
 		'href',
 		'/forum.categories.topics.index/4'
 	);
-	expect(within(channelRow).getByText('Choir-wide')).toBeInTheDocument();
+	expect(within(channelRow).getByText('All Ensembles')).toBeInTheDocument();
+	expect(screen.getByRole('columnheader', { name: 'Ensembles' })).toBeInTheDocument();
+	expect(screen.queryByRole('columnheader', { name: 'Availability' })).not.toBeInTheDocument();
 	expect(within(channelRow).getByRole('link', { name: '3 threads' })).toHaveAttribute(
 		'href',
 		'/forum.categories.topics.index/4'
@@ -47,6 +56,21 @@ test('shows channel details and links channel managers to the edit page', () => 
 		.click();
 
 	expect(deleteChannel).toHaveBeenCalledWith(channels[0]);
+});
+
+test('hides the ensembles column when the choir has one ensemble', () => {
+	render(<ChannelsTable categories={channels} canManageCategories={false} showEnsemblesColumn={false} />);
+
+	const channelRow = screen.getByRole('row', { name: /Announcements/ });
+
+	expect(screen.queryByRole('columnheader', { name: 'Ensembles' })).not.toBeInTheDocument();
+	expect(within(channelRow).queryByText('All Ensembles')).not.toBeInTheDocument();
+});
+
+test('spans the empty state across the remaining columns when the ensembles column is hidden', () => {
+	render(<ChannelsTable categories={[]} canManageCategories={false} showEnsemblesColumn={false} />);
+
+	expect(screen.getByText('No channels have been created yet.').closest('td')).toHaveAttribute('colspan', '3');
 });
 
 test('hides channel management actions from members without management permission', () => {

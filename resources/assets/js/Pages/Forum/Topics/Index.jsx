@@ -35,6 +35,7 @@ const Index = ({
 	const { route } = useRoute();
 	const [deletingCategory, setDeletingCategory] = useState(null);
 	const editChannelUrl = category ? route('forum.categories.edit', { forum_category: category.id }) : null;
+	const hasNoChannels = !category && topicCategories.length === 0;
 	const actions = [
 		...(canCreateTopic
 			? [
@@ -153,18 +154,36 @@ const Index = ({
 						form,
 						groupByCategory,
 						showCategories: !category && !groupByCategory,
-						emptyTitle:
-							filter === 'unread'
-								? 'No unread threads'
-								: category
-								? 'No threads in this channel yet'
-								: 'No threads yet',
-						emptyDescription:
-							filter === 'unread'
-								? 'You are all caught up.'
-								: category
-								? 'Start the first thread in this channel.'
-								: 'Start a thread and invite your choir to join in.',
+						emptyTitle: hasNoChannels
+							? 'No channels yet'
+							: filter === 'unread'
+							? 'No unread threads'
+							: category
+							? 'No threads in this channel yet'
+							: 'No threads yet',
+						emptyDescription: hasNoChannels
+							? 'Create a channel to start discussions with your choir.'
+							: filter === 'unread'
+							? 'You are all caught up.'
+							: category
+							? 'Start the first thread in this channel.'
+							: 'Start a thread and invite your choir to join in.',
+						emptyIcon: hasNoChannels ? 'hashtag' : 'comments',
+						emptyHref: hasNoChannels
+							? canManageCategories
+								? route('forum.categories.create')
+								: null
+							: canCreateTopic
+							? category
+								? route('forum.categories.topics.create', { forum_category: category.id })
+								: route('forum.topics.create')
+							: null,
+						emptyActionLabel: hasNoChannels
+							? 'Add channel'
+							: category
+							? 'Start a thread'
+							: 'Create a thread',
+						emptyActionIcon: 'plus',
 					};
 					const sections = [
 						{
@@ -195,7 +214,12 @@ const Index = ({
 							show: !category,
 							headerHorizontalPadding: 'px-4',
 							action: canManageCategories && (
-								<ButtonLink href={route('forum.categories.index')} intent="secondary" weight="clear" size="sm">
+								<ButtonLink
+									href={route('forum.categories.index')}
+									intent="secondary"
+									weight="clear"
+									size="sm"
+								>
 									<Icon icon="pencil" /> Edit
 								</ButtonLink>
 							),

@@ -48,11 +48,13 @@ vi.mock('../../components/inputs/SingerSelect', async () => {
 	const React = await vi.importActual('react');
 
 	return {
-		default: ({ ariaLabel, prefixLabel, toolbarPill, value, updateFn, onOptionChange }) => (
+		default: ({ ariaLabel, prefixLabel, toolbarPill, value, updateFn, onOptionChange, noOptionsMessage }) => (
 			<button
 				type="button"
 				aria-label={ariaLabel}
 				data-toolbar-pill={toolbarPill}
+				data-empty-options-message={noOptionsMessage?.({ inputValue: '' }) ?? ''}
+				data-typed-options-message={noOptionsMessage?.({ inputValue: 'Avery' }) ?? ''}
 				onClick={() => {
 					const option = {
 						value: 42,
@@ -148,6 +150,14 @@ it('shows the selected author as an avatar and name in the filter rail', () => {
 	expect(authorPill).toHaveTextContent('Author: Avery Singer');
 	expect(authorPill).toHaveAttribute('data-toolbar-pill', 'true');
 	expect(within(authorPill).getByRole('img', { name: 'Avery Singer' })).toHaveAttribute('src', '/avery.png');
+});
+
+it('prompts the author filter to start typing when its menu is empty', () => {
+	render(<ForumFilters />);
+
+	const authorFilter = screen.getByRole('button', { name: 'Author' });
+	expect(authorFilter).toHaveAttribute('data-empty-options-message', 'Start typing...');
+	expect(authorFilter).toHaveAttribute('data-typed-options-message', 'No options');
 });
 
 it('submits the selected singer as the topic author filter', async () => {

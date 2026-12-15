@@ -38,6 +38,7 @@ const ForumFilters = ({
 		return (
 			<SingerSelect
 				ariaLabel="Author"
+				noOptionsMessage={({ inputValue }) => (inputValue ? 'No options' : 'Start typing...')}
 				className={surface === 'drawer' ? 'mt-1 mb-3 w-full min-w-0 max-w-full' : 'w-auto shrink-0'}
 				isClearable
 				value={selectedValue}

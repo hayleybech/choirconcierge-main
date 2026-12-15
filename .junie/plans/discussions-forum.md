@@ -8,7 +8,7 @@ sessionId: session-261027-220937-p6sn
 Add a tenant-scoped discussion forum where active choir members can create and participate in organized conversations, while authorized members manage categories and moderation.
 
 ### Scope
-- Flat categories, each choir-wide or restricted to selected ensembles; topics inherit category visibility.
+- Flat categories, each available to all ensembles or restricted to selected ensembles; topics inherit category visibility.
 - Topics and safe Markdown content, replies nested one level, author editing/removal, moderator editing/removal/restoration, and topic lock/pin controls.
 - Any-emoji reactions on topics and replies; topic following with a followed-topic view; access-limited `@` member picker.
 - One daily tenant-morning digest: new topics go to eligible visible members by default, replies go to topic followers, and mentions go to members who separately opt in. Exclude the author from notifications about their own action.
@@ -67,7 +67,7 @@ graph LR
 Use focused Pest feature tests modeled on `tests/Feature/PollEnsembleTest.php` and `tests/Feature/PollFilterSortTest.php`, plus tests for forum workflows, policy boundaries, reactions, follows, mentions, and digest recipient construction.
 
 ### Key Scenarios
-- Verify choir-wide and ensemble-restricted categories are visible only to permitted active members, including through topic/reply routes and mention autocomplete.
+- Verify categories available to all ensembles and ensemble-restricted categories are visible only to permitted active members, including through topic/reply routes and mention autocomplete.
 - Verify role abilities control category CRUD and moderation; authors may edit/remove their own posts; moderators can lock, pin, remove, and restore content.
 - Verify replies cannot exceed one nested level and locked topics reject new replies.
 - Verify emoji reactions are unique per member/emoji/target, followers receive reply digest entries, visible members receive new-topic entries, and mention recipients require the separate opt-in.

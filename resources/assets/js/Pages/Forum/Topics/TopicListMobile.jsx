@@ -21,13 +21,24 @@ const TopicListMobile = ({
 	groupByCategory = false,
 	emptyTitle = 'No threads yet',
 	emptyDescription = 'Start a thread and invite your choir to join in.',
+	emptyIcon = 'comments',
+	emptyHref = null,
+	emptyActionLabel = null,
+	emptyActionIcon = 'plus',
 }) => {
 	const { route } = useRoute();
 
 	if (topics.length === 0) {
 		return (
 			<div className="px-4 py-6">
-				<EmptyState title={emptyTitle} description={emptyDescription} icon="comments" />
+				<EmptyState
+					title={emptyTitle}
+					description={emptyDescription}
+					icon={emptyIcon}
+					href={emptyHref}
+					actionLabel={emptyActionLabel}
+					actionIcon={emptyActionIcon}
+				/>
 			</div>
 		);
 	}
@@ -113,7 +124,7 @@ const TopicListMobile = ({
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
 								{topic.reactions?.length > 0 && <ReactionSummary reactions={topic.reactions} compact />}
 								<span>
-									{topic.replies_count ?? 0} {topic.replies_count === 1 ? 'reply' : 'replies'}
+									{topic.replies_count ?? 0} {Number(topic.replies_count) === 1 ? 'reply' : 'replies'}
 								</span>
 								<Tooltip
 									content={formatFullDateTime(topic.created_at)}

@@ -7,7 +7,7 @@ import DeleteChannelDialog from '../DeleteChannelDialog';
 import ChannelsTable from './ChannelsTable';
 import ChannelsTableMobile from './ChannelsTableMobile';
 
-const Index = ({ categories, canManageCategories, setSidebarOpen }) => {
+const Index = ({ categories, canManageCategories, showEnsemblesColumn, setSidebarOpen }) => {
 	const { route } = useRoute();
 	const [deletingCategory, setDeletingCategory] = useState(null);
 	const actions = canManageCategories
@@ -34,6 +34,7 @@ const Index = ({ categories, canManageCategories, setSidebarOpen }) => {
 						<ChannelsTable
 							categories={categories}
 							canManageCategories={canManageCategories}
+							showEnsemblesColumn={showEnsemblesColumn}
 							showDeleteCategory={deleteCategory}
 						/>
 					</div>
@@ -41,6 +42,7 @@ const Index = ({ categories, canManageCategories, setSidebarOpen }) => {
 						<ChannelsTableMobile
 							categories={categories}
 							canManageCategories={canManageCategories}
+							showEnsemblesColumn={showEnsemblesColumn}
 							showDeleteCategory={deleteCategory}
 						/>
 					</div>

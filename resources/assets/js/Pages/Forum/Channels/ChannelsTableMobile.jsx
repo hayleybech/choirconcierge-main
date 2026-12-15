@@ -7,7 +7,7 @@ import Icon from '../../../components/Icon';
 import useRoute from '../../../hooks/useRoute';
 import ChannelName from '../ChannelName';
 
-const ChannelsTableMobile = ({ categories, canManageCategories, showDeleteCategory }) => {
+const ChannelsTableMobile = ({ categories, canManageCategories, showEnsemblesColumn, showDeleteCategory }) => {
 	const { route } = useRoute();
 	const bulkEdit = {
 		isActiveMobile: false,
@@ -40,13 +40,15 @@ const ChannelsTableMobile = ({ categories, canManageCategories, showDeleteCatego
 												<ChannelName name={category.title} colour={category.colour} />
 											)}
 										</p>
-										<p className="truncate text-xs text-gray-500">
-											{category.is_choir_wide
-												? 'Choir-wide'
-												: category.ensembles.length > 0
-												? category.ensembles.map(ensemble => ensemble.name).join(', ')
-												: 'No active ensembles'}
-										</p>
+										{showEnsemblesColumn && (
+											<p className="truncate text-xs text-gray-500">
+												{category.is_choir_wide
+													? 'All Ensembles'
+													: category.ensembles.length > 0
+													? category.ensembles.map(ensemble => ensemble.name).join(', ')
+													: 'No active ensembles'}
+											</p>
+										)}
 									</div>
 									{category.can_view_topics ? (
 										<Link

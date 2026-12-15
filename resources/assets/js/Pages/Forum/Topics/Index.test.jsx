@@ -48,8 +48,26 @@ vi.mock('../ForumPageLayout', () => ({
 		</div>
 	),
 }));
-vi.mock('./TopicList', () => ({ default: () => null }));
-vi.mock('./TopicListMobile', () => ({ default: () => null }));
+vi.mock('./TopicList', () => ({
+	default: ({ emptyTitle, emptyHref, emptyActionLabel }) => (
+		<div
+			data-testid="desktop-topic-list"
+			data-empty-title={emptyTitle}
+			data-empty-href={emptyHref ?? ''}
+			data-empty-action-label={emptyActionLabel ?? ''}
+		/>
+	),
+}));
+vi.mock('./TopicListMobile', () => ({
+	default: ({ emptyTitle, emptyHref, emptyActionLabel }) => (
+		<div
+			data-testid="mobile-topic-list"
+			data-empty-title={emptyTitle}
+			data-empty-href={emptyHref ?? ''}
+			data-empty-action-label={emptyActionLabel ?? ''}
+		/>
+	),
+}));
 
 describe('Forum topics index', () => {
 	test('shows channel overview and member details before the existing channel sidebar content', () => {
@@ -100,6 +118,30 @@ describe('Forum topics index', () => {
 		rerender(<Index category={null} topicCategories={[{ id: 2, title: 'Rehearsals' }]} canCreateTopic />);
 
 		expect(screen.getByRole('link', { name: 'Create a Thread' }).getAttribute('href')).toBe('/forum.topics.create');
+	});
+	test('provides empty-state actions for channels and thread lists when permitted', () => {
+		const { rerender } = render(<Index category={null} topicCategories={[]} topics={[]} canManageCategories />);
+
+		[screen.getByTestId('desktop-topic-list'), screen.getByTestId('mobile-topic-list')].forEach(topicList => {
+			expect(topicList.dataset.emptyTitle).toBe('No channels yet');
+			expect(topicList.dataset.emptyHref).toBe('/forum.categories.create');
+			expect(topicList.dataset.emptyActionLabel).toBe('Add channel');
+		});
+
+		rerender(<Index category={null} topicCategories={[]} topics={[]} canManageCategories={false} />);
+
+		expect(screen.getByTestId('desktop-topic-list').dataset.emptyHref).toBe('');
+		expect(screen.getByTestId('mobile-topic-list').dataset.emptyHref).toBe('');
+
+		rerender(
+			<Index category={null} topicCategories={[{ id: 2, title: 'Rehearsals' }]} topics={[]} canCreateTopic />
+		);
+		expect(screen.getByTestId('desktop-topic-list').dataset.emptyHref).toBe('/forum.topics.create');
+		expect(screen.getByTestId('desktop-topic-list').dataset.emptyActionLabel).toBe('Create a thread');
+
+		rerender(<Index category={{ id: 8, title: 'Announcements' }} topics={[]} canCreateTopic />);
+		expect(screen.getByTestId('desktop-topic-list').dataset.emptyHref).toBe('/forum.categories.topics.create/8');
+		expect(screen.getByTestId('desktop-topic-list').dataset.emptyActionLabel).toBe('Start a thread');
 	});
 
 	test('shows the latest pinned post before channels on latest and by-channel views only', () => {
@@ -198,13 +240,9 @@ describe('Forum topics index', () => {
 	});
 
 	test('offers channel managers a link to the channels page from the channels widget', () => {
-		const { rerender } = render(
-			<Index category={null} topicCategories={[]} topics={[]} canManageCategories />
-		);
+		const { rerender } = render(<Index category={null} topicCategories={[]} topics={[]} canManageCategories />);
 
-		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
-			'/forum.categories.index'
-		);
+		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/forum.categories.index');
 
 		rerender(<Index category={null} topicCategories={[]} topics={[]} canManageCategories={false} />);
 		expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();

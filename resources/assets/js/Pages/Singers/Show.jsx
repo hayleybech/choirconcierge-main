@@ -238,7 +238,7 @@ const Show = ({
 						content: (
 							<>
 								<div className="py-4 px-4 lg:px-8 bg-gray-50">
-									<SingerAttendanceSummary attendanceSummary={attendanceSummary} />
+									<SingerAttendanceSummary attendanceSummary={attendanceSummary} singer={singer} />
 								</div>
 								<hr className="border-gray-200" />
 								<div className="py-4 px-4 lg:px-8 bg-gray-50">

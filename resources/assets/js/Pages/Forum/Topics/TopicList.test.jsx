@@ -17,6 +17,19 @@ describe('Topic lists', () => {
 		vi.useRealTimers();
 	});
 
+	test('shows the create-thread action in an empty topic list', () => {
+		render(
+			<TopicList
+				topics={[]}
+				emptyHref="/forum.topics.create"
+				emptyActionLabel="Create a thread"
+				emptyActionIcon="plus"
+			/>
+		);
+
+		expect(screen.getByRole('link', { name: 'Create a thread' }).getAttribute('href')).toBe('/forum.topics.create');
+	});
+
 	test('shows the topic author avatar next to their name in the table layout', () => {
 		render(
 			<TopicList
@@ -92,7 +105,7 @@ describe('Topic lists', () => {
 						category_title: 'Music & Repertoire',
 						is_pinned: true,
 						is_unread: true,
-						replies_count: 1,
+						replies_count: '1',
 						latest_reply: {
 							author_name: 'Jamie Singer',
 							author_membership_id: 12,
@@ -160,6 +173,7 @@ describe('Topic lists', () => {
 		expect(channelLink.previousElementSibling.getAttribute('aria-hidden')).toBe('true');
 		expect(channelLink.previousElementSibling.querySelector('.fa-chevron-right')).toBeTruthy();
 		expect(screen.queryByText('>')).toBeNull();
+		expect(screen.getByText('1 reply')).toBeTruthy();
 	});
 
 	test('shows attached item details without linking to the item', () => {

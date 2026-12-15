@@ -12,6 +12,8 @@ vi.mock('react-select/async', () => ({
 			data-value={props.value?.value ?? ''}
 			data-default-value={props.defaultValue?.value ?? ''}
 			data-placeholder={props.placeholder ?? ''}
+			data-empty-options-message={props.noOptionsMessage?.({ inputValue: '' }) ?? ''}
+			data-typed-options-message={props.noOptionsMessage?.({ inputValue: 'Avery' }) ?? ''}
 			data-toolbar-menu-width={props.styles?.menu?.({}, {})?.width ?? ''}
 			data-toolbar-menu-min-width={props.styles?.menu?.({}, {})?.minWidth ?? ''}
 			data-toolbar-value-container-display={props.styles?.valueContainer?.({}, {})?.display ?? ''}
@@ -58,4 +60,12 @@ it('matches standard filter pill sizing, text, and indicators in toolbar mode', 
 	expect(select).toHaveAttribute('data-toolbar-has-dropdown-indicator', 'true');
 	expect(select).toHaveAttribute('data-toolbar-menu-width', 'max-content');
 	expect(select).toHaveAttribute('data-toolbar-menu-min-width', '320px');
+});
+
+it('forwards custom empty-options messages to the async select', () => {
+	const noOptionsMessage = ({ inputValue }) => (inputValue ? 'No options' : 'Start typing...');
+	render(<SingerSelect noOptionsMessage={noOptionsMessage} updateFn={vi.fn()} />);
+
+	expect(screen.getByTestId('async-select')).toHaveAttribute('data-empty-options-message', 'Start typing...');
+	expect(screen.getByTestId('async-select')).toHaveAttribute('data-typed-options-message', 'No options');
 });

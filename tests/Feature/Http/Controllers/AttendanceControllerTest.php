@@ -79,6 +79,17 @@ class AttendanceControllerTest extends TestCase
             );
     }
 
+    public function test_index_rejects_unallowed_filter(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $event = Event::factory()->create();
+
+        $this->get(the_tenant_route('events.attendances.index', [
+            'event' => $event,
+            'filter[unsupported]' => 'value',
+        ]))->assertStatus(400);
+    }
+
     public function test_index_can_sort_by_name(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));

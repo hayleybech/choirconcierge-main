@@ -23,14 +23,29 @@ vi.mock('../ForumPageLayout', () => ({
 		</div>
 	),
 }));
-vi.mock('./ChannelsTable', () => ({ default: () => <div data-testid="desktop-channels-table" /> }));
-vi.mock('./ChannelsTableMobile', () => ({ default: () => <div data-testid="mobile-channels-table" /> }));
+vi.mock('./ChannelsTable', () => ({
+	default: ({ showEnsemblesColumn }) => (
+		<div data-testid="desktop-channels-table" data-show-ensembles-column={String(showEnsemblesColumn)} />
+	),
+}));
+vi.mock('./ChannelsTableMobile', () => ({
+	default: ({ showEnsemblesColumn }) => (
+		<div data-testid="mobile-channels-table" data-show-ensembles-column={String(showEnsemblesColumn)} />
+	),
+}));
 
 test('renders desktop and mobile channel table layouts', () => {
-	render(<Index categories={[]} ensembles={[]} canManageCategories={false} />);
+	render(<Index categories={[]} ensembles={[]} canManageCategories={false} showEnsemblesColumn />);
 
 	expect(screen.getByTestId('desktop-channels-table')).toBeInTheDocument();
 	expect(screen.getByTestId('mobile-channels-table')).toBeInTheDocument();
+});
+
+test('passes the ensemble-column visibility to both layouts', () => {
+	render(<Index categories={[]} ensembles={[]} canManageCategories={false} showEnsemblesColumn={false} />);
+
+	expect(screen.getByTestId('desktop-channels-table')).toHaveAttribute('data-show-ensembles-column', 'false');
+	expect(screen.getByTestId('mobile-channels-table')).toHaveAttribute('data-show-ensembles-column', 'false');
 });
 
 test('allows channel managers to open the dedicated create page', () => {

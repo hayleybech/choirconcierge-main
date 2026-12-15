@@ -29,7 +29,7 @@ const TopicForm = ({
 		body: topic?.body ?? '',
 		attachable_type: topic?.attachable?.type ?? '',
 		attachable_id: topic?.attachable?.id ?? '',
-		selectedCategoryId: category?.id ?? topicCategories[0]?.id ?? '',
+		selectedCategoryId: category?.id ?? (topic ? topicCategories[0]?.id ?? '' : ''),
 	});
 
 	const submit = event => {
@@ -102,6 +102,8 @@ const TopicForm = ({
 								formatOptionLabel={option => <ChannelName name={option.label} colour={option.colour} />}
 								styles={reactSelectStyles}
 								isSearchable
+								isClearable
+								placeholder="Select a Channel..."
 								required
 							/>
 							{(errors.forum_category || errors.selectedCategoryId) && (

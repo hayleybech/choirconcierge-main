@@ -241,6 +241,7 @@ This section contains repository-specific information maintained alongside the g
 
 - When reading request values in a controller, use validated data rather than raw input.
 - Define all controller input validation in a dedicated `FormRequest`; do not call `$request->validate()` or `Validator::make()` in controllers.
+- For filterable or sortable index endpoints, define query filters and sorts with Spatie Query Builder's `allowedFilters()` and `allowedSorts()`; rely on the plugin to reject unsupported filter and sort names instead of parsing or validating those query parameters separately.
 - If resolving an N+1 issue would require a larger refactor, ask before proceeding.
 - Prefer Laravel collections over PHP array functions.
 

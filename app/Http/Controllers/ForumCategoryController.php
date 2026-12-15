@@ -49,6 +49,7 @@ class ForumCategoryController extends Controller
                 ->values(),
             'ensembles' => $canManageCategories ? Ensemble::query()->orderBy('name')->get(['id', 'name'])->values() : [],
             'canManageCategories' => $canManageCategories,
+            'showEnsemblesColumn' => Ensemble::query()->count() !== 1,
         ]);
     }
 

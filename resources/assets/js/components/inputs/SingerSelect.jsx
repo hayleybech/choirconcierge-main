@@ -7,7 +7,7 @@ import Icon from '../Icon';
 import useRoute from "../../hooks/useRoute";
 import reactSelectStyles from './reactSelectStyles';
  
-const SingerSelect = ({ defaultValue, value, updateFn, onOptionChange, multiple = false, ariaLabel, isClearable = false, prefixLabel, toolbarPill = false, className = 'mt-1' }) => {
+const SingerSelect = ({ defaultValue, value, updateFn, onOptionChange, multiple = false, ariaLabel, isClearable = false, prefixLabel, toolbarPill = false, className = 'mt-1', noOptionsMessage }) => {
     const { route } = useRoute();
 
     const load = (inputValue) => axios
@@ -36,6 +36,7 @@ const SingerSelect = ({ defaultValue, value, updateFn, onOptionChange, multiple 
                 {...(value !== undefined ? { value } : { defaultValue: defaultValue ?? null })}
                 isClearable={isClearable}
                 aria-label={ariaLabel}
+                noOptionsMessage={noOptionsMessage}
                 prefixLabel={prefixLabel}
                 menuPosition={toolbarPill ? 'fixed' : 'absolute'}
                 menuPortalTarget={toolbarPill && typeof document !== 'undefined' ? document.body : undefined}

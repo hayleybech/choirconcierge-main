@@ -8,22 +8,33 @@ vi.mock('@inertiajs/react', () => ({ useForm: vi.fn() }));
 vi.mock('react-select', async () => {
 	const React = await vi.importActual('react');
 	return {
-		default: ({ options = [], value, onChange, inputId, formatOptionLabel, isSearchable, styles, ...props }) =>
+		default: ({ options = [], value, onChange, inputId, isClearable, formatOptionLabel, isSearchable, styles, ...props }) =>
 			React.createElement(
-				'select',
-				{
-					...props,
-					id: inputId,
-					value: value?.value ?? '',
-					onChange: event =>
-						onChange(options.find(option => String(option.value) === event.target.value) ?? null),
-				},
-				[
-					React.createElement('option', { key: '', value: '' }, 'Select a channel'),
-					...options.map(option =>
-						React.createElement('option', { key: option.value, value: option.value }, option.label)
-					),
-				]
+				'div',
+				null,
+				React.createElement(
+					'select',
+					{
+						...props,
+						id: inputId,
+						value: value?.value ?? '',
+						onChange: event =>
+							onChange(options.find(option => String(option.value) === event.target.value) ?? null),
+					},
+					[
+						React.createElement('option', { key: '', value: '' }, 'Select a channel'),
+						...options.map(option =>
+							React.createElement('option', { key: option.value, value: option.value }, option.label)
+						),
+					]
+				),
+				isClearable &&
+					value &&
+					React.createElement(
+						'button',
+						{ type: 'button', 'aria-label': 'Clear channel', onClick: () => onChange(null) },
+						'Clear channel'
+					)
 			),
 	};
 });
@@ -85,7 +96,7 @@ describe('CompactTopicForm', () => {
 	test('posts a compact thread attached to the viewed item', () => {
 		const post = vi.fn();
 		useForm.mockImplementation(initialData => ({
-			data: initialData,
+			data: { ...initialData, selectedCategoryId: 8 },
 			setData: vi.fn(),
 			post,
 			processing: false,
@@ -112,12 +123,28 @@ describe('CompactTopicForm', () => {
 			body: '',
 			attachable_type: 'event',
 			attachable_id: 31,
-			selectedCategoryId: 8,
+			selectedCategoryId: '',
 		});
 
 		fireEvent.submit(screen.getByRole('button', { name: 'Post thread' }).closest('form'));
 
 		expect(post).toHaveBeenCalledWith('/forum.categories.topics.store/8');
+	});
+
+	test('allows a selected channel to be cleared', () => {
+		const setData = vi.fn();
+		useForm.mockImplementation(initialData => ({
+			data: { ...initialData, selectedCategoryId: 8 },
+			setData,
+			post: vi.fn(),
+			processing: false,
+			errors: {},
+		}));
+
+		render(<CompactTopicForm topicCategories={[{ id: 8, title: 'Announcements' }]} />);
+		fireEvent.click(screen.getByRole('button', { name: 'Clear channel' }));
+
+		expect(setData).toHaveBeenCalledWith('selectedCategoryId', '');
 	});
 
 	test('shows the fixed channel without a selector', () => {

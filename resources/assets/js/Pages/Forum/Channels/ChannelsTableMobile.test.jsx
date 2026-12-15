@@ -33,18 +33,25 @@ const channels = [
 	},
 ];
 
-test('shows channel availability and links managers to the edit page on mobile', async () => {
+test('shows channel ensemble scope and links managers to the edit page on mobile', async () => {
 	const user = userEvent.setup();
 	const deleteChannel = vi.fn();
 
-	render(<ChannelsTableMobile categories={channels} canManageCategories showDeleteCategory={deleteChannel} />);
+	render(
+		<ChannelsTableMobile
+			categories={channels}
+			canManageCategories
+			showEnsemblesColumn
+			showDeleteCategory={deleteChannel}
+		/>
+	);
 
 	const channelItem = screen.getByText('Announcements').closest('li');
 	expect(within(channelItem).getByRole('link', { name: 'Announcements' })).toHaveAttribute(
 		'href',
 		'/forum.categories.topics.index/4'
 	);
-	expect(within(channelItem).getByText('Choir-wide')).toBeInTheDocument();
+	expect(within(channelItem).getByText('All Ensembles')).toBeInTheDocument();
 	expect(within(channelItem).getByRole('link', { name: '2 threads' })).toHaveAttribute(
 		'href',
 		'/forum.categories.topics.index/4'
@@ -56,8 +63,8 @@ test('shows channel availability and links managers to the edit page on mobile',
 	expect(deleteChannel).toHaveBeenCalledWith(channels[0]);
 });
 
-test('hides inaccessible thread counts and shows ensemble availability', () => {
-	render(<ChannelsTableMobile categories={[channels[1]]} canManageCategories={false} />);
+test('hides inaccessible thread counts and shows ensemble scope', () => {
+	render(<ChannelsTableMobile categories={[channels[1]]} canManageCategories={false} showEnsemblesColumn />);
 
 	const channelItem = screen.getByText('Soprano rehearsal').closest('li');
 	expect(within(channelItem).getByText('Sopranos')).toBeInTheDocument();
@@ -65,6 +72,13 @@ test('hides inaccessible thread counts and shows ensemble availability', () => {
 	expect(within(channelItem).queryByRole('link')).not.toBeInTheDocument();
 	expect(within(channelItem).queryByRole('link')).not.toBeInTheDocument();
 	expect(within(channelItem).queryByRole('button')).not.toBeInTheDocument();
+});
+
+test('hides ensemble scope on mobile when the choir has one ensemble', () => {
+	render(<ChannelsTableMobile categories={channels} canManageCategories={false} showEnsemblesColumn={false} />);
+
+	expect(screen.queryByText('All Ensembles')).not.toBeInTheDocument();
+	expect(screen.queryByText('Sopranos')).not.toBeInTheDocument();
 });
 
 test('shows the empty state when no channels exist', () => {
