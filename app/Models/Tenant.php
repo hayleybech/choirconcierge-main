@@ -222,10 +222,16 @@ class Tenant extends BaseTenant
 
     public function setupDone(): Attribute
     {
-        return Attribute::get(fn() => Membership::query()
-            ->where('tenant_id', $this->id)
-            ->where('user_id', $this->created_by)
-            ->exists());
+        return Attribute::get(fn (mixed $value): bool => $value !== null
+            ? (bool) $value
+            : Membership::query()
+                ->withoutTenancy()
+                ->where('tenant_id', $this->id)
+                ->whereHas('roles', fn (Builder $query) => $query
+                    ->withoutTenancy()
+                    ->where('name', 'Admin')
+                    ->where('tenant_id', $this->id))
+                ->exists());
     }
 
     public function getActiveUserQuotaStatus(): array

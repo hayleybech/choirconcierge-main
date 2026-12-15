@@ -1,10 +1,11 @@
 import React from 'react';
 import TableMobile, { TableMobileHeader, TableMobileListItem } from '../../components/Table/TableMobile';
 import Icon from '../../components/Icon';
-import Button from '../../components/inputs/ButtonV2';
+import ActionMenuItem from '../../components/ActionMenu/ActionMenuItem';
+import { PageActionsMenu } from '../../components/PageTopBar';
 import { Link, usePage } from '@inertiajs/react';
 import useRoute from '../../hooks/useRoute';
- 
+
 const SongCategoryTableMobile = ({ categories, showEditCategory, showDeleteCategory }) => {
 	const { can } = usePage().props;
 	const { route } = useRoute();
@@ -33,20 +34,20 @@ const SongCategoryTableMobile = ({ categories, showEditCategory, showDeleteCateg
 									{category.songs_count} {category.songs_count === 1 ? 'song' : 'songs'}
 								</Link>
 							</div>
-							<div className="flex gap-2 justify-end">
+							<PageActionsMenu>
 								{can.create_song && (
-									<Button intent="secondary" weight="clear" size="sm" onClick={() => showEditCategory(category)}>
-										<Icon icon="edit" />
+									<ActionMenuItem onClick={() => showEditCategory(category)}>
+										<Icon icon="edit" mr />
 										Edit
-									</Button>
+									</ActionMenuItem>
 								)}
 								{can.create_song && (
- 								<Button intent="danger" weight="clear" size="sm" onClick={() => showDeleteCategory(category)}>
-										<Icon icon="trash" />
+									<ActionMenuItem onClick={() => showDeleteCategory(category)} intent="danger">
+										<Icon icon="trash" mr />
 										Delete
-									</Button>
+									</ActionMenuItem>
 								)}
-							</div>
+							</PageActionsMenu>
 						</div>
 					</TableMobileListItem>
 				))}

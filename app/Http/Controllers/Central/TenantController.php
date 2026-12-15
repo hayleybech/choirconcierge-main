@@ -6,6 +6,7 @@ use App\Features\ForumFeature;
 use App\Features\InboxFeature;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateTenantRequest;
+use App\Models\Membership;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TenantStats;
@@ -30,7 +31,7 @@ class TenantController extends Controller
         return Inertia::render('Central/Tenants/Index', [
             'tenants' => $pagination
                 ->getCollection()
-	            ->append(['billing_status']),
+	            ->append(['billing_status', 'setup_done']),
             'pagination' => $pagination,
             'tenantStats' => $tenantStats->get(),
         ]);
@@ -90,7 +91,7 @@ class TenantController extends Controller
     }
 
 	private function getTenants() {
-		return QueryBuilder::for(Tenant::class)
+		$tenants = QueryBuilder::for(Tenant::class)
 			->allowedFilters([
 				'id',
                 AllowedFilter::callback('billing_status', fn(Builder $query, $value) => match ($value) {
@@ -107,6 +108,23 @@ class TenantController extends Controller
 				'id',
 				'created_at',
 			])->with('domains')
-            ->paginate(50)->appends(request()->query());
+			->paginate(50)->appends(request()->query());
+
+		$tenantsWithAdminMembership = Membership::query()
+			->withoutTenancy()
+			->whereIn('tenant_id', $tenants->getCollection()->pluck('id'))
+			->whereHas('roles', fn (Builder $query) => $query
+				->withoutTenancy()
+				->where('name', 'Admin')
+				->whereColumn('roles.tenant_id', 'memberships.tenant_id'))
+			->pluck('tenant_id')
+			->flip();
+
+		$tenants->getCollection()->each(fn (Tenant $tenant) => $tenant->setAttribute(
+			'setup_done',
+			$tenantsWithAdminMembership->has($tenant->id),
+		));
+
+		return $tenants;
 	}
 }

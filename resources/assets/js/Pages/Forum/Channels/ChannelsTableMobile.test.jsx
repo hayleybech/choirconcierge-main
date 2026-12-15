@@ -4,9 +4,17 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import ChannelsTableMobile from './ChannelsTableMobile';
 
-vi.mock('@inertiajs/react', () => ({
-	Link: ({ href, children }) => <a href={href}>{children}</a>,
-}));
+vi.mock('@inertiajs/react', async () => {
+	const React = await import('react');
+
+	return {
+		Link: React.forwardRef(({ href, children }, ref) => (
+			<a href={href} ref={ref}>
+				{children}
+			</a>
+		)),
+	};
+});
 
 vi.mock('../../../hooks/useRoute', () => ({
 	default: () => ({
@@ -50,8 +58,13 @@ test('shows channel availability and links managers to the edit page on mobile',
 		'/forum.categories.topics.index/4'
 	);
 
-	expect(within(channelItem).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/forum.categories.edit/4');
-	await user.click(within(channelItem).getByRole('button', { name: 'Delete' }));
+	await user.click(within(channelItem).getByRole('button', { name: 'Open actions' }));
+	expect(
+		within(channelItem)
+			.getByText('Edit')
+			.closest('a')
+	).toHaveAttribute('href', '/forum.categories.edit/4');
+	await user.click(within(channelItem).getByText('Delete'));
 
 	expect(deleteChannel).toHaveBeenCalledWith(channels[0]);
 });
@@ -62,7 +75,6 @@ test('hides inaccessible thread counts and shows ensemble availability', () => {
 	const channelItem = screen.getByText('Soprano rehearsal').closest('li');
 	expect(within(channelItem).getByText('Sopranos')).toBeInTheDocument();
 	expect(within(channelItem).getByLabelText('Restricted')).toBeInTheDocument();
-	expect(within(channelItem).queryByRole('link')).not.toBeInTheDocument();
 	expect(within(channelItem).queryByRole('link')).not.toBeInTheDocument();
 	expect(within(channelItem).queryByRole('button')).not.toBeInTheDocument();
 });
