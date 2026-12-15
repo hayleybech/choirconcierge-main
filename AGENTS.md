@@ -14,6 +14,8 @@ Before relying on a package's API, confirm its installed version:
 ## Skills Activation
 
 This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain—don't wait until you're stuck.
+When a user introduces a durable rule (especially with wording like “ok new rule”), activate the `new-rule` skill to record it and repair any directly related code breach in the same task.
+When creating or changing feature flags, activate the `feature-flags` skill..
 
 ## Conventions
 
