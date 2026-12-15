@@ -80,7 +80,7 @@ const ChannelSidebar = ({ category, section }) => {
 								</span>
 							)}
 							<div className="min-w-0 flex-1">
-								<div className="flex flex-wrap items-center gap-1">
+								<div className="flex flex-wrap items-center gap-2">
 									<MemberLink membershipId={member.id} className="truncate text-sm font-medium">
 										{member.name}
 									</MemberLink>
@@ -91,7 +91,7 @@ const ChannelSidebar = ({ category, section }) => {
 									)}
 								</div>
 								{((member.voice_parts?.length ?? 0) > 0 || (member.roles?.length ?? 0) > 0) && (
-									<div className="mt-1 flex flex-wrap items-center gap-1">
+									<div className="mt-1 flex flex-wrap items-center gap-1.5">
 										{member.voice_parts?.map(voicePart => (
 											<VoicePartTag
 												key={voicePart.id ?? voicePart.title}
