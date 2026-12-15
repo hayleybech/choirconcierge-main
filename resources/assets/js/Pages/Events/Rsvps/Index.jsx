@@ -129,7 +129,7 @@ const Index = ({
 					theme="dark"
 					weight="clear"
 					size="sm"
-					className="flex items-center !gap-x-0 font-medium focus:outline-none "
+					className="flex items-center !gap-x-0 font-medium focus:outline-none"
 				>
 					More
 					<Icon icon="chevron-up" className="ml-1 text-[10px]" />

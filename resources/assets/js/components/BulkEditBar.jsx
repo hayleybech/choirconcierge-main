@@ -28,7 +28,7 @@ const BulkEditBar = ({ bulkEdit, actions }) => {
 						bulkEdit.clearSelections();
 						bulkEdit.setIsForcedMobile(false);
 					}}
-					className="gap-1 hover:bg-gray-600 hover:!text-gray-100"
+					className="gap-1"
 				>
 					<Icon icon="times" />
 					{bulkEdit.selectedIds.length}&nbsp;{plural(bulkEdit.noun, bulkEdit.selectedIds.length)}
@@ -44,7 +44,7 @@ const BulkEditBar = ({ bulkEdit, actions }) => {
 								size="sm"
 								onClick={() => bulkEdit.setShowEditModal(true)}
 								disabled={bulkEdit.selectedIds.length === 0}
-								className="gap-1 hover:bg-gray-600 hover:!text-gray-100"
+								className="gap-1"
 							>
 								<Icon icon="pencil" />
 								Edit
@@ -58,7 +58,7 @@ const BulkEditBar = ({ bulkEdit, actions }) => {
 								size="sm"
 								onClick={() => bulkEdit.setShowDeleteModal(true)}
 								disabled={bulkEdit.selectedIds.length === 0}
-								className="gap-1 hover:bg-gray-600 hover:!text-gray-100"
+								className="gap-1"
 							>
 								<Icon icon="trash" />
 								<span className="text-gray-100">Delete</span>

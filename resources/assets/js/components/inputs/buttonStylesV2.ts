@@ -58,13 +58,13 @@ const buttonStylesV2 = cva(
 				intent: 'secondary',
 				weight: 'outline',
 				theme: 'light',
-				class: 'bg-white border-gray-200 text-gray-600 hover:bg-gray-100 [&>i]:text-gray-500',
+				class: 'bg-white border-gray-200 text-gray-600 hover:bg-gray-800/5 [&>i]:text-gray-500',
 			},
 			{
 				intent: 'secondary',
 				weight: 'clear',
 				theme: 'light',
-				class: 'text-gray-600 hover:text-gray-600 hover:bg-gray-100 [&>i]:text-gray-500',
+				class: 'text-gray-600 hover:text-gray-600 hover:bg-gray-800/10 [&>i]:text-gray-500',
 			},
 			{
 				intent: 'selected',
@@ -151,7 +151,7 @@ const buttonStylesV2 = cva(
 				intent: 'secondary',
 				weight: 'clear',
 				theme: 'dark',
-				class: 'text-gray-100 hover:text-gray-200 hover:bg-gray-600',
+				class: 'text-gray-100 hover:text-gray-200 hover:bg-white/20',
 			},
 			{
 				intent: 'secondary',
@@ -163,7 +163,7 @@ const buttonStylesV2 = cva(
 				intent: 'secondary',
 				weight: 'outline',
 				theme: 'dark',
-				class: 'bg-gray-800 border-gray-300 text-gray-100 hover:bg-gray-700',
+				class: 'bg-gray-800 border-gray-300 text-gray-100 hover:bg-white/20',
 			},
 			{
 				intent: 'selected',
