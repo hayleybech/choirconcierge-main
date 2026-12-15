@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useForm } from '@inertiajs/react';
-import axios from 'axios';
 import Badge from '../../components/Badge';
+import TargetingPreview from '../../components/TargetingPreview';
 import VoicePartTag from '../../components/VoicePartTag';
 import Button from '../../components/inputs/ButtonV2';
 import ButtonLink from '../../components/inputs/ButtonLinkV2';
@@ -38,43 +38,7 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 		member_voice_part_ids: category?.member_voice_parts?.map(voicePart => voicePart.id) ?? [],
 		moderator_ids: category?.moderators?.map(moderator => moderator.id) ?? [],
 	});
-	const [previewMembers, setPreviewMembers] = useState([]);
-	const [previewLoading, setPreviewLoading] = useState(true);
-	const [previewError, setPreviewError] = useState(null);
 	const previewRoute = route('forum.categories.member-preview');
-
-	useEffect(() => {
-		let isCurrentRequest = true;
-		setPreviewLoading(true);
-		setPreviewError(null);
-
-		axios
-			.post(previewRoute, {
-				member_singer_ids: data.member_singer_ids,
-				member_role_ids: data.member_role_ids,
-				member_voice_part_ids: data.member_voice_part_ids,
-				ensemble_ids: data.ensemble_ids,
-			})
-			.then(response => {
-				if (isCurrentRequest) {
-					setPreviewMembers(response.data);
-				}
-			})
-			.catch(() => {
-				if (isCurrentRequest) {
-					setPreviewError('Unable to load the member preview.');
-				}
-			})
-			.finally(() => {
-				if (isCurrentRequest) {
-					setPreviewLoading(false);
-				}
-			});
-
-		return () => {
-			isCurrentRequest = false;
-		};
-	}, [previewRoute, data.member_singer_ids, data.member_role_ids, data.member_voice_part_ids, data.ensemble_ids]);
 
 	const submit = event => {
 		event.preventDefault();
@@ -100,7 +64,7 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 		<FormWrapper>
 			<Form onSubmit={submit} noValidate>
 				<nav
-					className="mb-6 hidden w-full border-b border-gray-200 md:flex"
+					className="mb-6 flex w-full border-b border-gray-200"
 					aria-label="Channel form tabs"
 					role="tablist"
 				>
@@ -127,7 +91,7 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 					role="tabpanel"
 					id="channel-form-panel-about"
 					aria-labelledby="channel-form-tab-about"
-					className={activeTab === 'about' ? '' : 'md:hidden'}
+					className={activeTab === 'about' ? '' : 'hidden'}
 				>
 					<FormSection title="About" description="Set a name and description for this channel.">
 						<div className="sm:col-span-6">
@@ -165,7 +129,7 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 					role="tabpanel"
 					id="channel-form-panel-members"
 					aria-labelledby="channel-form-tab-members"
-					className={activeTab === 'members' ? '' : 'md:hidden'}
+					className={activeTab === 'members' ? '' : 'hidden'}
 				>
 					{ensembles.length > 1 && (
 						<fieldset className="bg-purple-100 border border-purple-700 p-4 rounded sm:col-span-6">
@@ -206,8 +170,8 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 						</div>
 					</FormSection>
 					<div className="pt-4 sm:pt-8">
-						<div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-6 sm:gap-y-6">
-							<div className="space-y-4 sm:col-span-6 lg:col-span-3">
+						<div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-6 sm:gap-y-6 lg:grid-cols-7">
+							<div className="space-y-4 sm:col-span-6 lg:col-span-4">
 								<div>
 									<h3 className="text-lg font-medium leading-6 text-gray-900">Member Targeting</h3>
 									<p className="mt-1 text-sm text-gray-500">
@@ -255,7 +219,7 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 										value={data.member_voice_part_ids}
 										updateFn={value => setData('member_voice_part_ids', value)}
 										renderOption={voicePart => (
-											<VoicePartTag title={voicePart.name} colour={voicePart.colour} compact />
+											<VoicePartTag title={voicePart.name} colour={voicePart.colour} />
 										)}
 									/>
 									{(errors.member_voice_part_ids || errors['member_voice_part_ids.0']) && (
@@ -265,73 +229,18 @@ const CategoryForm = ({ category, ensembles, roles = [], voiceParts = [] }) => {
 									)}
 								</fieldset>
 							</div>
-							<div className="space-y-4 sm:col-span-6 lg:col-span-3" aria-live="polite">
-								<div>
-									<h3 className="text-lg font-medium leading-6 text-gray-900">Targeting Preview</h3>
-									<p className="mt-1 text-sm text-gray-500">
-										Active members matching the current member targets and ensemble filter.
-									</p>
-								</div>
-								{previewError ? (
-									<Error>{previewError}</Error>
-								) : (
-									<>
-										<p>
-											{previewLoading
-												? 'Updating member preview…'
-												: `${previewMembers.length} active ${
-														previewMembers.length === 1 ? 'member' : 'members'
-												  } match.`}
-										</p>
-										<ul className="mt-3 max-h-[31rem] overflow-y-auto divide-y divide-gray-200 rounded-md border border-gray-200 sm:max-h-[18rem] sm:grid sm:grid-cols-2 sm:gap-1 sm:divide-y-0 sm:rounded-none sm:border-0 lg:grid-cols-1 xl:grid-cols-2">
-											{previewMembers.map(member => (
-												<li
-													key={member.id}
-													className="flex min-w-0 items-center gap-2 p-2 sm:rounded-md sm:border sm:border-gray-200 sm:bg-white sm:p-2"
-												>
-													{member.avatar_url ? (
-														<img
-															src={member.avatar_url}
-															alt={member.name}
-															className="size-8 shrink-0 rounded-full object-cover"
-														/>
-													) : (
-														<span
-															aria-hidden="true"
-															className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-sm font-medium text-gray-600"
-														>
-															{member.name.charAt(0).toUpperCase()}
-														</span>
-													)}
-													<div className="min-w-0 flex-1">
-														<p className="truncate text-xs font-medium text-gray-900">
-															{member.name}
-														</p>
-														<div className="mt-1 flex flex-wrap items-center gap-1">
-															{member.voice_parts?.map(voicePart => (
-																<VoicePartTag
-																	key={voicePart.id ?? voicePart.title}
-																	title={voicePart.title}
-																	colour={voicePart.colour}
-																	compact
-																/>
-															))}
-															{member.roles?.map(role => (
-																<Badge key={role.id} compact>
-																	{role.name}
-																</Badge>
-															))}
-														</div>
-													</div>
-												</li>
-											))}
-										</ul>
-										{!previewLoading && previewMembers.length === 0 && (
-											<p>No members match these selections.</p>
-										)}
-									</>
-								)}
-							</div>
+							<TargetingPreview
+								className="space-y-4 sm:col-span-6 lg:col-span-3"
+								previewUrl={previewRoute}
+								requestData={{
+									member_singer_ids: data.member_singer_ids,
+									member_role_ids: data.member_role_ids,
+									member_voice_part_ids: data.member_voice_part_ids,
+									ensemble_ids: data.ensemble_ids,
+								}}
+								description="Active members matching the current member targets and ensemble filter."
+								activeMembersOnly
+							/>
 						</div>
 					</div>
 				</div>

@@ -39,6 +39,7 @@ use App\Http\Controllers\LearningStatusController;
 use App\Http\Controllers\MailboxController;
 use App\Http\Controllers\MailLogController;
 use App\Http\Controllers\MailLogOpenController;
+use App\Http\Controllers\MemberTargetingPreviewController;
 use App\Http\Controllers\MoveActivityController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\RecurringEventController;
@@ -276,6 +277,8 @@ Route::middleware([
             Route::prefix('groups')->name('groups.')->group(function () {
                 Route::post('bulk-destroy', [UserGroupController::class, 'bulkDestroy'])->name('bulk-destroy');
             });
+            Route::post('member-targeting/preview', MemberTargetingPreviewController::class)
+                ->name('member-targeting.preview');
             Route::get('/communications/create', [BroadcastController::class, 'create'])->name('communications.create');
             Route::post('/communications', [BroadcastController::class, 'store'])->name('communications.store');
             Route::resource('inbox', MailLogController::class)

@@ -24,7 +24,7 @@ const CheckboxWithLabel = ({
         )}
     >
         <Tooltip content={tooltip} className="w-full" asChild>
-            <div className="flex w-full items-start gap-3" tabIndex={disabled && tooltip ? 0 : undefined}>
+            <div className="flex w-full items-start gap-2" tabIndex={disabled && tooltip ? 0 : undefined}>
                 <div className="flex items-center h-5">
                     <CheckboxInput
                         id={id}
