@@ -78,7 +78,7 @@ class EventController extends Controller
             $event->ensembles()->sync($validated['ensembles'] ?? []);
         }
 
-        if (!$request->has('send_notification') || $request->boolean('send_notification')) {
+        if ($validated['send_notification'] ?? true) {
             $notification = new EventCreated($event);
             $recipients = Membership::active()->with('user')->get()->pluck('user');
             Notification::send($recipients, $notification);

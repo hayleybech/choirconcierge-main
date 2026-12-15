@@ -14,8 +14,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -26,7 +24,7 @@ class AttendanceController extends Controller
 {
     use HasSingerSorts;
 
-    public function index(Event $event, Request $request): Response
+    public function index(Event $event): Response
     {
         $this->authorize('viewAny', Attendance::class);
 
@@ -67,27 +65,7 @@ class AttendanceController extends Controller
                 ->orderBy('attendance_updated', $direction);
         });
 
-        $filterInput = $request->validate([
-            'filter' => ['sometimes', 'array'],
-        ])['filter'] ?? [];
-        $statusFilters = collect($filterInput['status.id'] ?? [])
-            ->filter(fn ($status) => filled($status))
-            ->values()
-            ->all();
-        $validatedStatusFilters = Validator::make(
-            ['status_filters' => $statusFilters],
-            [
-                'status_filters' => ['array'],
-                'status_filters.*' => ['string', Rule::in(collect(SingerStatus::cases())->pluck('value')->all())],
-            ],
-        )->validate()['status_filters'];
-
         $query = Membership::query()
-            ->when(
-                $validatedStatusFilters !== [],
-                fn (Builder $query) => $query->forEvent($event),
-                fn (Builder $query) => $query->consideredForEvent($event),
-            )
             ->with([
                 'user',
                 'enrolments.voice_part',
@@ -127,11 +105,21 @@ class AttendanceController extends Controller
                     $responses = (array) $value;
                     $query->whereHas('attendances', fn($query) => $query->where('event_id', $event->id)->whereIn('response', $responses));
                 }),
-                AllowedFilter::callback('status.id', function (Builder $query, $value) {
-                    $query->whereHas('status', fn($q) => $q
-                        ->whereIn('status', (array) $value)
+                AllowedFilter::callback('status.id', function (Builder $query, mixed $value) use ($event): void {
+                    $statusFilters = collect((array) $value)
+                        ->flatten()
+                        ->filter(fn (mixed $status): bool => is_string($status) && filled($status));
+
+                    $query->when(
+                        $statusFilters->isNotEmpty(),
+                        fn (Builder $query) => $query
+                            ->forEvent($event)
+                            ->whereHas('status', fn (Builder $query) => $query
+                                ->whereIn('status', $statusFilters->all())
+                            ),
+                        fn (Builder $query) => $query->consideredForEvent($event),
                     );
-                }),
+                })->default(null),
             ])
             ->allowedSorts([
                 ...$this->singerSorts(),

@@ -84,7 +84,7 @@ class SongController extends Controller
 
         if (
             $song->status->title !== 'Pending'
-            && (!$request->has('send_notification') || $request->boolean('send_notification'))
+            && ($request->validated('send_notification') ?? true)
         ) {
             $notification = new SongUploaded($song);
             $recipients = Membership::active()->with('user')->get()->pluck('user');
