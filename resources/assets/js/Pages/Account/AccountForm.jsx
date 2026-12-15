@@ -21,15 +21,32 @@ import Select from '../../components/inputs/Select';
 import classNames from '../../classNames';
 import DateTag from '../../components/DateTag';
 import NotificationSettings from './NotificationSettings';
+import LabsSettings from './LabsSettings';
  
 const regionFirstDayOfWeek = country => (['CA', 'IN', 'JP', 'US'].includes(country) ? 0 : 1);
 
 const AccountForm = ({ postUrl, cancelUrl, twoFactorUrl, twoFactorEnabled, recoveryCodes }) => {
-	const { user, tenant, email_preferences, can_receive_attendance_reports, can, inbox_preference } = usePage().props;
+	const {
+		user,
+		tenant,
+		email_preferences,
+		can_receive_attendance_reports,
+		can,
+		inbox_preference,
+		labs = [],
+		has_active_labs,
+	} = usePage().props;
 	const [activeTab, setActiveTab] = useState(() => {
 		const tab = new URLSearchParams(window.location.search).get('tab');
 
-		return ['profile', 'security', 'language', 'notifications', ...(can?.manage_inbox_preview ? ['inbox'] : [])].includes(tab)
+		return [
+			'profile',
+			'security',
+			'language',
+			'notifications',
+			...(has_active_labs ? ['labs'] : []),
+			...(can?.manage_inbox_preview ? ['inbox'] : []),
+		].includes(tab)
 			? tab
 			: 'profile';
 	});
@@ -158,6 +175,7 @@ const AccountForm = ({ postUrl, cancelUrl, twoFactorUrl, twoFactorEnabled, recov
 					['security', 'Security'],
 					['language', 'Language & Region'],
 					['notifications', 'Notifications'],
+					...(has_active_labs ? [['labs', 'Labs']] : []),
 					...(can?.manage_inbox_preview ? [['inbox', 'Inbox Preview']] : []),
 				].map(([tab, label]) => (
 					<button
@@ -216,6 +234,8 @@ const AccountForm = ({ postUrl, cancelUrl, twoFactorUrl, twoFactorEnabled, recov
 						</Button>
 					</FormFooter>
 				</>
+			) : activeTab === 'labs' && has_active_labs ? (
+				<LabsSettings labs={labs} accountRoute={accountRoute} />
 			) : (
 				<Form onSubmit={submit}>
 				{activeTab === 'profile' && (

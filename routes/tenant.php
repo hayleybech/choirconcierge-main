@@ -148,6 +148,8 @@ Route::middleware([
             // Account Settings
             Route::singleton('account', AccountController::class)->only(['edit', 'update']);
             Route::name('account.')->prefix('account')->group(function () {
+                Route::put('/labs/pitch-charge', [App\Http\Controllers\PitchChargePreferenceController::class, 'update'])
+                    ->name('labs.pitch-charge.update');
                 Route::put('/inbox-preference', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
                     ->middleware(EnsureUserIsSuperAdmin::class)
                     ->name('inbox-preference.update');

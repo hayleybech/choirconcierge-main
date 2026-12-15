@@ -16,3 +16,4 @@ license: MIT
 - Use Laravel Pennant for feature flags.
 - Keep feature-flag definitions and values out of environment files and frontend environment variables.
 - Follow the installed Pennant version and existing application patterns when defining flags, resolving their scopes, and sharing their state with the frontend.
+- When the user says “add it to labs,” add a user-facing opt-in control and description to the Account Settings Labs tab, with visibility based on the user's access to active labs.

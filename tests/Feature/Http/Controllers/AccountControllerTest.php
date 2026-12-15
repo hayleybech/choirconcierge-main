@@ -1,4 +1,5 @@
 <?php
+use App\Features\PitchChargeFeature;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +28,16 @@ test('edit@ renders the template', function() {
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Account/Edit')
             ->has('user'));
+});
+
+it('allows tenant members to update their own pitch charge lab preference', function () {
+    $user = User::factory()->has(Membership::factory())->create();
+
+    $this->actingAs($user)
+        ->put(the_tenant_route('account.labs.pitch-charge.update'), ['enabled' => true])
+        ->assertRedirect(the_tenant_route('account.edit', ['tab' => 'labs']));
+
+    expect(PitchChargeFeature::enabled($user))->toBeTrue();
 });
 
 it('provides two-factor settings to the account page', function () {

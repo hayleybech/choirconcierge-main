@@ -3,6 +3,7 @@
 use App\Http\Controllers\Central;
 use App\Http\Controllers\EmailPreferenceController;
 use App\Http\Controllers\LocalVisualRegressionGalleryController;
+use App\Http\Controllers\PitchChargePreferenceController;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use App\Http\Middleware\SampleByAuthentication;
 
@@ -61,6 +62,8 @@ Route::prefix('/app')->group(function () {
 
         // Two-Factor Authentication
         Route::name('account.')->prefix('account')->group(function () {
+            Route::put('/labs/pitch-charge', [PitchChargePreferenceController::class, 'update'])
+                ->name('labs.pitch-charge.update');
             Route::put('/inbox-preference', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
                 ->middleware(EnsureUserIsSuperAdmin::class)
                 ->name('inbox-preference.update');

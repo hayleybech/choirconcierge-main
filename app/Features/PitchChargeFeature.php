@@ -18,4 +18,14 @@ class PitchChargeFeature
     {
         return $user !== null && Feature::for($user)->active(self::FEATURE);
     }
+
+    public static function availableTo(User $user): bool
+    {
+        return true;
+    }
+
+    public static function setEnabled(User $user, bool $enabled): void
+    {
+        Feature::for($user)->activate(self::FEATURE, $enabled);
+    }
 }
