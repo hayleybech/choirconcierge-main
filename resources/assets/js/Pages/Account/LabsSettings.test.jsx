@@ -30,3 +30,27 @@ it('updates the signed-in user’s pitch charge preference', () => {
 		expect.objectContaining({ preserveScroll: true }),
 	);
 });
+
+it('turns on the super-admin inbox preview override from labs', () => {
+	render(
+		<LabsSettings
+			accountRoute="central.account"
+			labs={[
+				{
+					key: 'inbox-preview',
+					name: 'Inbox Preview',
+					description: 'When on, force Inbox Preview on for your account across all tenants. When off, each tenant’s setting applies.',
+					enabled: false,
+				},
+			]}
+		/>,
+	);
+
+	fireEvent.click(screen.getByRole('switch', { name: 'Inbox Preview' }));
+
+	expect(router.put).toHaveBeenCalledWith(
+		'central.account.labs.inbox-preview.update',
+		{ enabled: true },
+		expect.objectContaining({ preserveScroll: true }),
+	);
+});

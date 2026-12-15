@@ -43,63 +43,67 @@ it('starts tenant inbox rollout disabled and restricts changes to super admins',
     expect(Feature::for($tenant)->active('inbox'))->toBeTrue();
 });
 
-it('allows super admins to set a personal inbox override without changing tenant rollout', function (string $preference, bool $expected) {
-    $tenant = Tenant::factory()->create(['timezone' => 'Australia/Perth']);
+it('shows inbox preview in labs only to super admins and toggles the personal override', function () {
+    $tenantWithInbox = Tenant::factory()->create(['timezone' => 'Australia/Perth']);
+    $tenantWithoutInbox = Tenant::factory()->create(['timezone' => 'Australia/Perth']);
     $superAdmin = User::firstWhere('email', 'hayleybech@gmail.com')
         ?? User::factory()->create(['email' => 'hayleybech@gmail.com']);
-    Feature::for($tenant)->activate('inbox');
+    Feature::for($tenantWithInbox)->activate('inbox');
+    Feature::for($superAdmin)->deactivate(InboxFeature::SUPER_ADMIN_OVERRIDE_FEATURE);
+
+    expect(InboxFeature::personalOverride($superAdmin))->toBeNull()
+        ->and(InboxFeature::isEnabledFor($tenantWithInbox, $superAdmin))->toBeTrue()
+        ->and(InboxFeature::isEnabledFor($tenantWithoutInbox, $superAdmin))->toBeFalse();
 
     $this->actingAs($superAdmin)
-        ->put(route('central.account.inbox-preference.update'), ['preference' => $preference])
-        ->assertRedirect(route('central.account.edit', ['tab' => 'inbox']));
-
-    expect(Feature::for($superAdmin)->value('inbox-super-admin-override'))->toBe($expected)
-        ->and(Feature::for($tenant)->active('inbox'))->toBeTrue()
-        ->and(InboxFeature::isEnabledFor($tenant, $superAdmin))->toBe($expected);
-
-    $this->get(route('central.account.edit'))
+        ->get(route('central.account.edit'))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('inbox_preference', $expected)
-            ->where('can.manage_inbox_preview', true));
-})->with([
-    'opt in' => ['enabled', true],
-    'opt out' => ['disabled', false],
-]);
+            ->has('labs', 2)
+            ->where('labs.1.key', 'inbox-preview')
+            ->where('labs.1.enabled', false));
 
-it('clears the super admin override when set to inherit', function () {
-    $tenant = Tenant::factory()->create(['timezone' => 'Australia/Perth']);
-    $superAdmin = User::firstWhere('email', 'hayleybech@gmail.com')
-        ?? User::factory()->create(['email' => 'hayleybech@gmail.com']);
-    Feature::for($tenant)->activate('inbox');
-    Feature::for($superAdmin)->deactivate('inbox-super-admin-override');
+    $this->put(route('central.account.labs.inbox-preview.update'), ['enabled' => true])
+        ->assertRedirect(route('central.account.edit', ['tab' => 'labs']));
 
-    $this->actingAs($superAdmin)
-        ->put(route('central.account.inbox-preference.update'), ['preference' => 'inherit'])
-        ->assertRedirect(route('central.account.edit', ['tab' => 'inbox']));
+    expect(InboxFeature::personalOverride($superAdmin))->toBeTrue()
+        ->and(InboxFeature::isEnabledFor($tenantWithInbox, $superAdmin))->toBeTrue()
+        ->and(InboxFeature::isEnabledFor($tenantWithoutInbox, $superAdmin))->toBeTrue();
 
-    expect(Feature::for($superAdmin)->value('inbox-super-admin-override'))->toBeNull()
-        ->and(Feature::for($tenant)->active('inbox'))->toBeTrue()
-        ->and(InboxFeature::isEnabledFor($tenant, $superAdmin))->toBeTrue();
+    $this->put(route('central.account.labs.inbox-preview.update'), ['enabled' => false])
+        ->assertRedirect(route('central.account.edit', ['tab' => 'labs']));
+
+    expect(InboxFeature::personalOverride($superAdmin))->toBeNull()
+        ->and(InboxFeature::isEnabledFor($tenantWithInbox, $superAdmin))->toBeTrue()
+        ->and(InboxFeature::isEnabledFor($tenantWithoutInbox, $superAdmin))->toBeFalse();
 });
 
 it('does not allow non-super admins to change the personal override', function () {
-    $this->actingAs(User::factory()->create())
-        ->put(route('central.account.inbox-preference.update'), ['preference' => 'enabled'])
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('central.account.edit'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('labs', 1)
+            ->where('labs.0.key', 'pitch-charge'));
+
+    $this->put(route('central.account.labs.inbox-preview.update'), ['enabled' => true])
         ->assertRedirect('/');
+
+    expect(InboxFeature::personalOverride($user))->toBeNull();
 });
 
 it('requires authentication to change the personal override', function () {
-    $this->put(route('central.account.inbox-preference.update'), ['preference' => 'enabled'])
+    $this->put(route('central.account.labs.inbox-preview.update'), ['enabled' => true])
         ->assertRedirect(route('login'));
 });
 
-it('rejects invalid personal preferences without saving an override', function () {
+it('rejects invalid inbox preview lab settings without saving an override', function () {
     $superAdmin = User::firstWhere('email', 'hayleybech@gmail.com')
         ?? User::factory()->create(['email' => 'hayleybech@gmail.com']);
 
     $this->actingAs($superAdmin)
-        ->put(route('central.account.inbox-preference.update'), ['preference' => 'sometimes'])
-        ->assertSessionHasErrors('preference');
+        ->put(route('central.account.labs.inbox-preview.update'), ['enabled' => 'sometimes'])
+        ->assertSessionHasErrors('enabled');
 
     expect(InboxFeature::personalOverride($superAdmin))->toBeNull();
 });

@@ -64,9 +64,9 @@ Route::prefix('/app')->group(function () {
         Route::name('account.')->prefix('account')->group(function () {
             Route::put('/labs/pitch-charge', [PitchChargePreferenceController::class, 'update'])
                 ->name('labs.pitch-charge.update');
-            Route::put('/inbox-preference', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
+            Route::put('/labs/inbox-preview', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
                 ->middleware(EnsureUserIsSuperAdmin::class)
-                ->name('inbox-preference.update');
+                ->name('labs.inbox-preview.update');
             Route::put('/notifications', [EmailPreferenceController::class, 'update'])->name('notifications.update');
             Route::post('/two-factor/regenerate', [App\Http\Controllers\TwoFactorController::class, 'regenerate'])->name('two-factor.regenerate');
             Route::singleton('two-factor', App\Http\Controllers\TwoFactorController::class)->creatable()->only(['show', 'store', 'destroy']);

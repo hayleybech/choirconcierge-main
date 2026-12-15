@@ -21,6 +21,14 @@ class Labs
                     'enabled' => PitchChargeFeature::enabled($user),
                 ]
                 : null,
+            $user->isSuperAdmin
+                ? [
+                    'key' => 'inbox-preview',
+                    'name' => 'Inbox Preview',
+                    'description' => 'When on, force Inbox Preview on for your account across all tenants. When off, each tenant’s setting applies.',
+                    'enabled' => InboxFeature::personalOverride($user) === true,
+                ]
+                : null,
         ])->filter()->values();
     }
 

@@ -35,7 +35,7 @@ class InboxFeature
     {
         $value = Feature::for($user)->value(self::SUPER_ADMIN_OVERRIDE_FEATURE);
 
-        return is_bool($value) ? $value : null;
+        return $value === true ? true : null;
     }
 
     public static function setTenantEnabled(Tenant $tenant, bool $enabled): void
