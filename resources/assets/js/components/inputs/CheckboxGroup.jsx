@@ -3,8 +3,12 @@ import CheckboxWithLabel from './CheckboxWithLabel';
 import classNames from '../../classNames';
 import CheckboxInput from './CheckboxInput';
 
-const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOption }) => (
-	<div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 md:gap-x-6 md:gap-y-4 lg:grid-cols-3">
+const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOption, vertical = false }) => (
+	<div
+		className={`mt-4 grid gap-y-2 md:gap-y-4 ${
+			vertical ? 'grid-cols-1' : 'grid-cols-2 gap-x-4 md:gap-x-6 lg:grid-cols-3'
+		}`}
+	>
 		{options.map((option, key) => {
 			const isChanged =
 				defaultValue !== undefined && (value ?? []).includes(option.id) !== defaultValue.includes(option.id);
