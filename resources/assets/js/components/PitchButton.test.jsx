@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
+import { usePage } from '@inertiajs/react';
 import { vi } from 'vitest';
 import { loaded, start } from 'tone';
 import PitchButton from './PitchButton';
@@ -12,6 +13,7 @@ vi.mock('tone', () => ({
 	describe('PitchButton', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
+		usePage.mockReturnValue({ props: { pitchChargeEnabled: true } });
 	});
 
 	afterEach(() => {
@@ -38,7 +40,7 @@ vi.mock('tone', () => ({
 		expect(start).not.toHaveBeenCalled();
 
 		await act(async () => {
-			await vi.advanceTimersByTimeAsync(999);
+			await vi.advanceTimersByTimeAsync(599);
 		});
 
 		expect(start).not.toHaveBeenCalled();
@@ -51,6 +53,31 @@ vi.mock('tone', () => ({
 		expect(loaded).toHaveBeenCalledOnce();
 		expect(calls).toEqual(['start', 'loaded']);
 		expect(instrument.instrument.triggerAttack).toHaveBeenCalledWith('C4');
+
+		fireEvent.mouseUp(button);
+
+		expect(instrument.instrument.triggerRelease).toHaveBeenCalledOnce();
+	});
+
+	it('plays immediately without a charge when the feature flag is disabled', async () => {
+		usePage.mockReturnValue({ props: { pitchChargeEnabled: false } });
+		const instrument = { instrument: { triggerAttack: vi.fn(), triggerRelease: vi.fn() } };
+		const { getByRole } = render(<PitchButton instrument={instrument} note="F" />);
+		const button = getByRole('button');
+
+		fireEvent.mouseDown(button);
+
+		expect(start).toHaveBeenCalledOnce();
+		expect(vi.getTimerCount()).toBe(0);
+
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(loaded).toHaveBeenCalledOnce();
+		expect(instrument.instrument.triggerAttack).toHaveBeenCalledWith('F4');
+		expect(button.querySelector('svg')).toBeNull();
 
 		fireEvent.mouseUp(button);
 

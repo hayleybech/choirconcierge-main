@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Features\ForumFeature;
 use App\Features\InboxFeature;
+use App\Features\PitchChargeFeature;
 use App\Http\Controllers\MailLogController;
 use App\Models\Attendance;
 use App\Models\CustomField;
@@ -139,6 +140,7 @@ class HandleInertiaRequests extends Middleware
             'user' => auth()->user(),
             'inboxEnabled' => $inboxEnabled,
             'forumEnabled' => $forumEnabled,
+            'pitchChargeEnabled' => PitchChargeFeature::enabled(auth()->user()),
             'unreadCommunicationsCount' => fn () => $inboxEnabled
                 ? MailLogController::unreadCommunicationsCount()
                 : null,

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { usePage } from '@inertiajs/react';
 import ButtonV2 from './inputs/ButtonV2';
 import { loaded, start } from 'tone';
 import Icon from './Icon';
@@ -21,12 +22,23 @@ const PitchButton = ({
 	labelClassName = 'w-4',
 	...props
 }) => {
+	const chargeFeatureEnabled = usePage().props.pitchChargeEnabled ?? false;
 	const pitch = (note.length > 1 ? note.slice(0, 2) : note) + octave.toString();
 	const chargeTimeoutRef = useRef(null);
 	const releaseHandlerRef = useRef(null);
 	const activeInstrumentRef = useRef(null);
 	const [isCharging, setIsCharging] = useState(false);
 	const [isCharged, setIsCharged] = useState(false);
+
+	async function startPitch(handleRelease) {
+		await start();
+		await loaded();
+		if (releaseHandlerRef.current !== handleRelease) {
+			return;
+		}
+		instrument.instrument.triggerAttack(pitch);
+		activeInstrumentRef.current = instrument.instrument;
+	}
 
 	useEffect(() => () => {
 		if (chargeTimeoutRef.current !== null) {
@@ -73,7 +85,11 @@ const PitchButton = ({
 		document.addEventListener('mouseup', handleRelease);
 		document.addEventListener('touchend', handleRelease);
 		document.addEventListener('touchcancel', handleRelease);
-		setIsCharging(true);
+		setIsCharging(chargeFeatureEnabled);
+		if (!chargeFeatureEnabled) {
+			startPitch(handleRelease);
+			return;
+		}
 
 		chargeTimeoutRef.current = window.setTimeout(async () => {
 			if (releaseHandlerRef.current !== handleRelease) {
@@ -82,13 +98,7 @@ const PitchButton = ({
 			chargeTimeoutRef.current = null;
 			setIsCharging(false);
 			setIsCharged(true);
-			await start();
-			await loaded();
-			if (releaseHandlerRef.current !== handleRelease) {
-				return;
-			}
-			instrument.instrument.triggerAttack(pitch);
-			activeInstrumentRef.current = instrument.instrument;
+			await startPitch(handleRelease);
 		}, CHARGE_DURATION);
 	}
 
@@ -110,38 +120,40 @@ const PitchButton = ({
 			className={classNames('relative', className)}
 			{...props}
 		>
-			<svg
-				aria-hidden="true"
-				className="pointer-events-none absolute left-1/2 top-1/2 z-10 aspect-square -translate-x-1/2 -translate-y-1/2"
-				style={{ width: 'max(calc(100% + 1.5rem), 4rem)' }}
-				viewBox="0 0 100 100"
-			>
-				<circle
-					cx="50"
-					cy="50"
-					r={CHARGE_CIRCLE_RADIUS}
-					fill="none"
-					stroke="#8b5cf6"
-					strokeWidth="5"
-					opacity={isCharging || isCharged ? 0.25 : 0}
-				/>
-				<circle
-					cx="50"
-					cy="50"
-					r={CHARGE_CIRCLE_RADIUS}
-					fill="none"
-					stroke="#8b5cf6"
-					strokeDasharray={CHARGE_CIRCLE_CIRCUMFERENCE}
-					strokeDashoffset={isCharging || isCharged ? 0 : CHARGE_CIRCLE_CIRCUMFERENCE}
-					strokeLinecap="round"
-					strokeWidth="5"
-					style={{
-						opacity: isCharging || isCharged ? 1 : 0,
-						transition: isCharging ? `stroke-dashoffset ${CHARGE_DURATION}ms linear` : 'none',
-					}}
-					transform="rotate(-90 50 50)"
-				/>
-			</svg>
+			{chargeFeatureEnabled && (
+				<svg
+					aria-hidden="true"
+					className="pointer-events-none absolute left-1/2 top-1/2 z-10 aspect-square -translate-x-1/2 -translate-y-1/2"
+					style={{ width: 'max(calc(100% + 1.5rem), 4rem)' }}
+					viewBox="0 0 100 100"
+				>
+					<circle
+						cx="50"
+						cy="50"
+						r={CHARGE_CIRCLE_RADIUS}
+						fill="none"
+						stroke="#8b5cf6"
+						strokeWidth="5"
+						opacity={isCharging || isCharged ? 0.25 : 0}
+					/>
+					<circle
+						cx="50"
+						cy="50"
+						r={CHARGE_CIRCLE_RADIUS}
+						fill="none"
+						stroke="#8b5cf6"
+						strokeDasharray={CHARGE_CIRCLE_CIRCUMFERENCE}
+						strokeDashoffset={isCharging || isCharged ? 0 : CHARGE_CIRCLE_CIRCUMFERENCE}
+						strokeLinecap="round"
+						strokeWidth="5"
+						style={{
+							opacity: isCharging || isCharged ? 1 : 0,
+							transition: isCharging ? `stroke-dashoffset ${CHARGE_DURATION}ms linear` : 'none',
+						}}
+						transform="rotate(-90 50 50)"
+					/>
+				</svg>
+			)}
 			{withIcon && <span className="relative z-20"><Icon icon="play" /></span>}
 			<span className={classNames('relative z-20', labelClassName)}>{note}</span>
 		</ButtonV2>

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Features\ForumFeature;
 use App\Features\InboxFeature;
+use App\Features\PitchChargeFeature;
 use App\Http\View\Composers\SingerStatusComposer;
 use Barryvdh\LaravelIdeHelper\IdeHelperServiceProvider;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     {
         InboxFeature::define();
         ForumFeature::define();
+        PitchChargeFeature::define();
 
         Model::preventLazyLoading($this->app->environment(['local', 'testing']));
 
