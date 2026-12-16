@@ -44,6 +44,8 @@ class RiserStackControllerTest extends TestCase
                 ->component('RiserStacks/Create')
                 ->has('voiceParts')
                 ->has('ensembles')
+                ->has('roles')
+                ->has('singers.0.roles')
             );
     }
 
@@ -229,6 +231,8 @@ class RiserStackControllerTest extends TestCase
                 ->component('RiserStacks/Edit')
                 ->has('stack')
                 ->has('voiceParts')
+                ->has('roles')
+                ->has('singers.0.roles')
             );
     }
 

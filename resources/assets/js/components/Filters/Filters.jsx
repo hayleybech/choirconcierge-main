@@ -13,22 +13,32 @@ import {
 	getFilterValue,
 } from './utils';
 
-const Filters = ({ routeName, routeParams, form, filters, render, autoSubmit = true, showClearAll = true }) => {
+const Filters = ({
+	routeName,
+	routeParams,
+	form,
+	filters,
+	render,
+	autoSubmit = true,
+	showClearAll = true,
+	forceMobile = false,
+}) => {
 	const { route } = useRoute();
 	const { submit, data, setData, defaultFilterData, searchableFilterNames = [] } = form;
 	const registerDrawerActions = useContext(FilterDrawerActionsContext);
 	const isDesktop = useMediaQuery({ query: '(min-width: 1024px)' });
-	const isStagedMobile = !isDesktop && autoSubmit;
+	const isMobileLayout = forceMobile || !isDesktop;
+	const isStagedMobile = isMobileLayout && autoSubmit;
 	const [draftData, setDraftData] = useState(data);
 	const [shouldSubmitDraft, setShouldSubmitDraft] = useState(false);
 
 	const firstUpdate = useRef(true);
-	const isDesktopRef = useRef(isDesktop);
+	const isDesktopRef = useRef(isDesktop && !forceMobile);
 	const applyDraftRef = useRef(null);
 	const clearDraftRef = useRef(null);
 	const hasDefaultFilterData = Boolean(defaultFilterData);
 
-	isDesktopRef.current = isDesktop;
+	isDesktopRef.current = isDesktop && !forceMobile;
 
 	const updateFilterData = (name, value) => {
 		if (!isStagedMobile) {

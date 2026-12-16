@@ -13,7 +13,7 @@ import AppHead from '../../components/AppHead';
 import RiserStackForm from './RiserStackForm';
 import useRoute from '../../hooks/useRoute';
  
-const Create = ({ voiceParts, singers, ensembles, setSidebarOpen }) => {
+const Create = ({ voiceParts, singers, ensembles, roles, setSidebarOpen }) => {
 	const { route } = useRoute();
 
 	const breadcrumbs = [
@@ -39,7 +39,7 @@ const Create = ({ voiceParts, singers, ensembles, setSidebarOpen }) => {
 				</PageHeaderContent>
 			</PageHeader>
 
-			<RiserStackForm voiceParts={voiceParts} singers={singers} ensembles={ensembles} />
+			<RiserStackForm voiceParts={voiceParts} singers={singers} ensembles={ensembles} roles={roles} />
 		</>
 	);
 };

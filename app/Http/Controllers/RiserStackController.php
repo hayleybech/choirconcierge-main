@@ -6,6 +6,7 @@ use App\Http\Requests\RiserStackRequest;
 use App\Models\Ensemble;
 use App\Models\Membership;
 use App\Models\RiserStack;
+use App\Models\Role;
 use App\Models\VoicePart;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,7 +60,7 @@ class RiserStackController extends Controller
         $singers = Membership::query()
             ->forEnsembles()
             ->active()
-            ->with(['user', 'enrolments'])
+            ->with(['user', 'enrolments', 'roles'])
             ->get()
             ->append('user_avatar_thumb_url');
 
@@ -67,6 +68,7 @@ class RiserStackController extends Controller
             'voiceParts' => VoicePart::all()->values(),
             'singers' => $singers,
             'ensembles' => Ensemble::all()->values(),
+            'roles' => Role::all()->values(),
         ]);
     }
 
@@ -111,7 +113,7 @@ class RiserStackController extends Controller
         $singers = Membership::query()
             ->forEnsembles()
             ->active()
-            ->with(['user', 'enrolments'])
+            ->with(['user', 'enrolments', 'roles'])
             ->whereDoesntHave('riser_stacks', static function ($query) use ($stack) {
                 $query->where('riser_stack_id', '=', $stack->id);
             })
@@ -123,6 +125,7 @@ class RiserStackController extends Controller
             'voiceParts' => VoicePart::all()->values(),
             'singers' => $singers->values(),
             'ensembles' => Ensemble::all()->values(),
+            'roles' => Role::all()->values(),
         ]);
     }
 

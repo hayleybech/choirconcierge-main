@@ -47,6 +47,21 @@ export function createSingerVoicePartFilter(voiceParts, overrides = {}) {
 	});
 }
 
+export function createSingerRoleFilter(roles, overrides = {}) {
+	return createSingerChoiceFilter({
+		name: 'roles.id',
+		label: 'Role',
+		defaultValue: [],
+		options: roles.map(role => ({ id: role.id, name: role.name })),
+		renderOption: (option, compact) => (
+			<Badge colour="bg-gray-100 text-gray-800" compact={compact}>
+				{option.name}
+			</Badge>
+		),
+		...overrides,
+	});
+}
+
 export function createSingerEnsembleFilters(ensembles, overrides = {}) {
 	if (ensembles.length <= 1) {
 		return [];
@@ -94,17 +109,8 @@ export function createSingerIndexFilterDescriptors({ statuses, defaultStatus, vo
 			clearLabel: 'None',
 		}),
 		createSingerVoicePartFilter(voiceParts, { clearLabel: 'None' }),
-		createSingerChoiceFilter({
-			name: 'roles.id',
-			label: 'Role',
-			defaultValue: [],
+		createSingerRoleFilter(roles, {
 			drawerOrder: 4,
-			options: roles.map(role => ({ id: role.id, name: role.name })),
-			renderOption: (option, compact) => (
-				<Badge colour="bg-gray-100 text-gray-800" compact={compact}>
-					{option.name}
-				</Badge>
-			),
 			clearLabel: 'None',
 		}),
 		createSingerFeeStatusFilter({ clearLabel: 'None', drawerOrder: 5 }),

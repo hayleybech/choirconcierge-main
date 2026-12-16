@@ -9,6 +9,7 @@ const IndexContainer = ({
 	emptyState,
 	filterPane,
 	showFilters = false,
+	forceMobileFilters = false,
 	tableControls = null,
 	tableSummary = null,
 }) => {
@@ -26,8 +27,12 @@ const IndexContainer = ({
 			)}
 			{tableSummary}
 			<div className="relative flex min-h-0 flex-none flex-col divide-y divide-gray-300 lg:flex-1 lg:flex-row lg:divide-y-0">
-				{!isDesktop && filterPane && (
-					<FilterDialog isOpen={isMobileFilterOpen} setIsOpen={setIsMobileFilterOpen}>
+				{(!isDesktop || forceMobileFilters) && filterPane && (
+					<FilterDialog
+						isOpen={isMobileFilterOpen}
+						setIsOpen={setIsMobileFilterOpen}
+						forceMobileOnDesktop={forceMobileFilters && isDesktop}
+					>
 						{filterPane}
 					</FilterDialog>
 				)}

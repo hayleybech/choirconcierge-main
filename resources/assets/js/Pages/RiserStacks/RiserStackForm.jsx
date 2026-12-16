@@ -15,8 +15,17 @@ import Form from "../../components/Form";
 import useRoute from "../../hooks/useRoute";
 import useMetricImperialPreference from "../../hooks/useMetricImperialPreference";
 import CheckboxGroup from "../../components/inputs/CheckboxGroup";
- 
-const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
+import IndexContainer from "../../components/IndexContainer";
+import Filters from "../../components/Filters/Filters";
+import FilterDrawer from "../../components/Filters/FilterDrawer";
+import TableControls from "../../components/Table/TableControls";
+import {
+    createSingerEnsembleFilters,
+    createSingerRoleFilter,
+    createSingerVoicePartFilter,
+} from "../../components/SingerFilterDescriptors";
+
+const RiserStackForm = ({ stack, voiceParts, singers, ensembles, roles = [] }) => {
     const { route } = useRoute();
     const [activeTab, setActiveTab] = useState('details');
     const tabs = [
@@ -27,6 +36,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
     const { user } = usePage().props;
 
     const [showHeights, setShowHeights] = useState(false);
+    const [showSingerFilters, setShowSingerFilters] = useState(false);
     const showImperial = useMetricImperialPreference();
 
     const { data, setData, post, put, processing, errors } = useForm({
@@ -54,6 +64,52 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 
     const [selectedSinger, setSelectedSinger] = useState(null);
     const [holdingAreaSingers, setHoldingAreaSingers] = useState(singers);
+    const singerFilters = [
+        {
+            name: 'user.name',
+            label: 'Name',
+            type: 'text',
+            defaultValue: '',
+            showActions: true,
+            showDefaultMarker: true,
+            clearLabel: 'Clear',
+            modifiedLabelClassName: 'text-purple-700',
+        },
+        createSingerVoicePartFilter(voiceParts, { clearLabel: 'None' }),
+        ...createSingerEnsembleFilters(ensembles, { clearLabel: 'None' }),
+        createSingerRoleFilter(roles, { clearLabel: 'None' }),
+    ];
+    const singerSorts = [
+        { id: 'full-name', name: 'First Name', default: true },
+        { id: 'last-name-first', name: 'Last Name' },
+        { id: 'height', name: 'Height' },
+    ];
+    const [singerFilterData, setSingerFilterData] = useState({
+        'user.name': '',
+        'enrolments.voice_part_id': [],
+        'enrolments.ensemble_id': [],
+        'roles.id': [],
+        sort: 'full-name',
+        sortDir: 'asc',
+    });
+    const singerFilterForm = {
+        data: singerFilterData,
+        defaultFilterData: {
+            'user.name': '',
+            'enrolments.voice_part_id': [],
+            'enrolments.ensemble_id': [],
+            'roles.id': [],
+        },
+        searchableFilterNames: ['user.name'],
+        setData: (nameOrData, value) =>
+            setSingerFilterData(previousData =>
+                typeof nameOrData === 'object' && nameOrData !== null
+                    ? { ...previousData, ...nameOrData }
+                    : { ...previousData, [nameOrData]: value }
+            ),
+        submit: () => {},
+    };
+    const visibleHoldingAreaSingers = filterHoldingAreaSingers(holdingAreaSingers, singerFilterData);
 
     function removeSingerFromHoldingArea(singerRemoving){
         setHoldingAreaSingers(
@@ -159,7 +215,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 			>
 				<div className="px-8">
 					<div
-						className="mt-4 grid grid-cols-1 gap-y-4 gap-x-4 sm:mt-6 sm:gap-y-6 sm:grid-cols-6"
+						className="mt-4 grid grid-cols-1 gap-y-4 gap-x-4 sm:mt-6 sm:gap-y-6 sm:grid-cols-3 lx:grid-cols-6"
 					>
 						<div className="sm:col-span-1">
 							<Label label="Rows" forInput="rows" />
@@ -212,7 +268,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 						<div className="sm:col-span-1">
 							<DetailToggle
 								label="Show heights"
-								description="Show singers' heights instead of initials"
+								description="Show singers' heights instead of initials."
 								value={showHeights}
 								updateFn={value => setShowHeights(value)}
 							/>
@@ -220,18 +276,66 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 					</div>
 				</div>
 
-				<div className="flex flex-wrap">
+				<div className="flex flex-wrap border-t">
 					<div className="w-full border-r border-gray-200 md:w-1/3 xl:w-2/7">
-						<RiserStackHoldingArea
-							voiceParts={voiceParts}
-							singers={holdingAreaSingers}
-							setSelectedSinger={setSelectedSinger}
-							selectedSinger={selectedSinger}
-							moveSelectedSingerToHoldingArea={() => {
-								moveSingerToHoldingArea(selectedSinger);
-								setSelectedSinger(null);
-							}}
-							showImperial={showImperial}
+						<IndexContainer
+							forceMobileFilters
+							showFilters={showSingerFilters}
+							tableControls={
+								<div
+									onKeyDown={event => {
+										if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+											event.preventDefault();
+										}
+									}}
+								>
+									<TableControls
+										filters={singerFilters}
+										sorts={singerSorts}
+										form={singerFilterForm}
+										filterLabel="singers"
+										forceMobileLayout
+										onToggleFilters={() => setShowSingerFilters(previousValue => !previousValue)}
+									/>
+								</div>
+							}
+							filterPane={
+								<FilterDrawer closeFn={() => setShowSingerFilters(false)}>
+									<Filters routeName="stacks.index" filters={singerFilters} form={singerFilterForm} forceMobile />
+								</FilterDrawer>
+							}
+							tableMobile={
+								<RiserStackHoldingArea
+									voiceParts={voiceParts}
+									singers={visibleHoldingAreaSingers}
+									allSingers={holdingAreaSingers}
+									sort={singerFilterData.sort}
+									sortDir={singerFilterData.sortDir}
+									setSelectedSinger={setSelectedSinger}
+									selectedSinger={selectedSinger}
+									moveSelectedSingerToHoldingArea={() => {
+										moveSingerToHoldingArea(selectedSinger);
+										setSelectedSinger(null);
+									}}
+									showImperial={showImperial}
+								/>
+							}
+							tableDesktop={
+								<RiserStackHoldingArea
+									voiceParts={voiceParts}
+									singers={visibleHoldingAreaSingers}
+									allSingers={holdingAreaSingers}
+									sort={singerFilterData.sort}
+									sortDir={singerFilterData.sortDir}
+									setSelectedSinger={setSelectedSinger}
+									selectedSinger={selectedSinger}
+									moveSelectedSingerToHoldingArea={() => {
+										moveSingerToHoldingArea(selectedSinger);
+										setSelectedSinger(null);
+									}}
+									showImperial={showImperial}
+								/>
+							}
 						/>
 					</div>
 
@@ -273,3 +377,25 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 }
 
 export default RiserStackForm;
+
+function filterHoldingAreaSingers(singers, filterData) {
+    const searchTerm = (filterData['user.name'] ?? '').trim().toLowerCase();
+    const voicePartIds = filterData['enrolments.voice_part_id'] ?? [];
+    const ensembleIds = filterData['enrolments.ensemble_id'] ?? [];
+    const roleIds = filterData['roles.id'] ?? [];
+
+    return singers.filter(singer =>
+        (singer.user.name ?? '').toLowerCase().includes(searchTerm) &&
+        (voicePartIds.length === 0 ||
+            (singer.enrolments ?? []).some(enrolment =>
+                voicePartIds.some(voicePartId => String(enrolment.voice_part_id) === String(voicePartId))
+            )) &&
+        (ensembleIds.length === 0 ||
+            (singer.enrolments ?? []).some(enrolment =>
+                ensembleIds.some(ensembleId => String(enrolment.ensemble_id) === String(ensembleId))
+            )) &&
+        (roleIds.length === 0 ||
+            (singer.roles ?? []).some(role => roleIds.some(roleId => String(role.id) === String(roleId)))
+        )
+    );
+}
