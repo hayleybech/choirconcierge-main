@@ -53,7 +53,7 @@ test('channel pages include overview details and only active members with access
     $inactiveMember = createForumTopicMember();
     $moderator = createForumTopicMember();
     $targetRole = Role::create(['name' => 'Channel singer', 'abilities' => []]);
-    $voicePart = VoicePart::factory()->create(['title' => 'Alto']);
+    $voicePart = VoicePart::factory()->create(['title' => 'Alto', 'colour' => 'blue']);
     $channelEnsemble = Ensemble::factory()->create(['name' => 'Sopranos']);
     $otherEnsemble = Ensemble::factory()->create(['name' => 'Tenors']);
     $category = ForumCategory::create([
@@ -78,7 +78,7 @@ test('channel pages include overview details and only active members with access
     $inactiveMember->statuses()->create(['status' => SingerStatus::INACTIVE_MEMBERS->value]);
     $member->roles()->attach($targetRole);
     $category->syncAudience([
-        'member_singer_ids' => [],
+        'member_singer_ids' => [$member->user_id],
         'member_role_ids' => [$targetRole->id],
         'member_voice_part_ids' => [$voicePart->id],
         'moderator_ids' => [$moderator->user_id],
@@ -91,9 +91,15 @@ test('channel pages include overview details and only active members with access
             ->where('category.is_choir_wide', false)
             ->where('category.ensembles.0.name', 'Sopranos')
             ->where('category.available_to_all', false)
-            ->where('category.available_filters.0.label', 'Ensemble: Sopranos')
-            ->where('category.available_filters.1.label', 'Role: Channel singer')
-            ->where('category.available_filters.2.label', 'Voice part: Alto')
+            ->where('category.audience_tags.0.type', 'ensemble')
+            ->where('category.audience_tags.0.name', 'Sopranos')
+            ->where('category.audience_tags.1.type', 'singer')
+            ->where('category.audience_tags.1.name', $member->user->name)
+            ->where('category.audience_tags.2.type', 'role')
+            ->where('category.audience_tags.2.name', 'Channel singer')
+            ->where('category.audience_tags.3.type', 'voice_part')
+            ->where('category.audience_tags.3.name', 'Alto')
+            ->where('category.audience_tags.3.colour', 'blue')
             ->has('category.members', 2)
             ->where('category.members.0.id', $moderator->id)
             ->where('category.members.0.is_moderator', true)
@@ -108,7 +114,8 @@ test('channel pages include overview details and only active members with access
             ->where('category.is_choir_wide', false)
             ->where('category.ensembles.0.name', 'Sopranos')
             ->where('category.available_to_all', false)
-            ->where('category.available_filters.0.label', 'Ensemble: Sopranos')
+            ->where('category.audience_tags.0.type', 'ensemble')
+            ->where('category.audience_tags.0.name', 'Sopranos')
             ->has('category.members', 2)
             ->where('category.members.0.id', $moderator->id)
             ->where('category.members.1.id', $member->id)
@@ -116,7 +123,7 @@ test('channel pages include overview details and only active members with access
         );
 });
 
-test('unassigned channels show all active singers in the sidebar', function () {
+test('unassigned channels show all active members in the sidebar', function () {
     $member = createForumTopicMember();
     $otherMember = createForumTopicMember();
     $inactiveMember = createForumTopicMember();
@@ -128,7 +135,7 @@ test('unassigned channels show all active singers in the sidebar', function () {
         ->assertOk()
         ->assertInertia(fn(AssertableInertia $page) => $page
             ->where('category.available_to_all', true)
-            ->where('category.available_filters', [])
+            ->where('category.audience_tags', [])
             ->where('category.members', fn($members): bool => collect($members)->pluck('id')->sort()->values()->all()
                 === Membership::query()->active()->orderBy('id')->pluck('id')->all()
                 && collect($members)->pluck('id')->contains($member->id)

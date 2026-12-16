@@ -374,7 +374,7 @@ class ForumTopicController extends Controller
      *     is_choir_wide: bool,
      *     ensembles: array<int, array{id: int, name: string}>,
      *     available_to_all: bool,
-     *     available_filters: array<int, array{id: string, label: string}>,
+     *     audience_tags: array<int, array{id: string, type: string, name: string, colour?: string|null}>,
      *     members: array<int, array{id: int, name: string, avatar_url: string|null, is_moderator: bool, roles: array<int, array{id: int, name: string}>, voice_parts: array<int, array{id: int|null, title: string, colour: string|null}>}>
      * }
      */
@@ -390,24 +390,29 @@ class ForumTopicController extends Controller
             'description' => $category->description,
             'is_choir_wide' => $category->is_choir_wide,
             'available_to_all' => $category->is_choir_wide && !$hasMemberTargets,
-            'available_filters' => collect()
-                ->when(!$category->is_choir_wide, fn(Collection $filters): Collection => $filters->concat(
+            'audience_tags' => collect()
+                ->when(!$category->is_choir_wide, fn(Collection $audienceTags): Collection => $audienceTags->concat(
                     $category->ensembles->map(fn(Ensemble $ensemble): array => [
                         'id' => 'ensemble-' . $ensemble->id,
-                        'label' => 'Ensemble: ' . $ensemble->name,
+                        'type' => 'ensemble',
+                        'name' => $ensemble->name,
                     ])
                 ))
                 ->concat($category->member_users->map(fn(User $user): array => [
                     'id' => 'singer-' . $user->id,
-                    'label' => 'Singer: ' . $user->name,
+                    'type' => 'singer',
+                    'name' => $user->name,
                 ]))
                 ->concat($category->member_roles->map(fn(Role $role): array => [
                     'id' => 'role-' . $role->id,
-                    'label' => 'Role: ' . $role->name,
+                    'type' => 'role',
+                    'name' => $role->name,
                 ]))
                 ->concat($category->member_voice_parts->map(fn(VoicePart $voicePart): array => [
                     'id' => 'voice-part-' . $voicePart->id,
-                    'label' => 'Voice part: ' . $voicePart->title,
+                    'type' => 'voice_part',
+                    'name' => $voicePart->title,
+                    'colour' => $voicePart->colour,
                 ]))
                 ->values()
                 ->all(),

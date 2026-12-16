@@ -23,9 +23,11 @@ describe('ChannelSidebar', () => {
 					is_choir_wide: false,
 					ensembles: [{ id: 2, name: 'Sopranos' }],
 					available_to_all: false,
-					available_filters: [
-						{ id: 'ensemble-2', label: 'Ensemble: Sopranos' },
-						{ id: 'voice-part-4', label: 'Voice part: Alto' },
+					audience_tags: [
+						{ id: 'voice-part-4', type: 'voice_part', name: 'Alto', colour: 'blue' },
+						{ id: 'ensemble-2', type: 'ensemble', name: 'Sopranos' },
+						{ id: 'role-1', type: 'role', name: 'Section Leader' },
+						{ id: 'singer-3', type: 'singer', name: 'Alex Singer' },
 					],
 					members: [
 						{
@@ -52,8 +54,14 @@ describe('ChannelSidebar', () => {
 
 		expect(within(overview).getByText('News and announcements for members.')).toBeTruthy();
 		expect(within(overview).getByText('Available to:')).toBeTruthy();
-		expect(within(overview).getByText('Ensemble: Sopranos')).toBeTruthy();
-		expect(within(overview).getByText('Voice part: Alto')).toBeTruthy();
+		const audienceTags = within(overview).getByRole('list').querySelectorAll('li');
+		expect(Array.from(audienceTags).map(tag => tag.textContent)).toEqual([
+			'Sopranos',
+			'Alex Singer',
+			'Section Leader',
+			'Alto',
+		]);
+		expect(within(overview).queryByText(/^(Ensemble:|Singer:|Role:|Voice part:)/)).toBeNull();
 		expect(within(overview).getByRole('link', { name: 'Announcements' }).getAttribute('href')).toBe(
 			'/forum.categories.topics.index/8'
 		);
@@ -80,14 +88,14 @@ describe('ChannelSidebar', () => {
  				title: 'Announcements',
  				is_choir_wide: true,
  				available_to_all: true,
- 				available_filters: [],
+					audience_tags: [],
  				members: [],
 				}}
 			/>
 		);
 
 		expect(screen.getByText('Available to:')).toBeTruthy();
-		expect(screen.getByText('All active singers')).toBeTruthy();
+		expect(screen.getByText('All active members')).toBeTruthy();
 		expect(screen.getByText('No active members have access to this channel.')).toBeTruthy();
 	});
 });
