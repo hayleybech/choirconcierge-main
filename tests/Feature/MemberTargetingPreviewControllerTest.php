@@ -127,6 +127,24 @@ test('mailing list preview is empty when no member targets are selected', functi
     $response->assertSuccessful()->assertJsonCount(0);
 });
 
+test('poll and event previews include active members when no targets are selected', function () {
+    $manager = memberTargetingManager(['polls_create', 'events_create']);
+    $activeMember = Membership::factory()->create();
+    $inactiveMember = Membership::factory()->create();
+    $inactiveMember->statuses()->create(['status' => SingerStatus::ARCHIVED_MEMBERS->value]);
+
+    foreach (['poll_members', 'event_members'] as $audienceType) {
+        $response = $this->actingAs($manager->user)
+            ->postJson(the_tenant_route('member-targeting.preview'), ['audience_type' => $audienceType]);
+
+        $response->assertSuccessful()
+            ->assertJsonFragment(['id' => $manager->user_id, 'name' => $manager->user->name])
+            ->assertJsonFragment(['id' => $activeMember->user_id, 'name' => $activeMember->user->name]);
+
+        expect(collect($response->json())->pluck('id'))->not->toContain($inactiveMember->user_id);
+    }
+});
+
 test('members without folder or mailing list management access cannot preview targets', function () {
     $membership = Membership::factory()->create();
 

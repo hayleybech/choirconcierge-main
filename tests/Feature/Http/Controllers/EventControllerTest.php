@@ -9,7 +9,10 @@ use App\Models\Event;
 use App\Models\EventType;
 use App\Models\ForumCategory;
 use App\Models\ForumTopic;
+use App\Models\Membership;
+use App\Models\Role;
 use App\Models\Rsvp;
+use App\Models\User;
 use App\Notifications\EventCreated;
 use App\Notifications\EventUpdated;
 use Carbon\Carbon;
@@ -479,6 +482,67 @@ class EventControllerTest extends TestCase
         Notification::assertSentTo(auth()->user(), EventCreated::class, fn (EventCreated $notification): bool =>
             !str_contains($notification->toMail(auth()->user())->render(), 'This created-event note should be ignored.')
         );
+    }
+
+    public function test_store_saves_singer_targets_and_notifies_only_the_selected_members(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $targetedMember = Membership::factory()->create();
+        $excludedMember = Membership::factory()->create();
+        Notification::fake();
+        $callTime = now()->addDays(2);
+
+        $this->post(the_tenant_route('events.store'), [
+            'title' => 'Targeted rehearsal',
+            'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
+            'call_time' => $callTime->format('Y-m-d H:i:s'),
+            'start_date' => $callTime->copy()->addHour()->format('Y-m-d H:i:s'),
+            'end_date' => $callTime->copy()->addHours(3)->format('Y-m-d H:i:s'),
+            'member_singer_ids' => [$targetedMember->user_id],
+        ])->assertSessionHasNoErrors();
+
+        $event = Event::firstWhere('title', 'Targeted rehearsal');
+        $this->assertDatabaseHas('event_member_targets', [
+            'event_id' => $event->id,
+            'memberable_type' => User::class,
+            'memberable_id' => (string) $targetedMember->user_id,
+        ]);
+        Notification::assertSentTo($targetedMember->user, EventCreated::class);
+        Notification::assertNotSentTo($excludedMember->user, EventCreated::class);
+    }
+
+    public function test_store_rejects_singer_status_targets(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $callTime = now()->addDays(2);
+
+        $this->post(the_tenant_route('events.store'), [
+            'title' => 'Event with a status target',
+            'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
+            'call_time' => $callTime->format('Y-m-d H:i:s'),
+            'start_date' => $callTime->copy()->addHour()->format('Y-m-d H:i:s'),
+            'end_date' => $callTime->copy()->addHours(3)->format('Y-m-d H:i:s'),
+            'member_singer_statuses' => ['archived-members'],
+        ])->assertSessionHasErrors('member_singer_statuses');
+    }
+
+    public function test_non_targeted_members_cannot_view_an_event(): void
+    {
+        $role = Role::create(['name' => 'Event audience viewer', 'abilities' => ['events_view']]);
+        $targetedMember = Membership::factory()->create();
+        $excludedMember = Membership::factory()->create();
+        $targetedMember->roles()->attach($role);
+        $excludedMember->roles()->attach($role);
+        $event = Event::factory()->create();
+        $event->syncMemberTargets(['member_singer_ids' => [$targetedMember->user_id]]);
+
+        $this->actingAs($targetedMember->user)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertOk();
+
+        $this->actingAs($excludedMember->user)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertForbidden();
     }
 
     #[DataProvider('eventProvider')]

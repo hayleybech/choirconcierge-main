@@ -127,9 +127,9 @@ const FolderForm = ({ folder, ensembles = [], roles = [], voiceParts = [], singe
 					className={activeTab === 'viewers' ? '' : 'hidden'}
 				>
 					<FormSection
-						title="Viewing Permissions"
-						description="Choose which members can view this folder."
-						gridClassName="lg:grid-cols-7"
+							title="Viewing Permissions"
+							description="Choose which members can view this folder."
+							gridClassName="gap-y-8 sm:gap-y-8 lg:grid-cols-7"
 					>
 						{ensembles.length > 1 && (
 							<fieldset className="bg-purple-100 border border-purple-700 p-4 rounded sm:col-span-6">
@@ -242,9 +242,9 @@ const FolderForm = ({ folder, ensembles = [], roles = [], voiceParts = [], singe
 					className={activeTab === 'editors' ? '' : 'hidden'}
 				>
 					<FormSection
-						title="Editing Permissions"
-						description="Choose which members can edit this folder."
-						gridClassName="lg:grid-cols-7"
+							title="Editing Permissions"
+							description="Choose which members can edit this folder."
+							gridClassName="gap-y-8 sm:gap-y-8 lg:grid-cols-7"
 					>
 						{ensembles.length > 1 && (
 							<fieldset className="bg-purple-100 border border-purple-700 p-4 rounded sm:col-span-6">

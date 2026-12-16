@@ -23,7 +23,9 @@ class MemberTargetingPreview
         $singerIds = $selections['singer_ids'] ?? [];
         $roleIds = $selections['role_ids'] ?? [];
         $voicePartIds = $selections['voice_part_ids'] ?? [];
-        $singerStatuses = $selections['singer_statuses'] ?? [];
+        $singerStatuses = in_array($selections['audience_type'], ['poll_members', 'event_members'], true)
+            ? []
+            : ($selections['singer_statuses'] ?? []);
         $ensembleIds = $selections['ensemble_ids'] ?? [];
         $hasTargets = collect([$singerIds, $roleIds, $voicePartIds, $singerStatuses])
             ->contains(fn (array $targets): bool => $targets !== []);
@@ -65,10 +67,13 @@ class MemberTargetingPreview
             $defaultAbility = match ($selections['audience_type']) {
                 'folder_viewers' => 'folders_view',
                 'folder_editors' => 'folders_update',
+                'poll_members', 'event_members' => 'active_members',
                 default => null,
             };
 
-            if ($defaultAbility === null) {
+            if ($defaultAbility === 'active_members') {
+                $query->active();
+            } elseif ($defaultAbility === null) {
                 $query->whereRaw('1 = 0');
             } else {
                 $query->whereHas('roles', fn (Builder $roleQuery) => $roleQuery

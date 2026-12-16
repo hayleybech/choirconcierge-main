@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import {useForm, usePage} from "@inertiajs/react";
 import FormSection from "../../components/FormSection";
 import Label from "../../components/inputs/Label";
@@ -22,9 +22,18 @@ import TextareaInput from "../../components/inputs/TextareaInput";
 import FormWrapper from "../../components/FormWrapper";
 import useRoute from "../../hooks/useRoute";
 import { dateTimeFromISO, setTime } from "../../utils/eventDateTime";
+import Badge from '../../components/Badge';
+import TargetingPreview from '../../components/TargetingPreview';
+import VoicePartTag from '../../components/VoicePartTag';
+import SingerSelect from '../../components/inputs/SingerSelect';
  
-const EventForm = ({ event, types, mode, ensembles = [] }) => {
+const EventForm = ({ event, types, mode, ensembles = [], roles = [], voiceParts = [] }) => {
     const { route } = useRoute();
+    const [activeTab, setActiveTab] = useState('details');
+    const tabs = [
+        ['details', 'Details'],
+        ['targeting', 'Member Targeting'],
+    ];
     const { timezone_label } = usePage().props.tenant;
 
     const { data, setData, post, put, processing, errors, transform } = useForm({
@@ -36,6 +45,9 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
         location_address: event?.location_address ?? '',
         description: event?.description ?? '',
         ensembles: event?.ensembles?.map(ensemble => ensemble.id) ?? [],
+        member_singer_ids: event?.member_singer_ids ?? event?.member_users?.map(singer => singer.id) ?? [],
+        member_role_ids: event?.member_role_ids ?? event?.member_roles?.map(role => role.id) ?? [],
+        member_voice_part_ids: event?.member_voice_part_ids ?? event?.member_voice_parts?.map(voicePart => voicePart.id) ?? [],
         ...(event ? { send_notification: false, notification_message: '' } : { send_notification: true }),
         is_repeating: event?.is_repeating ?? false,
         repeat_frequency_unit: event?.repeat_frequency_unit ?? null,
@@ -45,17 +57,26 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
         call_time: event?.call_time ? DateTime.fromISO(event.call_time) : DateTime.now(),
         repeat_until: event?.repeat_until ? DateTime.fromISO(event.repeat_until) : DateTime.now(),
     });
+    const previewUrl = route('member-targeting.preview');
 
     const rawDateFormat = 'yyyy-MM-dd HH:mm:ss';
 
     function submit(e) {
         e.preventDefault();
+        const options = {
+            onError: validationErrors => setActiveTab(
+                Object.keys(validationErrors).some(field => field.startsWith('ensembles') || field.startsWith('member_'))
+                    ? 'targeting'
+                    : 'details'
+            ),
+        };
+
         event
             ? (event.is_repeating
-                ? put(route('events.recurring.update', {event, mode}))
-                : put(route('events.update', {event}))
+                ? put(route('events.recurring.update', {event, mode}), options)
+                : put(route('events.update', {event}), options)
             )
-            : post(route('events.store'));
+            : post(route('events.store'), options);
     }
 
     transform((data) => ({
@@ -150,7 +171,32 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
     return (
         <FormWrapper>
             <Form onSubmit={submit}>
-
+                <nav className="mb-6 flex w-full border-b border-gray-200" aria-label="Event form tabs" role="tablist">
+                    {tabs.map(([tab, label]) => (
+                        <button
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            id={`event-form-tab-${tab}`}
+                            aria-controls={`event-form-panel-${tab}`}
+                            className={`flex-1 cursor-pointer border-b-2 px-3 py-3 text-sm font-medium ${
+                                activeTab === tab
+                                    ? 'border-purple-600 text-purple-600'
+                                    : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+                            }`}
+                            aria-selected={activeTab === tab}
+                            onClick={() => setActiveTab(tab)}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </nav>
+                <div
+                    role="tabpanel"
+                    id="event-form-panel-details"
+                    aria-labelledby="event-form-tab-details"
+                    className={activeTab === 'details' ? '' : 'hidden'}
+                >
                 <FormSection title="Event Details">
                     <div className="sm:col-span-6">
                         <Label label="Title" forInput="title" />
@@ -199,19 +245,6 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
                         <RichTextInput value={data.description} updateFn={value => setData(data => ({ ...data, description: value }))} />
                         {errors.description && <Error>{errors.description}</Error>}
                     </div>
-
-                    {ensembles.length > 1 && (
-                        <div className="sm:col-span-6">
-                            <Label label="Ensembles" forInput="ensembles" />
-                            <Help>Sub-groups that may view and access this event.</Help>
-                            <CheckboxGroup
-                                name="ensembles"
-                                options={ensembles.map(ensemble => ({ id: ensemble.id, name: ensemble.name }))}
-                                value={data.ensembles}
-                                updateFn={value => setData('ensembles', value)}
-                            />
-                        </div>
-                    )}
 
                     <div className="sm:col-span-4 relative z-20">
                         <Label label="Start Date" forInput="start_date" />
@@ -328,7 +361,101 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
                         </div>
                     )}
                 </FormSection>
-
+                </div>
+                <div
+                    role="tabpanel"
+                    id="event-form-panel-targeting"
+                    aria-labelledby="event-form-tab-targeting"
+                    className={activeTab === 'targeting' ? 'space-y-8' : 'hidden'}
+                >
+                    {ensembles.length > 1 && (
+                        <fieldset className="bg-purple-100 border border-purple-700 p-4 rounded sm:col-span-6">
+                            <legend className="text-base font-medium text-purple-600 contents">Ensemble Filter</legend>
+                            <Help>
+                                <div className="text-purple-700">
+                                    Optional: If selected, only active members in these ensembles who also match the targeting criteria can access this event. With no ensembles selected, there is no ensemble restriction.
+                                </div>
+                            </Help>
+                            <CheckboxGroup
+                                name="ensembles"
+                                options={ensembles.map(ensemble => ({ id: ensemble.id, name: ensemble.name }))}
+                                value={data.ensembles}
+                                updateFn={value => setData('ensembles', value)}
+                            />
+                            {(errors.ensembles || errors['ensembles.0']) && (
+                                <Error>{errors.ensembles || errors['ensembles.0']}</Error>
+                            )}
+                        </fieldset>
+                    )}
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-6 sm:gap-y-6 lg:grid-cols-7">
+                        <div className="space-y-4 sm:col-span-6 lg:col-span-4">
+                            <div>
+                                <h3 className="text-lg font-medium leading-6 text-gray-900">Member Targeting</h3>
+                                <p className="mt-1 text-sm text-gray-500">
+                                    Choose specific singers, roles, and voice parts who can access this event. Matching selections are combined; if none are selected, all active members are eligible.
+                                </p>
+                            </div>
+                            <div>
+                                <Label label="Specific Singers" />
+                                <SingerSelect
+                                    ariaLabel="Specific singers"
+                                    multiple
+                                    defaultValue={toSingerSelectOptions(event?.member_users ?? [])}
+                                    updateFn={value => setData('member_singer_ids', value)}
+                                />
+                                {(errors.member_singer_ids || errors['member_singer_ids.0']) && (
+                                    <Error>{errors.member_singer_ids || errors['member_singer_ids.0']}</Error>
+                                )}
+                            </div>
+                            <fieldset>
+                                <legend className="text-base font-medium text-gray-900">Roles</legend>
+                                <Help>Active Members only</Help>
+                                <CheckboxGroup
+                                    name="member_role_ids"
+                                    options={roles}
+                                    value={data.member_role_ids}
+                                    updateFn={value => setData('member_role_ids', value)}
+                                    renderOption={role => <Badge>{role.name}</Badge>}
+                                />
+                                {(errors.member_role_ids || errors['member_role_ids.0']) && (
+                                    <Error>{errors.member_role_ids || errors['member_role_ids.0']}</Error>
+                                )}
+                            </fieldset>
+                            <fieldset>
+                                <legend className="text-base font-medium text-gray-900">Voice Parts</legend>
+                                <Help>Active Members only</Help>
+                                <CheckboxGroup
+                                    name="member_voice_part_ids"
+                                    options={voiceParts.map(voicePart => ({
+                                        id: voicePart.id,
+                                        name: voicePart.title,
+                                        colour: voicePart.colour,
+                                    }))}
+                                    value={data.member_voice_part_ids}
+                                    updateFn={value => setData('member_voice_part_ids', value)}
+                                    renderOption={voicePart => (
+                                        <VoicePartTag title={voicePart.name} colour={voicePart.colour} />
+                                    )}
+                                />
+                                {(errors.member_voice_part_ids || errors['member_voice_part_ids.0']) && (
+                                    <Error>{errors.member_voice_part_ids || errors['member_voice_part_ids.0']}</Error>
+                                )}
+                            </fieldset>
+                        </div>
+                        <TargetingPreview
+                            className="space-y-4 sm:col-span-6 lg:col-span-3"
+                            previewUrl={previewUrl}
+                            description="Members matching the current member targets and ensemble filter."
+                            requestData={{
+                                audience_type: 'event_members',
+                                singer_ids: data.member_singer_ids,
+                                role_ids: data.member_role_ids,
+                                voice_part_ids: data.member_voice_part_ids,
+                                ensemble_ids: data.ensembles,
+                            }}
+                        />
+                    </div>
+                </div>
                 <FormFooter>
                     <ButtonLink href={event ? route('events.show', {event}) : route('events.index')}>Cancel</ButtonLink>
                     <Button intent="primary" weight="solid" type="submit" className="ml-3" disabled={processing}>Save</Button>
@@ -336,6 +463,17 @@ const EventForm = ({ event, types, mode, ensembles = [] }) => {
             </Form>
         </FormWrapper>
     );
+}
+
+function toSingerSelectOptions(singers) {
+    return singers.map(singer => ({
+        value: singer.id,
+        label: singer.name,
+        name: singer.name,
+        avatarUrl: singer.avatar_url,
+        email: singer.email,
+        roles: singer.membership?.roles ?? [],
+    }));
 }
 
 export default EventForm;

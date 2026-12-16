@@ -12,8 +12,8 @@ import Icon from '../../components/Icon';
 import AppHead from '../../components/AppHead';
 import EventForm from './EventForm';
 import useRoute from '../../hooks/useRoute';
- 
-const Create = ({ types, ensembles, setSidebarOpen }) => {
+
+const Create = ({ types, ensembles, roles, voiceParts, setSidebarOpen }) => {
 	const { route } = useRoute();
 
 	const breadcrumbs = [
@@ -39,7 +39,7 @@ const Create = ({ types, ensembles, setSidebarOpen }) => {
 				</PageHeaderContent>
 			</PageHeader>
 
-			<EventForm types={types} ensembles={ensembles} />
+			<EventForm types={types} ensembles={ensembles} roles={roles} voiceParts={voiceParts} />
 		</>
 	);
 };

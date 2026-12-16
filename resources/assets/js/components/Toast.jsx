@@ -30,7 +30,7 @@ const Toast = ({ show, close, title, titleClass = 'text-gray-900 font-medium', i
 							</div>
 							<div className="ml-4 flex-shrink-0 flex">
 								<button
-									className="inline-flex rounded-full bg-gray-600 p-1 text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+									className="bg-white rounded-md inline-flex text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
 									onClick={close}
 								>
 									<span className="sr-only">Close</span>

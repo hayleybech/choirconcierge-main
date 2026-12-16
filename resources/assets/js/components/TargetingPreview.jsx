@@ -125,7 +125,7 @@ const TargetingPreview = ({ className, description, previewUrl, requestData, act
 							{previewMembers.map(member => (
 								<li
 									key={member.id}
-									className="flex min-w-0 items-center gap-2 p-2 sm:rounded-md sm:border sm:border-gray-200 sm:bg-white sm:p-2"
+									className="flex min-w-0 items-center gap-2 p-2 sm:rounded-md sm:border sm:border-gray-200 bg-white sm:p-2"
 								>
 									{member.avatar_url ? (
 										<img

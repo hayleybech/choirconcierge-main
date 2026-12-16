@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\EventRequest;
 use App\Models\Event;
-use App\Models\Membership;
 use App\Notifications\EventUpdated;
 use App\Services\DeleteRecurringEvent;
+use App\Services\MemberTargetingPreview;
 use App\Services\UpdateRecurringEvent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 
 class RecurringEventController extends Controller
@@ -43,18 +44,41 @@ class RecurringEventController extends Controller
      * @param string $mode 'single'|'following'|'all'
      * @return RedirectResponse
      */
-    public function update(Event $event, EventRequest $request, string $mode): RedirectResponse
+    public function update(Event $event, EventRequest $request, MemberTargetingPreview $targetingPreview, string $mode): RedirectResponse
     {
         if (! $event->is_repeating) {
             return back()->with(['error' => 'The server tried to edit a non-repeating event incorrectly.']);
         }
+
+        $validated = $request->validated();
         $original = $event->getOriginal();
 
-        UpdateRecurringEvent::handle($mode, $event, Arr::except($request->validated(), ['send_notification', 'notification_message']));
+        UpdateRecurringEvent::handle($mode, $event, Arr::except($validated, [
+            'send_notification',
+            'notification_message',
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+        ]));
 
-        if ($request->input('send_notification')) {
+        if (array_intersect(['ensembles', 'member_singer_ids', 'member_role_ids', 'member_voice_part_ids'], array_keys($validated))) {
+            $ensembleIds = $validated['ensembles'] ?? $event->ensembles()->pluck('ensembles.id')->all();
+            $targets = Arr::only($validated, [
+                'member_singer_ids',
+                'member_role_ids',
+                'member_voice_part_ids',
+            ]);
+
+            if ($mode === 'single') {
+                $event->syncTargetingOnOccurrence($ensembleIds, $targets);
+            } else {
+                $event->syncTargetingToRepeats($ensembleIds, $targets);
+            }
+        }
+
+        if ($validated['send_notification'] ?? false) {
             $notification = new EventUpdated($event, $original, $request->input('notification_message'));
-            $recipients = Membership::active()->with('user')->get()->map(fn ($singer) => $singer->user);
+            $recipients = $this->targetingRecipients($targetingPreview, $event);
             Notification::send($recipients, $notification);
             $notification->log($event->id, $recipients->first());
         }
@@ -62,6 +86,19 @@ class RecurringEventController extends Controller
         return redirect()
             ->route('events.show', [$event])
             ->with(['status' => 'Event updated. ']);
+    }
+
+    private function targetingRecipients(MemberTargetingPreview $targetingPreview, Event $event): Collection
+    {
+        $targets = $event->memberTargetSelectionValues();
+
+        return $targetingPreview->eligibleMembers([
+            'audience_type' => 'event_members',
+            'singer_ids' => $targets['member_singer_ids'],
+            'role_ids' => $targets['member_role_ids'],
+            'voice_part_ids' => $targets['member_voice_part_ids'],
+            'ensemble_ids' => $event->ensembles()->pluck('ensembles.id')->all(),
+        ])->get()->pluck('user');
     }
 
     /**

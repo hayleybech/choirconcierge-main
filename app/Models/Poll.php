@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Traits\TenantTimezoneDates;
 use App\Models\Traits\HasEnsembles;
+use App\Models\Traits\HasMemberTargets;
 use Database\Factories\PollFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
 class Poll extends Model
 {
     /** @use HasFactory<PollFactory> */
-    use BelongsToTenant, TenantTimezoneDates, HasFactory, HasEnsembles;
+    use BelongsToTenant, TenantTimezoneDates, HasFactory, HasEnsembles, HasMemberTargets;
 
     protected $fillable = [
         'title',
@@ -35,6 +36,26 @@ class Poll extends Model
             'is_anonymous' => 'boolean',
             'is_closed' => 'boolean',
         ];
+    }
+
+    protected function memberTargetModelClass(): string
+    {
+        return PollMemberTarget::class;
+    }
+
+    protected function supportsMemberSingerStatusTargets(): bool
+    {
+        return false;
+    }
+
+    protected function memberTargetTable(): string
+    {
+        return 'poll_member_targets';
+    }
+
+    protected function memberTargetForeignKey(): string
+    {
+        return 'poll_id';
     }
 
     public function getCloseAtAttribute(?string $value): ?Carbon

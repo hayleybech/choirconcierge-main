@@ -26,7 +26,7 @@ class AttendanceReportController extends Controller
         $defaultStartsBefore = now();
 
         $events = QueryBuilder::for(Event::class)
-            ->with([])
+            ->with(['member_users', 'member_roles', 'member_voice_parts', 'member_singer_statuses'])
             ->allowedFilters([
                 AllowedFilter::exact('type.id')
                     ->default([$defaultEventType]),
@@ -112,7 +112,9 @@ class AttendanceReportController extends Controller
     {
         $memberships = Membership::with([
             'user',
+            'roles',
             'enrolments.voice_part',
+            'status',
             'statuses',
             'attendances' => fn($query) => $query->whereIn('event_id', $events->pluck('id')),
         ])

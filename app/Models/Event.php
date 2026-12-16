@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Traits\TenantTimezoneDates;
 use App\Models\Traits\HasEnsembles;
+use App\Models\Traits\HasMemberTargets;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -63,7 +64,7 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
  */
 class Event extends Model
 {
-    use BelongsToTenant, SoftDeletes, HasFactory, TenantTimezoneDates, HasEnsembles;
+    use BelongsToTenant, SoftDeletes, HasFactory, TenantTimezoneDates, HasEnsembles, HasMemberTargets;
 
     /**
      * The attributes that are mass assignable.
@@ -102,6 +103,56 @@ class Event extends Model
         'repeat_until' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    protected function memberTargetModelClass(): string
+    {
+        return EventMemberTarget::class;
+    }
+
+    protected function supportsMemberSingerStatusTargets(): bool
+    {
+        return false;
+    }
+
+    protected function memberTargetTable(): string
+    {
+        return 'event_member_targets';
+    }
+
+    protected function memberTargetForeignKey(): string
+    {
+        return 'event_id';
+    }
+
+    /**
+     * @param array<int, int|string> $ensembleIds
+     * @param array<string, array<int, int|string>|array<int, string>> $targets
+     */
+    public function syncTargetingToRepeats(array $ensembleIds, array $targets): void
+    {
+        $targets = array_replace($this->memberTargetSelectionValues(), $targets);
+        $this->syncTargeting($ensembleIds, $targets);
+        $this->repeat_children()->get()->each(fn (Event $event) => $event->syncTargeting($ensembleIds, $targets));
+    }
+
+    /**
+     * @param array<int, int|string> $ensembleIds
+     * @param array<string, array<int, int|string>|array<int, string>> $targets
+     */
+    public function syncTargetingOnOccurrence(array $ensembleIds, array $targets): void
+    {
+        $this->syncTargeting($ensembleIds, array_replace($this->memberTargetSelectionValues(), $targets));
+    }
+
+    /**
+     * @param array<int, int|string> $ensembleIds
+     * @param array<string, array<int, int|string>|array<int, string>> $targets
+     */
+    private function syncTargeting(array $ensembleIds, array $targets): void
+    {
+        $this->ensembles()->sync($ensembleIds);
+        $this->syncMemberTargets($targets);
+    }
 
     private ?Link $_add_to_calendar_link;
 
@@ -260,7 +311,8 @@ class Event extends Model
 
     public function relevant_memberships(): Builder
     {
-        return Membership::forEvent($this)->active();
+        return Membership::eligibleForEvent($this)
+            ->when(! $this->hasMemberTargets(), fn (Builder $query) => $query->active());
     }
 
     /**
@@ -291,12 +343,12 @@ class Event extends Model
         return VoicePart::withCount([
             'enrolments as singers_count' => function ($query) {
                 $query->whereHas('membership', function (Builder $query) {
-                    $query->forEvent($this);
+                    $query->eligibleForEvent($this);
                 });
             },
             'enrolments as singers_going_count' => function ($query) use ($response) {
                 $query->whereHas('membership', function (Builder $query) use ($response) {
-                    $query->forEvent($this)->whereHas('rsvps', function (Builder $query) use ($response) {
+                    $query->eligibleForEvent($this)->whereHas('rsvps', function (Builder $query) use ($response) {
                         $query->where('event_id', '=', $this->id)
                             ->where('response', '=', $response);
                     });

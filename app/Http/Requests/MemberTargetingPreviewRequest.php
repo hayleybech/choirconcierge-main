@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Enums\SingerStatus;
+use App\Models\Event;
 use App\Models\Folder;
+use App\Models\Poll;
 use App\Models\UserGroup;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,6 +26,10 @@ class MemberTargetingPreviewRequest extends FormRequest
         return match ($this->input('audience_type')) {
             'folder_viewers', 'folder_editors' => $user->can('create', Folder::class)
                 || $user->can('update', Folder::class),
+            'poll_members' => $user->can('create', Poll::class)
+                || $user->can('update', Poll::class),
+            'event_members' => $user->can('create', Event::class)
+                || $user->can('update', Event::class),
             'mailing_list_recipients', 'mailing_list_senders' => $user->can('create', UserGroup::class)
                 || $user->can('update', UserGroup::class),
             default => false,
@@ -43,6 +49,8 @@ class MemberTargetingPreviewRequest extends FormRequest
                 Rule::in([
                     'folder_viewers',
                     'folder_editors',
+                    'poll_members',
+                    'event_members',
                     'mailing_list_recipients',
                     'mailing_list_senders',
                 ]),

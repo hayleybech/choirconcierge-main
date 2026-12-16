@@ -25,7 +25,7 @@ class ICalController extends Controller
         );
 
         if ($isLegacy) {
-            return $this->response(Event::query()->get(), true);
+            return $this->response(Event::query()->whereDoesntHave('memberTargets')->get(), true);
         }
 
         $user = User::query()->findOrFail(Crypt::decryptString($request->string('user')->toString()));
@@ -36,6 +36,7 @@ class ICalController extends Controller
 
         $events = Event::query()
             ->forEnsembles($user)
+            ->visibleTo($user)
             ->get();
 
         return $this->response($events);

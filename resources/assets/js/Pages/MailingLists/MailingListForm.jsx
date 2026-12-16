@@ -211,9 +211,9 @@ const MailingListForm = ({ list, roles = [], voiceParts = [], singerStatuses = [
 					className={activeTab === 'recipients' ? '' : 'hidden'}
 				>
 					<FormSection
-						title="Recipients"
-						description="Decide who can receive emails from this address. For chat lists, these people can also send."
-						gridClassName="lg:grid-cols-7"
+							title="Recipients"
+							description="Decide who can receive emails from this address. For chat lists, these people can also send."
+							gridClassName="gap-y-8 sm:gap-y-8 lg:grid-cols-7"
 					>
 						{ensembles.length > 1 && (
 							<fieldset className="bg-purple-100 border border-purple-700 p-4 rounded sm:col-span-6">
@@ -326,7 +326,7 @@ const MailingListForm = ({ list, roles = [], voiceParts = [], singerStatuses = [
 						<FormSection
 							title="Senders"
 							description="Add people who can send emails to this address."
-							gridClassName="lg:grid-cols-7"
+							gridClassName="gap-y-8 sm:gap-y-8 lg:grid-cols-7"
 						>
 							{ensembles.length > 1 && (
 								<fieldset className="bg-purple-100 border border-purple-700 p-4 rounded sm:col-span-6">

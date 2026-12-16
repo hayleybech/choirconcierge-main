@@ -12,10 +12,12 @@ use App\Models\Attendance;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\EventType;
-use App\Models\Membership;
+use App\Models\Role;
+use App\Models\VoicePart;
 use App\Notifications\EventCreated;
 use App\Notifications\EventUpdated;
 use App\Services\ForumTopicList;
+use App\Services\MemberTargetingPreview;
 use App\Services\UpdateSingleEventStrategy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -65,22 +68,33 @@ class EventController extends Controller
     {
         return Inertia::render('Events/Create', [
             'types' => EventType::all()->values(),
-            'ensembles' => Ensemble::all()->values(),
+            ...$this->targetingOptions(),
         ]);
     }
 
-    public function store(EventRequest $request): RedirectResponse
+    public function store(EventRequest $request, MemberTargetingPreview $targetingPreview): RedirectResponse
     {
         $validated = $request->validated();
-        $event = Event::create($request->safe()->except(['send_notification', 'notification_message', 'ensembles']));
-
-        if (array_key_exists('ensembles', $validated)) {
-            $event->ensembles()->sync($validated['ensembles'] ?? []);
-        }
+        $event = Event::create($request->safe()->except([
+            'send_notification',
+            'notification_message',
+            'ensembles',
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+        ]));
+        $event->syncTargetingToRepeats(
+            $validated['ensembles'] ?? [],
+            collect($validated)->only([
+                'member_singer_ids',
+                'member_role_ids',
+                'member_voice_part_ids',
+            ])->all(),
+        );
 
         if (!$request->has('send_notification') || $request->boolean('send_notification')) {
             $notification = new EventCreated($event);
-            $recipients = Membership::active()->with('user')->get()->pluck('user');
+            $recipients = $this->targetingRecipients($targetingPreview, $event);
             Notification::send($recipients, $notification);
             $notification->log($event->id, $recipients->first());
         }
@@ -160,36 +174,52 @@ class EventController extends Controller
 
     public function edit(Event $event, EventEditRequest $request): Response
     {
+        $event->load(['member_users', 'member_roles', 'member_voice_parts']);
+
         return Inertia::render('Events/Edit', [
             'event' => $event,
             'types' => EventType::all()->values(),
             'mode' => $request->validated('mode'),
-            'ensembles' => Ensemble::all()->values(),
+            ...$this->targetingOptions(),
         ]);
     }
 
-    public function update(Event $event, EventRequest $request)
+    public function update(Event $event, EventRequest $request, MemberTargetingPreview $targetingPreview): RedirectResponse
     {
         if ($event->is_repeating) {
             return back()->with(['status' => 'The server tried to edit a repeating event incorrectly.', 'success' => false]);
         }
 
         $validated = $request->validated();
-        $event->fill($request->safe()->except(['send_notification', 'notification_message', 'ensembles']));
+        $event->fill($request->safe()->except([
+            'send_notification',
+            'notification_message',
+            'ensembles',
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+        ]));
         $original = $event->getOriginal();
         $event->save();
-
-        if (array_key_exists('ensembles', $validated)) {
-            $event->ensembles()->sync($validated['ensembles'] ?? []);
-        }
 
         if (($validated['is_repeating'] ?? false) && !$event->isRepeatDirty()) {
             $event->createRepeats();
         }
 
+        if (array_intersect(['ensembles', 'member_singer_ids', 'member_role_ids', 'member_voice_part_ids'], array_keys($validated))) {
+            $event->syncTargetingToRepeats(
+                $validated['ensembles'] ?? $event->ensembles()->pluck('ensembles.id')->all(),
+                collect($validated)->only([
+                    'member_singer_ids',
+                    'member_role_ids',
+                    'member_voice_part_ids',
+                ])->all(),
+            );
+        }
+
         if ($validated['send_notification'] ?? false) {
             $notification = new EventUpdated($event, $original, $validated['notification_message'] ?? null);
-            $recipients = Membership::active()->with('user')->get()->pluck('user');
+            $recipients = $this->targetingRecipients($targetingPreview, $event);
             Notification::send($recipients, $notification);
             $notification->log($event->id, $recipients->first());
         }
@@ -229,6 +259,7 @@ class EventController extends Controller
         $clone->type()->associate($event->type);
 
         $clone->save();
+        $clone->syncTargetingToRepeats($event->ensembles->modelKeys(), $event->memberTargetSelectionValues());
 
         return redirect()
             ->route('events.show', [$clone])
@@ -288,6 +319,7 @@ class EventController extends Controller
     {
         return QueryBuilder::for(Event::class)
             ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->allowedFilters([
                 'title',
                 AllowedFilter::exact('type.id'),
@@ -315,5 +347,28 @@ class EventController extends Controller
             ->defaultSort('start_date')
             ->paginate(50)->appends(request()->query())
             ->through(fn($event) => $event->append(['is_repeat_parent']));
+    }
+
+    /** @return array<string, mixed> */
+    private function targetingOptions(): array
+    {
+        return [
+            'ensembles' => Ensemble::all()->values(),
+            'roles' => Role::where('name', '!=', 'User')->get()->values(),
+            'voiceParts' => VoicePart::all()->values(),
+        ];
+    }
+
+    private function targetingRecipients(MemberTargetingPreview $targetingPreview, Event $event): Collection
+    {
+        $targets = $event->memberTargetSelectionValues();
+
+        return $targetingPreview->eligibleMembers([
+            'audience_type' => 'event_members',
+            'singer_ids' => $targets['member_singer_ids'],
+            'role_ids' => $targets['member_role_ids'],
+            'voice_part_ids' => $targets['member_voice_part_ids'],
+            'ensemble_ids' => $event->ensembles()->pluck('ensembles.id')->all(),
+        ])->get()->pluck('user');
     }
 }

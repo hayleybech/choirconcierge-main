@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PollRequest;
-use App\Models\Membership;
 use App\Models\Poll;
 use App\Models\Ensemble;
+use App\Models\Role;
+use App\Models\VoicePart;
 use App\Notifications\PollCreated;
+use App\Services\MemberTargetingPreview;
 use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -29,6 +31,7 @@ class PollController extends Controller
     {
         $query = Poll::query()
             ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->with(['options', 'ensembles'])
             ->withCount(['votes' => function ($query) {
                 $query->select(DB::raw('count(distinct membership_id)'));
@@ -74,30 +77,41 @@ class PollController extends Controller
     public function create(): Response
     {
         return Inertia::render('Polls/Create', [
-            'ensembles' => Ensemble::all(),
+            ...$this->targetingOptions(),
         ]);
     }
 
-    public function store(PollRequest $request): RedirectResponse
+    public function store(PollRequest $request, MemberTargetingPreview $targetingPreview): RedirectResponse
     {
-        $poll = Poll::create($request->safe()->except(['options', 'ensemble_ids']));
+        $validated = $request->validated();
+        $targetSelections = collect($validated)->only([
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+        ])->all();
+        $poll = Poll::create($request->safe()->except([
+            'options',
+            'ensemble_ids',
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+        ]));
 
         $options = collect($request->input('options', []))
             ->map(fn ($label) => ['label' => $label]);
         $poll->options()->createMany($options->all());
 
         $poll->ensembles()->sync($request->input('ensemble_ids', []));
-
-        $members = Membership::active()->with('user');
-
-        if ($request->filled('ensemble_ids') && count($request->input('ensemble_ids')) > 0) {
-            $members->whereHas('enrolments', function ($query) use ($request) {
-                $query->whereIn('ensemble_id', $request->input('ensemble_ids'));
-            });
-        }
+        $poll->syncMemberTargets($targetSelections);
 
         $notification = new PollCreated($poll);
-        $recipients = $members->get()->pluck('user');
+        $recipients = $targetingPreview->eligibleMembers([
+            'audience_type' => 'poll_members',
+            'singer_ids' => $validated['member_singer_ids'] ?? [],
+            'role_ids' => $validated['member_role_ids'] ?? [],
+            'voice_part_ids' => $validated['member_voice_part_ids'] ?? [],
+            'ensemble_ids' => $validated['ensemble_ids'] ?? [],
+        ])->get()->pluck('user');
         Notification::send($recipients, $notification);
         $notification->log($poll->id, $recipients->first());
 
@@ -126,10 +140,10 @@ class PollController extends Controller
 
     public function edit(Poll $poll): Response
     {
-        $poll->load(['options', 'ensembles']);
+        $poll->load(['options', 'ensembles', 'member_users', 'member_roles', 'member_voice_parts']);
         return Inertia::render('Polls/Edit', [
             'poll' => $poll,
-            'ensembles' => Ensemble::all(),
+            ...$this->targetingOptions(),
         ]);
     }
 
@@ -138,7 +152,16 @@ class PollController extends Controller
         $validated = $request->validated();
 
         $poll->update(collect($validated)
-            ->except(['options', 'option_ids', 'send_notification', 'ensemble_ids', 'is_anonymous'])
+            ->except([
+                'options',
+                'option_ids',
+                'send_notification',
+                'ensemble_ids',
+                'is_anonymous',
+                'member_singer_ids',
+                'member_role_ids',
+                'member_voice_part_ids',
+            ])
             ->all());
 
         $existingOptions = $poll->options()->get()->keyBy('id');
@@ -161,6 +184,14 @@ class PollController extends Controller
 
         $poll->options()->whereNotIn('id', $retainedOptionIds)->delete();
         $poll->ensembles()->sync($validated['ensemble_ids'] ?? []);
+        if (collect(['member_singer_ids', 'member_role_ids', 'member_voice_part_ids'])
+            ->contains(fn (string $key): bool => array_key_exists($key, $validated))) {
+            $poll->syncMemberTargets(collect($validated)->only([
+                'member_singer_ids',
+                'member_role_ids',
+                'member_voice_part_ids',
+            ])->all());
+        }
 
         return redirect()->route('polls.show', [$poll])->with(['status' => 'Poll updated.']);
     }
@@ -229,6 +260,8 @@ class PollController extends Controller
 
     public function vote(Request $request, Poll $poll): RedirectResponse
     {
+        $this->authorize('view', $poll);
+
         if ($poll->is_closed) {
             return back()->with(['status' => 'Poll is closed.', 'success' => false]);
         }
@@ -276,5 +309,15 @@ class PollController extends Controller
             'close_at' => null,
         ]);
         return back()->with(['status' => 'Poll re-opened.']);
+    }
+
+    /** @return array<string, mixed> */
+    private function targetingOptions(): array
+    {
+        return [
+            'ensembles' => Ensemble::all()->values(),
+            'roles' => Role::where('name', '!=', 'User')->get()->values(),
+            'voiceParts' => VoicePart::all()->values(),
+        ];
     }
 }

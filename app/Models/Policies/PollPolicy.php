@@ -2,6 +2,7 @@
 
 namespace App\Models\Policies;
 
+use App\Enums\SingerStatus;
 use App\Models\Poll;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
@@ -49,7 +50,15 @@ class PollPolicy
      */
     public function view(User $user, Poll $poll)
     {
+        if (! $poll->isVisibleTo($user)) {
+            return false;
+        }
+
         if ($poll->ensembles->isNotEmpty() && ! $user->membership->hasAbility('polls_update')) {
+            if ($user->membership->status?->status !== SingerStatus::MEMBERS) {
+                return false;
+            }
+
             $userEnsembles = $user->membership->enrolments->pluck('ensemble_id');
             if ($poll->ensembles->pluck('id')->intersect($userEnsembles)->isEmpty()) {
                 return false;

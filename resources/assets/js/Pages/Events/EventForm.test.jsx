@@ -1,9 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useForm, usePage } from '@inertiajs/react';
 import { vi } from 'vitest';
 import EventForm from './EventForm';
 
+const { axiosPostSpy } = vi.hoisted(() => ({ axiosPostSpy: vi.fn() }));
+
+vi.mock('axios', () => ({ default: { post: axiosPostSpy } }));
 vi.mock('@inertiajs/react', () => ({ useForm: vi.fn(), usePage: vi.fn() }));
 vi.mock('../../components/FormSection', async () => {
 	const React = await vi.importActual('react');
@@ -45,9 +48,41 @@ vi.mock('../../components/FormFooter', async () => {
 });
 vi.mock('../../components/inputs/TextInput', () => ({ default: () => null }));
 vi.mock('../../components/inputs/Error', () => ({ default: () => null }));
-vi.mock('../../components/inputs/CheckboxGroup', () => ({ default: () => null }));
+vi.mock('../../components/inputs/CheckboxGroup', async () => {
+	const React = await vi.importActual('react');
+
+	return {
+		default: ({ name, options, value = [], updateFn, renderOption }) =>
+			React.createElement(
+				'div',
+				null,
+				options.map(option =>
+					React.createElement(
+						'label',
+						{ key: option.id },
+						React.createElement('input', {
+							type: 'checkbox',
+							name,
+							value: option.id,
+							checked: value.includes(option.id),
+							onChange: event =>
+								updateFn(
+									event.target.checked
+										? [...value, option.id]
+										: value.filter(id => id !== option.id)
+								),
+						}),
+						renderOption ? renderOption(option) : option.name
+					)
+				)
+			),
+	};
+});
 vi.mock('../../components/inputs/RadioGroup', () => ({ default: () => null }));
-vi.mock('../../components/inputs/Help', () => ({ default: () => null }));
+vi.mock('../../components/inputs/Help', async () => {
+	const React = await vi.importActual('react');
+	return { default: ({ children }) => React.createElement('div', null, children) };
+});
 vi.mock('../../components/inputs/ButtonLinkV2', async () => {
 	const React = await vi.importActual('react');
 	return { default: ({ href, children }) => React.createElement('a', { href }, children) };
@@ -62,9 +97,17 @@ vi.mock('../../components/inputs/Time', () => ({ default: () => null }));
 vi.mock('../../components/inputs/DetailToggle', () => ({ default: () => null }));
 vi.mock('../../components/inputs/RichTextInput', () => ({ default: () => null }));
 vi.mock('../../hooks/useRoute', () => ({ default: () => ({ route: name => `/${name.replace(/\./g, '/')}` }) }));
+vi.mock('../../components/inputs/SingerSelect', async () => {
+	const React = await vi.importActual('react');
+	return {
+		default: ({ ariaLabel, updateFn }) =>
+			React.createElement('button', { type: 'button', onClick: () => updateFn([42]) }, `Select ${ariaLabel}`),
+	};
+});
 
-describe('EventForm notifications', () => {
+	describe('EventForm notifications', () => {
 	beforeEach(() => {
+		axiosPostSpy.mockResolvedValue({ data: [] });
 		usePage.mockReturnValue({ props: { tenant: { timezone_label: 'UTC' } } });
 		useForm.mockImplementation(initialData => {
 			const [data, setData] = React.useState(initialData);
@@ -117,5 +160,46 @@ describe('EventForm notifications', () => {
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Send "Event Updated" notification to singers?' }));
 
 		expect(screen.getByText('Message (optional)')).toBeTruthy();
+	});
+
+	it('shows Details and Member Targeting tabs with event details kept in Details', () => {
+		render(<EventForm types={[]} ensembles={[]} />);
+
+		expect(screen.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('tab', { name: 'Member Targeting' }).getAttribute('aria-selected')).toBe('false');
+		expect(screen.getByRole('tabpanel', { name: 'Details' }).className).not.toContain('hidden');
+		expect(screen.getByRole('tabpanel', { name: 'Details' }).textContent).toContain('Notifications');
+		expect(screen.getByRole('tabpanel', { name: 'Member Targeting' }).className).toContain('hidden');
+	});
+
+	it('previews event member targeting selections using the existing ensembles data key', async () => {
+		render(
+			<EventForm
+				types={[]}
+				ensembles={[
+					{ id: 7, name: 'Choir A' },
+					{ id: 8, name: 'Choir B' },
+				]}
+				roles={[{ id: 11, name: 'Admin' }]}
+				voiceParts={[{ id: 22, title: 'Soprano', colour: 'blue' }]}
+			/>
+		);
+
+		expect(screen.queryByText('Singer Statuses')).toBeNull();
+		fireEvent.click(screen.getByRole('tab', { name: 'Member Targeting' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Select Specific singers' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Choir A' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Admin' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Soprano' }));
+
+		await waitFor(() => {
+			expect(axiosPostSpy).toHaveBeenLastCalledWith('/member-targeting/preview', {
+				audience_type: 'event_members',
+				singer_ids: [42],
+				role_ids: [11],
+				voice_part_ids: [22],
+				ensemble_ids: [7],
+			});
+		});
 	});
 });

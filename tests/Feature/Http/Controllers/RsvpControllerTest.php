@@ -318,6 +318,23 @@ class RsvpControllerTest extends TestCase
         $response->assertForbidden();
     }
 
+    public function test_cannot_rsvp_to_an_event_when_not_in_its_member_targets(): void
+    {
+        $targetedMember = Membership::factory()->create();
+        $excludedMember = Membership::factory()->create();
+        $event = Event::factory()->create();
+        $event->syncMemberTargets(['member_singer_ids' => [$targetedMember->user_id]]);
+
+        $this->actingAs($excludedMember->user)
+            ->post(the_tenant_route('events.rsvps.store', $event), ['rsvp_response' => 'yes'])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('rsvps', [
+            'event_id' => $event->id,
+            'membership_id' => $excludedMember->id,
+        ]);
+    }
+
     public function test_index_can_filter_by_rsvp_response(): void
     {
         $role = Role::create(['name' => 'Admin', 'abilities' => ['rsvps_view']]);
