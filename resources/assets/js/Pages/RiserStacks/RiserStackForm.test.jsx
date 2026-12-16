@@ -3,9 +3,33 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useForm, usePage } from '@inertiajs/react';
 import { useMediaQuery } from 'react-responsive';
 import { vi } from 'vitest';
-import RiserStackForm from './RiserStackForm';
+import RiserStackForm, { centerDragPreviewOverCursor, getDragCollision } from './RiserStackForm';
 
 const { postSpy, putSpy } = vi.hoisted(() => ({ postSpy: vi.fn(), putSpy: vi.fn() }));
+
+describe('riser stack drag collision', () => {
+	it('uses a spot’s current rectangle after the page scrolls', () => {
+		const node = document.createElement('div');
+		vi.spyOn(node, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 20, 20));
+		const spot = {
+			id: 'spot-1',
+			key: 'spot-1',
+			data: {current: {}},
+			disabled: false,
+			node: {current: node},
+			rect: {current: null},
+		};
+		const collisions = getDragCollision({
+			active: {id: 'singer-1', data: {current: {}}, rect: {current: {initial: null, translated: null}}},
+			collisionRect: {top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0},
+			pointerCoordinates: {x: 20, y: 20},
+			droppableContainers: [spot],
+			droppableRects: new Map([['spot-1', {x: 100, y: 100, top: 100, left: 100, right: 120, bottom: 120, width: 20, height: 20}]]),
+		});
+
+		expect(collisions.map(collision => collision.id)).toEqual(['spot-1']);
+	});
+});
 
 vi.mock('@inertiajs/react', () => ({ useForm: vi.fn(), usePage: vi.fn() }));
 vi.mock('react-responsive', () => ({ useMediaQuery: vi.fn() }));
@@ -60,6 +84,7 @@ vi.mock('../../hooks/useRoute', () => ({ default: () => ({ route: name => `/${na
 vi.mock('../../hooks/useMetricImperialPreference', () => ({ default: () => false }));
 
 const renderRiserStackForm = ({
+	stack = null,
 	singers = [],
 	voiceParts = [],
 	roles = [],
@@ -67,6 +92,7 @@ const renderRiserStackForm = ({
 } = {}) =>
 	render(
 		<RiserStackForm
+			stack={stack}
 			voiceParts={voiceParts}
 			singers={singers}
 			roles={roles}
@@ -138,6 +164,15 @@ describe('RiserStackForm', () => {
 		});
 	});
 
+	it('centers the drag preview under the pointer independently of the holding row width', () => {
+		expect(centerDragPreviewOverCursor({
+			activatorEvent: {clientX: 130, clientY: 45},
+			activeNodeRect: {left: 10, top: 20, width: 420, height: 52},
+			overlayNodeRect: {width: 72, height: 72},
+			transform: {x: 50, y: 25},
+		})).toEqual({x: 134, y: 14});
+	});
+
 	it('filters holding-area singers by name', () => {
 		renderLayoutForm({ singers, voiceParts });
 
@@ -147,6 +182,7 @@ describe('RiserStackForm', () => {
 
 		expect(getHoldingAreaSingerNames()).toEqual(['Bea Alpha']);
 	});
+
 
 	it('sorts holding-area singers by first name by default', () => {
 		renderLayoutForm({ singers: [...singers].reverse(), voiceParts });

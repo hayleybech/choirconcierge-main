@@ -1,7 +1,7 @@
 import React from 'react';
+import { useDroppable } from '@dnd-kit/core';
 import classNames from "../../classNames";
-import {cmToInFt} from "../../Pages/Singers/components/HeightToggle";
-import VoicePartTag from "../VoicePartTag";
+import RiserStackHoldingAreaSinger from "./RiserStackHoldingAreaSinger";
  
 const RiserStackHoldingArea = ({
 	voiceParts,
@@ -13,8 +13,16 @@ const RiserStackHoldingArea = ({
 	selectedSinger,
 	moveSelectedSingerToHoldingArea,
 	showImperial,
+	dragEnabled = false,
+	isDragTarget = false,
 }) => {
 	const sortedSingers = sortSingers(singers, sort, sortDir);
+	const {setNodeRef, isOver} = useDroppable({
+		id: 'riser-holding-area',
+		data: {type: 'holding-area'},
+		disabled: !dragEnabled,
+	});
+	const shouldHighlightHoldingArea = (selectedSinger && !holdingAreaContainsSelectedSinger()) || isDragTarget || isOver;
 
 	function getSingerVoiceParts(singer) {
 		return voiceParts.filter(voicePart =>
@@ -35,59 +43,40 @@ const RiserStackHoldingArea = ({
 
 	return (
 		<div
-			className={classNames('h-full overflow-y-auto relative', selectedSinger && !holdingAreaContainsSelectedSinger() && 'ring-2 ring-purple-500')}
+			ref={setNodeRef}
+			className={classNames(
+				'h-full overflow-y-auto relative',
+				shouldHighlightHoldingArea && 'ring-2 ring-purple-500'
+			)}
 			aria-label="Holding Area"
 		>
 			<ul role="list" className="relative z-0 divide-y divide-gray-200">
 				{sortedSingers.map(singer => (
-						<li key={singer.id}>
-							<div className={classNames(
-								'relative flex items-center justify-between space-x-3 px-6 sm:px-4 xl:px-6 py-2',
-								selectedSinger?.id === singer.id ? 'bg-purple-400 ring-2 ring-inset ring-purple-500' : 'bg-white hover:bg-purple-300'
-							)}>
-								<div className="flex min-w-0 items-center space-x-2 xl:space-x-3">
-									<div className="shrink-0">
-										<img className="size-6 xl:size-8 rounded-md" src={singer.user.avatar_url} alt={singer.user.name} />
-									</div>
-									<div className="flex min-w-0 items-center justify-between">
-										<button type="button" onClick={() => toggleSelectedSinger(singer)} className="focus:outline-none">
-											{/* Extend touch target to entire panel */}
-											<span className="absolute inset-0" aria-hidden="true" />
-											<span className="truncate text-sm font-medium">{singer.user.name}</span>
-										</button>
-									</div>
-								</div>
-								<div className="relative z-10 flex shrink-0 items-center gap-3 pointer-events-none">
-									<div className="flex items-center gap-1">
-										{getSingerVoiceParts(singer).map(voicePart => (
-											<VoicePartTag
-												key={voicePart.id}
-												title={voicePart.title}
-												colour={voicePart.colour}
-												compact
-											/>
-										))}
-									</div>
-									<div className="text-sm text-gray-500 sm:hidden lg:block">
-										{!Number.isNaN(singer.user.height) && (
-											<>
-												{showImperial
-													? `${cmToInFt(singer.user.height).feet} ft ${cmToInFt(singer.user.height).feet} in`
-													: `${Math.round(singer.user.height)} cm`}
-											</>
-										)}
-									</div>
-								</div>
-							</div>
-						</li>
-					))}
+					<RiserStackHoldingAreaSinger
+						key={singer.id}
+						singer={singer}
+						voiceParts={getSingerVoiceParts(singer)}
+						isSelected={selectedSinger?.id === singer.id}
+						onSelect={() => toggleSelectedSinger(singer)}
+						showImperial={showImperial}
+						dragEnabled={dragEnabled}
+					/>
+			))}
 			</ul>
 			{selectedSinger && !holdingAreaContainsSelectedSinger() &&
-				<button type="button" onClick={moveSelectedSingerToHoldingArea} className="focus:outline-none">
+				<button
+					type="button"
+					aria-label={`Return ${selectedSinger.user.name} to holding area`}
+					onClick={moveSelectedSingerToHoldingArea}
+					className="focus:outline-none"
+				>
 					{/* Extend touch target to entire panel */}
-					<span className="absolute inset-0 z-20 hover:bg-purple-400 opacity-50" aria-hidden="true"/>
+					<span className="absolute inset-0 z-20 bg-purple-400 opacity-50" aria-hidden="true"/>
 				</button>
 			}
+			{(isDragTarget || isOver) && !selectedSinger && (
+				<div className="pointer-events-none absolute inset-0 z-20 bg-purple-400 opacity-50" aria-hidden="true" />
+			)}
 		</div>
 	);
 }

@@ -38,8 +38,8 @@ const RiserStackSinger = ({ singerId, name, imageUrl, radius, onClick, isSelecte
 				r={radius}
 				style={{
 					fill: `url(#img_${singerId})`,
-					stroke: voicePartStrokeColour || (isSelected ? 'var(--color-purple-500)' : 'transparent'),
-					strokeWidth: isSelected ? '4px' : '2px',
+					stroke: isSelected ? 'var(--color-purple-500)' : voicePartStrokeColour || 'transparent',
+					strokeWidth: isSelected ? '3px' : '2px',
 				}}
 				onClick={onClick}
 			/>

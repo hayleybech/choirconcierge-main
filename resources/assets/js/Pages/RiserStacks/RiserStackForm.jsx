@@ -1,5 +1,16 @@
 import React, {useState} from 'react';
 import { useForm, usePage } from "@inertiajs/react";
+import {
+	closestCenter,
+	DndContext,
+	DragOverlay,
+	KeyboardSensor,
+	PointerSensor,
+	pointerWithin,
+	useSensor,
+	useSensors,
+} from '@dnd-kit/core';
+import { useMediaQuery } from 'react-responsive';
 import FormSection from "../../components/FormSection";
 import Label from "../../components/inputs/Label";
 import TextInput from "../../components/inputs/TextInput";
@@ -10,6 +21,8 @@ import Button from "../../components/inputs/ButtonV2";
 import RiserStackEditor from "../../components/RiserStack/RiserStackEditor";
 import DetailToggle from "../../components/inputs/DetailToggle";
 import RiserStackHoldingArea from "../../components/RiserStack/RiserStackHoldingArea";
+import RiserStackSingerDragPreview from "../../components/RiserStack/RiserStackSingerDragPreview";
+import { placeSingerAtRiserSpot, resolveRiserStackDropAction } from './riserStackDragDrop';
 import FormFooter from "../../components/FormFooter";
 import Form from "../../components/Form";
 import useRoute from "../../hooks/useRoute";
@@ -27,6 +40,10 @@ import {
 
 const RiserStackForm = ({ stack, voiceParts, singers, ensembles, roles = [] }) => {
     const { route } = useRoute();
+    const isDesktop = useMediaQuery({ query: '(min-width: 1024px)' });
+    const pointerSensor = useSensor(PointerSensor, {activationConstraint: {distance: 8}});
+    const keyboardSensor = useSensor(KeyboardSensor);
+    const sensors = useSensors(...(isDesktop ? [pointerSensor, keyboardSensor] : []));
     const [activeTab, setActiveTab] = useState('details');
     const tabs = [
         ['details', 'Details'],
@@ -63,6 +80,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles, roles = [] }) =
     }
 
     const [selectedSinger, setSelectedSinger] = useState(null);
+    const [activeDrag, setActiveDrag] = useState(null);
     const [holdingAreaSingers, setHoldingAreaSingers] = useState(singers);
     const singerFilters = [
         {
@@ -112,22 +130,49 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles, roles = [] }) =
     const visibleHoldingAreaSingers = filterHoldingAreaSingers(holdingAreaSingers, singerFilterData);
 
     function removeSingerFromHoldingArea(singerRemoving){
-        setHoldingAreaSingers(
-          holdingAreaSingers.filter(singer => singer.id !== singerRemoving.id)
-        );
+        setHoldingAreaSingers(previousSingers => previousSingers.filter(singer => singer.id !== singerRemoving.id));
     }
 
     function moveSingerToHoldingArea(singer){
+        if (!singer) {
+            return;
+        }
+
         removeSingerFromStack(singer);
 
-        setHoldingAreaSingers(holdingAreaSingers => {
-            holdingAreaSingers.push(singer)
-            return holdingAreaSingers;
-        });
+        setHoldingAreaSingers(previousSingers =>
+            previousSingers.some(holdingSinger => holdingSinger.id === singer.id)
+                ? previousSingers
+                : [...previousSingers, singer]
+        );
+        setSelectedSinger(null);
     }
 
     function removeSingerFromStack(singer){
         setData('singer_positions', data.singer_positions.filter(stackSinger => stackSinger.id !== singer.id));
+    }
+
+    function handleDragEnd({active, over}) {
+        setActiveDrag(null);
+
+        const action = resolveRiserStackDropAction(active.data.current, over?.data.current);
+
+        if (!action) {
+            setSelectedSinger(null);
+            return;
+        }
+
+        if (action.type === 'place-on-spot') {
+            if (action.source === 'holding') {
+                removeSingerFromHoldingArea(action.singer);
+            }
+
+            setData('singer_positions', placeSingerAtRiserSpot(data.singer_positions, action.singer, action.position));
+        } else if (action.type === 'return-to-holding-area') {
+            moveSingerToHoldingArea(action.singer);
+        }
+
+        setSelectedSinger(null);
     }
 
     return (
@@ -215,7 +260,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles, roles = [] }) =
 			>
 				<div className="px-8">
 					<div
-						className="mt-4 grid grid-cols-1 gap-y-4 gap-x-4 sm:mt-6 sm:gap-y-6 sm:grid-cols-3 lx:grid-cols-6"
+						className="mt-4 grid grid-cols-1 gap-y-4 gap-x-4 sm:mt-6 sm:gap-y-6 sm:grid-cols-3 lg:grid-cols-6"
 					>
 						<div className="sm:col-span-1">
 							<Label label="Rows" forInput="rows" />
@@ -276,90 +321,119 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles, roles = [] }) =
 					</div>
 				</div>
 
-				<div className="flex flex-wrap border-t">
-					<div className="w-full border-r border-gray-200 md:w-1/3 xl:w-2/7">
-						<IndexContainer
-							forceMobileFilters
-							showFilters={showSingerFilters}
-							tableControls={
-								<div
-									onKeyDown={event => {
-										if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
-											event.preventDefault();
-										}
-									}}
-								>
-									<TableControls
-										filters={singerFilters}
-										sorts={singerSorts}
-										form={singerFilterForm}
-										filterLabel="singers"
-										forceMobileLayout
-										onToggleFilters={() => setShowSingerFilters(previousValue => !previousValue)}
+				<DndContext
+					sensors={sensors}
+					collisionDetection={getDragCollision}
+					onDragStart={({active}) => {
+						setActiveDrag(active.data.current);
+						setSelectedSinger(null);
+					}}
+					onDragEnd={handleDragEnd}
+					onDragCancel={() => setActiveDrag(null)}
+				>
+					<div className="flex flex-wrap border-t">
+						<div className="w-full border-r border-gray-200 md:w-1/3 xl:w-2/7">
+							<IndexContainer
+								forceMobileFilters
+								showFilters={showSingerFilters}
+								tableControls={
+									<div
+										onKeyDown={event => {
+											if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+												event.preventDefault();
+											}
+										}}
+									>
+										<TableControls
+											filters={singerFilters}
+											sorts={singerSorts}
+											form={singerFilterForm}
+											filterLabel="singers"
+											forceMobileLayout
+											onToggleFilters={() => setShowSingerFilters(previousValue => !previousValue)}
+										/>
+									</div>
+								}
+								filterPane={
+									<FilterDrawer closeFn={() => setShowSingerFilters(false)}>
+										<Filters routeName="stacks.index" filters={singerFilters} form={singerFilterForm} forceMobile />
+									</FilterDrawer>
+								}
+								tableMobile={
+									<RiserStackHoldingArea
+										voiceParts={voiceParts}
+										singers={visibleHoldingAreaSingers}
+										allSingers={holdingAreaSingers}
+										sort={singerFilterData.sort}
+										sortDir={singerFilterData.sortDir}
+										setSelectedSinger={setSelectedSinger}
+										selectedSinger={selectedSinger}
+										moveSelectedSingerToHoldingArea={() => {
+											moveSingerToHoldingArea(selectedSinger);
+										}}
+										showImperial={showImperial}
+										dragEnabled={isDesktop}
 									/>
-								</div>
-							}
-							filterPane={
-								<FilterDrawer closeFn={() => setShowSingerFilters(false)}>
-									<Filters routeName="stacks.index" filters={singerFilters} form={singerFilterForm} forceMobile />
-								</FilterDrawer>
-							}
-							tableMobile={
-								<RiserStackHoldingArea
-									voiceParts={voiceParts}
-									singers={visibleHoldingAreaSingers}
-									allSingers={holdingAreaSingers}
-									sort={singerFilterData.sort}
-									sortDir={singerFilterData.sortDir}
-									setSelectedSinger={setSelectedSinger}
-									selectedSinger={selectedSinger}
-									moveSelectedSingerToHoldingArea={() => {
-										moveSingerToHoldingArea(selectedSinger);
-										setSelectedSinger(null);
-									}}
-									showImperial={showImperial}
-								/>
-							}
-							tableDesktop={
-								<RiserStackHoldingArea
-									voiceParts={voiceParts}
-									singers={visibleHoldingAreaSingers}
-									allSingers={holdingAreaSingers}
-									sort={singerFilterData.sort}
-									sortDir={singerFilterData.sortDir}
-									setSelectedSinger={setSelectedSinger}
-									selectedSinger={selectedSinger}
-									moveSelectedSingerToHoldingArea={() => {
-										moveSingerToHoldingArea(selectedSinger);
-										setSelectedSinger(null);
-									}}
-									showImperial={showImperial}
-								/>
-							}
-						/>
-					</div>
+								}
+								tableDesktop={
+									<RiserStackHoldingArea
+										voiceParts={voiceParts}
+										singers={visibleHoldingAreaSingers}
+										allSingers={holdingAreaSingers}
+										sort={singerFilterData.sort}
+										sortDir={singerFilterData.sortDir}
+										setSelectedSinger={setSelectedSinger}
+										selectedSinger={selectedSinger}
+										moveSelectedSingerToHoldingArea={() => {
+											moveSingerToHoldingArea(selectedSinger);
+										}}
+										showImperial={showImperial}
+										dragEnabled={isDesktop}
+										isDragTarget={activeDrag?.source === 'spot'}
+									/>
+								}
+							/>
+						</div>
 
-					<div className="w-full overflow-scroll md:w-2/3 xl:w-5/7">
-						<RiserStackEditor
-							editing
-							rows={parseInt(data.rows)}
-							columns={parseInt(data.columns)}
-							width={1000}
-							height={500}
-							frontRowOnFloor={data.front_row_on_floor}
-							spotsOnFrontRow={parseInt(data.front_row_length)}
-							singerPositions={data.singer_positions}
-							setPositions={value => setData('singer_positions', value)}
-							setSelectedSinger={setSelectedSinger}
-							selectedSinger={selectedSinger}
-							removeSingerFromHoldingArea={removeSingerFromHoldingArea}
-							showHeights={showHeights}
-							showImperial={showImperial}
-							currentUserId={user.id}
-							voiceParts={voiceParts}
-						/>
+						<div className="w-full overflow-scroll md:w-2/3 xl:w-5/7">
+							<RiserStackEditor
+								editing
+								rows={parseInt(data.rows)}
+								columns={parseInt(data.columns)}
+								width={1000}
+								height={500}
+								frontRowOnFloor={data.front_row_on_floor}
+								spotsOnFrontRow={parseInt(data.front_row_length)}
+								singerPositions={data.singer_positions}
+								setPositions={value => setData('singer_positions', value)}
+								setSelectedSinger={setSelectedSinger}
+								selectedSinger={selectedSinger}
+								removeSingerFromHoldingArea={removeSingerFromHoldingArea}
+								showHeights={showHeights}
+								showImperial={showImperial}
+								currentUserId={user.id}
+								voiceParts={voiceParts}
+								dragEnabled={isDesktop}
+								isDraggingSinger={Boolean(activeDrag)}
+							/>
+						</div>
 					</div>
-				</div>
+					<DragOverlay
+						modifiers={[centerDragPreviewOverCursor]}
+						dropAnimation={null}
+						style={{width: 72, height: 72}}
+					>
+						{activeDrag?.singer && (
+							<RiserStackSingerDragPreview
+								singer={activeDrag.singer}
+								showHeights={showHeights}
+								showImperial={showImperial}
+								currentUserId={user.id}
+								voiceParts={voiceParts}
+							/>
+						)}
+					</DragOverlay>
+				</DndContext>
 			</div>
 
 			<div className="px-3 pb-3">
@@ -398,4 +472,38 @@ function filterHoldingAreaSingers(singers, filterData) {
             (singer.roles ?? []).some(role => roleIds.some(roleId => String(role.id) === String(roleId)))
         )
     );
+}
+
+/** @param {Parameters<import('@dnd-kit/core').CollisionDetection>[0]} args */
+export function getDragCollision(args) {
+	const droppableRects = new Map(args.droppableRects);
+
+	args.droppableContainers.forEach(({id, node}) => {
+		const currentRect = node.current?.getBoundingClientRect();
+
+		if (currentRect) {
+			droppableRects.set(id, currentRect);
+		} else {
+			droppableRects.delete(id);
+		}
+	});
+
+	const collisionArgs = {
+		...args,
+		droppableRects,
+	};
+
+	return args.pointerCoordinates ? pointerWithin(collisionArgs) : closestCenter(collisionArgs);
+}
+
+export function centerDragPreviewOverCursor({activatorEvent, activeNodeRect, overlayNodeRect, transform}) {
+	if (!activatorEvent || !activeNodeRect || !overlayNodeRect || !('clientX' in activatorEvent)) {
+		return transform;
+	}
+
+	return {
+		...transform,
+		x: transform.x + activatorEvent.clientX - activeNodeRect.left - overlayNodeRect.width / 2,
+		y: transform.y + activatorEvent.clientY - activeNodeRect.top - overlayNodeRect.height / 2,
+	};
 }

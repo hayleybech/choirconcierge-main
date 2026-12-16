@@ -19,6 +19,8 @@ const RiserStackEditor = ({
   showImperial,
   currentUserId,
   voiceParts = [],
+  dragEnabled = false,
+  isDraggingSinger = false,
 }) => {
     const originModifier = {
         x: 0.5,
@@ -37,15 +39,15 @@ const RiserStackEditor = ({
     const rowHeightAlongRadius = useMemo(() => frameEndRadius / rows, [frameEndRadius, rows]);
 
     function moveSingerToStack(coords, singer) {
+        if (!singer) {
+            return;
+        }
+
         removeSingerFromHoldingArea(singer);
-
-        singer.position = {
-            row: coords.row,
-            column: coords.column,
-        };
-
-        singerPositions.push(singer);
-        setPositions(singerPositions);
+        setPositions([
+            ...singerPositions.filter(stackSinger => stackSinger.id !== singer.id),
+            {...singer, position: {row: coords.row, column: coords.column}},
+        ]);
 
         setSelectedSinger(null);
     }
@@ -82,6 +84,8 @@ const RiserStackEditor = ({
                     showImperial={showImperial}
                     currentUserId={currentUserId}
                     voiceParts={voiceParts}
+                    dragEnabled={dragEnabled}
+                    isDraggingSinger={isDraggingSinger}
                 />
 
             </svg>
