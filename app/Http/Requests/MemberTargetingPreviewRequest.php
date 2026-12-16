@@ -6,6 +6,7 @@ use App\Enums\SingerStatus;
 use App\Models\Event;
 use App\Models\Folder;
 use App\Models\Poll;
+use App\Models\Song;
 use App\Models\UserGroup;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,6 +31,8 @@ class MemberTargetingPreviewRequest extends FormRequest
                 || $user->can('update', Poll::class),
             'event_members' => $user->can('create', Event::class)
                 || $user->can('update', Event::class),
+            'song_members' => $user->can('create', Song::class)
+                || $user->can('update', Song::class),
             'mailing_list_recipients', 'mailing_list_senders' => $user->can('create', UserGroup::class)
                 || $user->can('update', UserGroup::class),
             default => false,
@@ -51,6 +54,7 @@ class MemberTargetingPreviewRequest extends FormRequest
                     'folder_editors',
                     'poll_members',
                     'event_members',
+                    'song_members',
                     'mailing_list_recipients',
                     'mailing_list_senders',
                 ]),

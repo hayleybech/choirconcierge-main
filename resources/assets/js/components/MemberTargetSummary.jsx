@@ -2,8 +2,10 @@ import React from 'react';
 import Badge from './Badge';
 import EnsembleBadge from './EnsembleBadge';
 import VoicePartTag from './VoicePartTag';
+import SingerStatus from '../SingerStatus';
+import SingerStatusTag from './SingerStatusTag';
 
-const MemberTargetSummary = ({ ensembles = [], member_users = [], member_roles = [], member_voice_parts = [] }) => {
+const MemberTargetSummary = ({ ensembles = [], member_users = [], member_roles = [], member_voice_parts = [], member_singer_statuses = [] }) => {
 	const tags = [
 		...ensembles.map(ensemble => <EnsembleBadge key={`ensemble-${ensemble.id}`} ensemble={ensemble} />),
 		...member_users.map(singer => (
@@ -21,6 +23,13 @@ const MemberTargetSummary = ({ ensembles = [], member_users = [], member_roles =
 				key={`voice-part-${voicePart.id}`}
 				title={voicePart.title}
 				colour={voicePart.colour}
+			/>
+		)),
+		...member_singer_statuses.map(status => (
+			<SingerStatusTag
+				key={`singer-status-${status.memberable_id}`}
+				status={new SingerStatus(status.memberable_id)}
+				withLabel
 			/>
 		)),
 	];

@@ -81,6 +81,8 @@ class DashController extends Controller
     private function getSongs()
     {
         return Song::whereHas('status', fn(Builder $query) => $query->where('title', 'Learning'))
+            ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->orderBy('title')
             ->get()
             ->append('my_learning');

@@ -16,6 +16,11 @@ trait HasMemberTargets
 {
     use SyncsPolymorphicRelationships;
 
+    protected function allowsUntargetedNonMemberAccess(): bool
+    {
+        return false;
+    }
+
     abstract protected function memberTargetModelClass(): string;
 
     abstract protected function memberTargetTable(): string;
@@ -187,7 +192,7 @@ trait HasMemberTargets
 
         $status = $membership->status?->status;
 
-        if ($status !== SingerStatus::MEMBERS) {
+        if ($status !== SingerStatus::MEMBERS && ! $this->allowsUntargetedNonMemberAccess()) {
             $query->whereDoesntHave('ensembles')
                 ->where(function (Builder $targetQuery): void {
                     $targetQuery->whereHas('member_users')

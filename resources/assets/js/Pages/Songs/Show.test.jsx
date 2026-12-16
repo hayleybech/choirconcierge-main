@@ -130,6 +130,28 @@ describe('Songs/Show', () => {
 		expect(within(summaryPanel).getByRole('heading', { name: 'Learning Summary' })).toBeTruthy();
 		expect(within(summaryPanel).getByRole('button', { name: 'View Roster' })).toBeTruthy();
 		expect(within(summaryPanel).getAllByTestId('learning-status')).toHaveLength(1);
+		expect(within(detailsSection).getByText('Available to')).toBeTruthy();
+		expect(within(detailsSection).getByText('All active members')).toBeTruthy();
+	});
+
+	it('shows the song audience tags in Details', () => {
+		const props = createProps();
+		props.song.ensembles = [{ id: 2, name: 'Chamber Choir' }];
+		props.song.member_users = [{ id: 3, name: 'Alex Singer' }];
+		props.song.member_roles = [{ id: 4, name: 'Section Leader' }];
+		props.song.member_voice_parts = [{ id: 5, title: 'Alto', colour: 'blue' }];
+		props.song.member_singer_statuses = [{ memberable_id: 'prospects' }];
+
+		render(<Show {...props} />);
+
+		const availableToLabel = screen.getByText('Available to');
+		const availableTo = availableToLabel.parentElement;
+		expect(availableTo.textContent).toContain('Alex Singer');
+		expect(availableTo.textContent).toContain('Section Leader');
+		expect(availableTo.textContent).toContain('Alto');
+		expect(availableTo.textContent).toContain('Prospects');
+		expect(availableTo.textContent).toContain('Chamber Choir');
+		expect(availableTo.textContent.indexOf('Chamber Choir')).toBeLessThan(availableTo.textContent.indexOf('Alex Singer'));
 	});
 
 	it('hides Learning Summary from viewers without song update permission', () => {

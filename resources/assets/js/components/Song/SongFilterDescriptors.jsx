@@ -10,7 +10,6 @@ export function createSongFilterDescriptors({
 	categories,
 	userEnsemblesCount,
 	ensembles,
-	showForProspectsDefault,
 }) {
 	return [
 		{
@@ -61,31 +60,6 @@ export function createSongFilterDescriptors({
 			drawerOrder: 2,
 			options: ensembles.map(ensemble => ({ id: ensemble.id, name: ensemble.name })),
 			renderOption: (option, compact) => <EnsembleBadge ensemble={option} compact={compact} />,
-		},
-		{
-			name: 'show_for_prospects',
-			label: 'Audition Songs',
-			type: 'choice',
-			multiple: true,
-			multipleBool: true,
-			defaultValue: [],
-			visible: showForProspectsDefault.length > 1,
-			showActions: true,
-			showDefaultMarker: true,
-			drawerAllValuesLabel: 'All',
-			drawerOrder: 3,
-			options: [
-				{ id: false, name: 'Non-Audition Songs' },
-				{ id: true, name: 'Audition Songs' },
-			],
-			renderOption: (option, compact) => (
-				<Badge
-					colour={option.id ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-800'}
-					compact={compact}
-				>
-					{option.name}
-				</Badge>
-			),
 		},
 	];
 }

@@ -10,6 +10,7 @@ use App\Http\Requests\BulkUpdateSongRequest;
 use App\Http\Requests\SongRequest;
 use App\Models\Ensemble;
 use App\Models\Membership;
+use App\Models\Role;
 use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\SongStatus;
@@ -17,12 +18,14 @@ use App\Models\VoicePart;
 use App\Notifications\SongPublished;
 use App\Notifications\SongUpdated;
 use App\Notifications\SongUploaded;
+use App\Services\MemberTargetingPreview;
 use App\Services\ForumTopicList;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -31,7 +34,10 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class SongController extends Controller
 {
-    public function __construct(private ForumTopicList $forumTopicList)
+    public function __construct(
+        private ForumTopicList $forumTopicList,
+        private MemberTargetingPreview $memberTargetingPreview,
+    )
     {
         $this->authorizeResource(Song::class);
     }
@@ -45,7 +51,6 @@ class SongController extends Controller
         $defaultStatuses = $statuses->where('title', '!=', 'Archived')->pluck('id')->toArray();
 
         $includeNonAuditionSongs = auth()->user()?->isSuperAdmin || auth()->user()?->membership->status->status === SingerStatus::MEMBERS;
-        $showForProspectsDefault = $includeNonAuditionSongs ? [false, true] : [true];
 
         $totalEnsemblesCount = Ensemble::count();
         $userEnsemblesCount = (auth()->user()?->isSuperAdmin || auth()->user()?->membership?->hasAbility('songs_update'))
@@ -53,14 +58,13 @@ class SongController extends Controller
             : auth()->user()?->membership?->enrolments->count() ?? 0;
 
         return Inertia::render('Songs/Index', [
-            'songs' => $this->getSongs($includePending, $defaultStatuses, $includeNonAuditionSongs, $showForProspectsDefault),
+            'songs' => $this->getSongs($includePending, $defaultStatuses, $includeNonAuditionSongs),
             'statuses' => SongStatus::query()
                 ->when(!$includePending, fn($query) => $query->where('title', '!=', 'Pending'))
                 ->get()
                 ->values(),
             'defaultStatuses' => $defaultStatuses,
             'categories' => SongCategory::all()->values(),
-            'showForProspectsDefault' => $showForProspectsDefault,
             'userEnsemblesCount' => $userEnsemblesCount,
             'ensembles' => Ensemble::query()
                 ->forUser('songs_update')
@@ -75,19 +79,41 @@ class SongController extends Controller
             'statuses' => SongStatus::all()->values(),
             'pitches' => Song::PITCHES,
             'ensembles' => Ensemble::all()->values(),
+            'singerStatuses' => array_map(fn (SingerStatus $status): array => [
+                'id' => $status->value,
+                'name' => $status->label(),
+                'slug' => $status->value,
+            ], SingerStatus::cases()),
+            'roles' => Role::query()->get()->values(),
+            'voiceParts' => VoicePart::query()->get()->values(),
         ]);
     }
 
     public function store(SongRequest $request): RedirectResponse
     {
-        $song = Song::create($request->safe()->except(['send_notification', 'notification_message']));
+        $validated = $request->validated();
+        $targetSelections = collect($validated)->only([
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+            'member_singer_statuses',
+        ])->all();
+        $song = Song::create(collect($validated)->except([
+            'send_notification',
+            'notification_message',
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+            'member_singer_statuses',
+        ])->all());
+        $song->syncMemberTargets($targetSelections);
 
         if (
             $song->status->title !== 'Pending'
             && (!$request->has('send_notification') || $request->boolean('send_notification'))
         ) {
             $notification = new SongUploaded($song);
-            $recipients = Membership::active()->with('user')->get()->pluck('user');
+            $recipients = $this->targetedRecipients($song);
             Notification::send($recipients, $notification);
             $notification->log($song->id, $recipients->first());
         }
@@ -99,6 +125,7 @@ class SongController extends Controller
 
     public function show(Song $song): InertiaResponse
     {
+        $song->load(['member_users', 'member_roles', 'member_voice_parts', 'member_singer_statuses']);
         $user = auth()->user();
         $forumEnabled = ForumFeature::tenantEnabled(tenant());
         $topicCategories = $forumEnabled ? $this->forumTopicList->categoryOptions($user) : collect();
@@ -163,12 +190,21 @@ class SongController extends Controller
 
     public function edit(Song $song): InertiaResponse
     {
+        $song->load(['member_users', 'member_roles', 'member_voice_parts', 'member_singer_statuses']);
+
         return Inertia::render('Songs/Edit', [
             'categories' => SongCategory::all()->values(),
             'statuses' => SongStatus::all()->values(),
             'pitches' => Song::PITCHES,
             'song' => $song,
             'ensembles' => Ensemble::all()->values(),
+            'singerStatuses' => array_map(fn (SingerStatus $status): array => [
+                'id' => $status->value,
+                'name' => $status->label(),
+                'slug' => $status->value,
+            ], SingerStatus::cases()),
+            'roles' => Role::query()->get()->values(),
+            'voiceParts' => VoicePart::query()->get()->values(),
         ]);
     }
 
@@ -177,8 +213,22 @@ class SongController extends Controller
         $previousStatus = $song->status->title;
         $validated = $request->validated();
         $updatedStatus = SongStatus::findOrFail($validated['status']);
+        $targetSelections = collect($validated)->only([
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+            'member_singer_statuses',
+        ])->all();
 
-        $song->update($request->safe()->except(['send_notification', 'notification_message']));
+        $song->update(collect($validated)->except([
+            'send_notification',
+            'notification_message',
+            'member_singer_ids',
+            'member_role_ids',
+            'member_voice_part_ids',
+            'member_singer_statuses',
+        ])->all());
+        $song->syncMemberTargets($targetSelections);
 
         $notification = null;
 
@@ -189,7 +239,7 @@ class SongController extends Controller
         }
 
         if ($notification !== null) {
-            $recipients = Membership::active()->with('user')->get()->pluck('user');
+            $recipients = $this->targetedRecipients($song);
             Notification::send($recipients, $notification);
             $notification->log($song->id, $recipients->first());
         }
@@ -248,27 +298,27 @@ class SongController extends Controller
             ->with(['status' => $songIds->count() . ' songs deleted. ']);
     }
 
-    private function getSongs(bool $includePending, array $defaultStatuses, bool $includeNonAuditionSongs, array $showForProspectsDefault): LengthAwarePaginator
+    private function getSongs(bool $includePending, array $defaultStatuses, bool $includeNonAuditionSongs): LengthAwarePaginator
     {
+        $user = auth()->user();
+        $status = $user->membership?->status?->status;
+
         return QueryBuilder::for(Song::class)
             ->forEnsembles()
+            ->visibleTo(auth()->user())
+            ->when(! $includeNonAuditionSongs, fn (Builder $query) => $query->where(
+                fn (Builder $audienceQuery) => $audienceQuery
+                    ->where('show_for_prospects', true)
+                    ->orWhereHas('member_users', fn (Builder $singerQuery) => $singerQuery->where('users.id', $user->getKey()))
+                    ->when($status !== null, fn (Builder $audienceQuery) => $audienceQuery
+                        ->orWhereHas('member_singer_statuses', fn (Builder $statusQuery) => $statusQuery
+                            ->where('memberable_id', $status->value))),
+            ))
             ->allowedFilters([
                 'title',
                 AllowedFilter::exact('status.id')
                     ->ignore($includePending ? [] : [SongStatus::where('title', '=', 'Pending')->value('id')])
                     ->default($defaultStatuses),
-                AllowedFilter::callback('show_for_prospects', function (Builder $query, $value) use ($includeNonAuditionSongs): void {
-                    $selectedValues = collect((array)$value)
-                        ->reject(fn($selectedValue) => is_null($selectedValue) || $selectedValue === '')
-                        ->values();
-
-                    $query->when(
-                        $includeNonAuditionSongs,
-                        fn (Builder $query) => $query->whereIn('show_for_prospects', $selectedValues->isEmpty() ? [false, true] : $selectedValues->all()),
-                        fn (Builder $query) => $query->where('show_for_prospects', true),
-                    );
-                })
-                    ->default($showForProspectsDefault),
                 AllowedFilter::exact('categories.id'),
                 AllowedFilter::exact('ensembles.id'),
             ])
@@ -279,5 +329,20 @@ class SongController extends Controller
                 AllowedSort::custom('status-title', new SongStatusSort(), 'title'),
             ])
             ->paginate(50)->appends(request()->query());
+    }
+
+    /** @return Collection<int, \App\Models\User> */
+    private function targetedRecipients(Song $song): Collection
+    {
+        return $this->memberTargetingPreview->eligibleMembers([
+            'audience_type' => 'song_members',
+            'singer_ids' => $song->member_users()->pluck('users.id')->all(),
+            'role_ids' => $song->member_roles()->pluck('roles.id')->all(),
+            'voice_part_ids' => $song->member_voice_parts()->pluck('voice_parts.id')->all(),
+            'singer_statuses' => $song->member_singer_statuses()->pluck('memberable_id')->all(),
+            'ensemble_ids' => $song->ensembles()->pluck('ensembles.id')->all(),
+        ])
+            ->get()
+            ->pluck('user');
     }
 }

@@ -16,7 +16,11 @@ class FindSongController extends Controller
             return Response::json([]);
         }
 
+        $user = auth()->user();
+
         return Response::json(Song::query()
+            ->forEnsembles()
+            ->visibleTo($user)
             ->where('title', 'LIKE', '%'.$keyword.'%')
             ->limit(10)
             ->get()

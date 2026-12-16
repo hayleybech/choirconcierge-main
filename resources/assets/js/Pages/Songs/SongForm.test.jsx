@@ -48,6 +48,17 @@ vi.mock('../../components/inputs/CheckboxGroup', () => ({ default: () => null })
 vi.mock('../../components/inputs/RadioGroup', () => ({ default: () => null }));
 vi.mock('../../components/inputs/Help', () => ({ default: () => null }));
 vi.mock('../../components/inputs/Select', () => ({ default: () => null }));
+vi.mock('../../components/inputs/SingerSelect', async () => {
+	const React = await vi.importActual('react');
+	return { default: ({ ariaLabel }) => React.createElement('div', { 'aria-label': ariaLabel }) };
+});
+vi.mock('../../components/TargetingPreview', async () => {
+	const React = await vi.importActual('react');
+	return {
+		default: ({ requestData }) =>
+			React.createElement('div', { 'data-testid': 'targeting-preview', 'data-request-data': JSON.stringify(requestData) }),
+	};
+});
 vi.mock('../../components/inputs/ButtonLinkV2', async () => {
 	const React = await vi.importActual('react');
 	return { default: ({ href, children }) => React.createElement('a', { href }, children) };
@@ -108,5 +119,46 @@ describe('SongForm notifications', () => {
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Send "Song Updated" notification to singers?' }));
 
 		expect(screen.getByText('Message (optional)')).toBeTruthy();
+	});
+
+	it('provides Details and Member Targeting tabs with singer status targeting', () => {
+		render(
+			<SongForm
+				categories={[]}
+				statuses={[]}
+				pitches={{}}
+				ensembles={[]}
+				roles={[]}
+				voiceParts={[]}
+				singerStatuses={[{ id: 'prospects', name: 'Prospects', slug: 'prospects' }]}
+				song={{
+					id: 1,
+					categories: [],
+					ensembles: [],
+					member_singer_statuses: [{ memberable_id: 'prospects' }],
+					status: { id: 1 },
+					pitch_blown: 0,
+				}}
+			/>,
+		);
+
+		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Details', 'Member Targeting']);
+		fireEvent.click(screen.getByRole('tab', { name: 'Member Targeting' }));
+
+		const targetingPanel = screen.getByRole('tabpanel', { name: 'Member Targeting' });
+		expect(targetingPanel.textContent).toContain('Roles');
+		expect(targetingPanel.textContent).toContain('Voice Parts');
+		expect(targetingPanel.textContent).toContain('Singer Statuses');
+		fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+		expect(screen.queryByRole('checkbox', { name: 'Audition Song (Show for prospects)' })).toBeNull();
+		fireEvent.click(screen.getByRole('tab', { name: 'Member Targeting' }));
+		expect(JSON.parse(screen.getByTestId('targeting-preview').getAttribute('data-request-data'))).toEqual({
+			audience_type: 'song_members',
+			singer_ids: [],
+			role_ids: [],
+			voice_part_ids: [],
+			singer_statuses: ['prospects'],
+			ensemble_ids: [],
+		});
 	});
 });

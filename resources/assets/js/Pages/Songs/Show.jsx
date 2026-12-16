@@ -37,6 +37,7 @@ import ButtonLink from '../../components/inputs/ButtonLinkV2';
 import { DetailList, DetailListItem } from '../Singers/components/DetailList';
 import CompactTopicForm from '../Forum/Topics/CompactTopicForm';
 import AttachedTopicList from '../Forum/Topics/AttachedTopicList';
+import MemberTargetSummary from '../../components/MemberTargetSummary';
 
 const Show = ({
 	song,
@@ -397,6 +398,15 @@ const SongDetails = ({ song, instrument }) => (
 			</DetailListItem>
 			<DetailListItem label="Updated">
 				<DateTag icon="pencil" date={song.updated_at} />
+			</DetailListItem>
+			<DetailListItem label="Available to">
+				<MemberTargetSummary
+					ensembles={song.ensembles}
+					member_users={song.member_users}
+					member_roles={song.member_roles}
+					member_voice_parts={song.member_voice_parts}
+					member_singer_statuses={song.member_singer_statuses}
+				/>
 			</DetailListItem>
 		</DetailList>
 	</SimplePanel>

@@ -67,7 +67,7 @@ class MemberTargetingPreview
             $defaultAbility = match ($selections['audience_type']) {
                 'folder_viewers' => 'folders_view',
                 'folder_editors' => 'folders_update',
-                'poll_members', 'event_members' => 'active_members',
+                'poll_members', 'event_members', 'song_members' => 'active_members',
                 default => null,
             };
 

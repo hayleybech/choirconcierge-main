@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\Membership;
 use App\Models\Poll;
 use App\Models\Role;
+use App\Models\Song;
 use App\Models\User;
 use App\Models\VoicePart;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,6 +91,37 @@ test('poll and event audiences ignore singer status targets', function () {
         ->and($event->memberTargetSelectionValues()['member_singer_statuses'])->toBe([])
         ->and($event->relevant_memberships()->whereKey($activeMember->id)->exists())->toBeTrue()
         ->and($event->relevant_memberships()->whereKey($inactiveMember->id)->exists())->toBeFalse();
+});
+
+test('song targeting matches selected singers, roles, voice parts, and singer statuses', function () {
+    $targetedSinger = Membership::factory()->create();
+    $roleTarget = Membership::factory()->create();
+    $voicePartTarget = Membership::factory()->create();
+    $unmatchedSinger = Membership::factory()->create();
+    $archivedMember = Membership::factory()->create();
+    $archivedMember->statuses()->create(['status' => SingerStatus::ARCHIVED_MEMBERS->value]);
+    $role = Role::create(['name' => 'Song audience role', 'abilities' => []]);
+    $voicePart = VoicePart::factory()->create();
+    $ensemble = Ensemble::factory()->create();
+    $roleTarget->roles()->attach($role);
+    $voicePartTarget->enrolments()->create([
+        'ensemble_id' => $ensemble->id,
+        'voice_part_id' => $voicePart->id,
+    ]);
+    $song = Song::factory()->create();
+    $song->syncMemberTargets([
+        'member_singer_ids' => [$targetedSinger->user_id],
+        'member_role_ids' => [$role->id],
+        'member_voice_part_ids' => [$voicePart->id],
+        'member_singer_statuses' => [SingerStatus::ARCHIVED_MEMBERS->value],
+    ]);
+
+    expect($song->isTargetedToMembership($targetedSinger))->toBeTrue()
+        ->and($song->isTargetedToMembership($roleTarget))->toBeTrue()
+        ->and($song->isTargetedToMembership($voicePartTarget))->toBeTrue()
+        ->and($song->isTargetedToMembership($unmatchedSinger))->toBeFalse()
+        ->and($song->isTargetedToMembership($archivedMember))->toBeTrue()
+        ->and($song->memberTargetSelectionValues()['member_singer_statuses'])->toBe([SingerStatus::ARCHIVED_MEMBERS->value]);
 });
 
 test('ensemble-filtered audiences exclude inactive members from visibility and event RSVPs', function () {
