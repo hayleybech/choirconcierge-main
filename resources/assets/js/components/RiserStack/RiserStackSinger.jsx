@@ -1,7 +1,8 @@
 import React, {useMemo} from "react";
 import {cmToInFt} from "../../Pages/Singers/components/HeightToggle";
+import {voicePartColourClasses} from "../VoicePartTag";
  
-const RiserStackSinger = ({ singerId, name, imageUrl, radius, onClick, isSelected, showHeight, showImperial, singerHeight, isMe }) => {
+const RiserStackSinger = ({ singerId, name, imageUrl, radius, onClick, isSelected, showHeight, showImperial, singerHeight, isMe, voicePartColour }) => {
 	const labelHeight = 15;
 	const labelWidth = 35;
 	const nameOffsetY = 15;
@@ -25,6 +26,9 @@ const RiserStackSinger = ({ singerId, name, imageUrl, radius, onClick, isSelecte
 			.map(name => name.charAt(0).toUpperCase())
 			.join('')
 	, [name]);
+	const voicePartStrokeColour = voicePartColour
+		? `var(--color-${voicePartColourClasses[voicePartColour] ? voicePartColour : 'gray'}-500)`
+		: null;
 
 	return (
 		<>
@@ -32,17 +36,11 @@ const RiserStackSinger = ({ singerId, name, imageUrl, radius, onClick, isSelecte
 				cx={radius}
 				cy={radius}
 				r={radius}
-				style={
-					isSelected ? {
-						fill: `url(#img_${singerId})`,
-						stroke: 'var(--color-purple-500)',
-						strokeWidth: '2px',
-					} : {
-						fill: `url(#img_${singerId})`,
-						stroke: 'transparent',
-						strokeWidth: '2px',
-					}
-				}
+				style={{
+					fill: `url(#img_${singerId})`,
+					stroke: voicePartStrokeColour || (isSelected ? 'var(--color-purple-500)' : 'transparent'),
+					strokeWidth: isSelected ? '4px' : '2px',
+				}}
 				onClick={onClick}
 			/>
 			<rect

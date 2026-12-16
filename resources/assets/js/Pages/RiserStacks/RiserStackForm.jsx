@@ -221,7 +221,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 				</div>
 
 				<div className="flex flex-wrap">
-					<div className="w-full border-r border-gray-200 md:w-1/3">
+					<div className="w-full border-r border-gray-200 md:w-1/3 xl:w-2/7">
 						<RiserStackHoldingArea
 							voiceParts={voiceParts}
 							singers={holdingAreaSingers}
@@ -235,7 +235,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 						/>
 					</div>
 
-					<div className="w-full overflow-scroll md:w-2/3">
+					<div className="w-full overflow-scroll md:w-2/3 xl:w-5/7">
 						<RiserStackEditor
 							editing
 							rows={parseInt(data.rows)}
@@ -252,6 +252,7 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles }) => {
 							showHeights={showHeights}
 							showImperial={showImperial}
 							currentUserId={user.id}
+							voiceParts={voiceParts}
 						/>
 					</div>
 				</div>

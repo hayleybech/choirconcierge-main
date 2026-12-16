@@ -239,6 +239,10 @@ Use the single-context layout. See `docs/agents/domain.md`.
 
 This section contains repository-specific information maintained alongside the generated Laravel Boost guidelines above. When package versions or paths differ, the dependency manifests and actual project structure are the source of truth.
 
+### React UI Patterns
+
+- Before creating or modifying UI, search for existing components, shared tags and badges, colour mappings, and nearby feature implementations; reuse established patterns instead of duplicating markup or styling.
+
 ### Controller and Collection Practices
 
 - When reading request values in a controller, use validated data rather than raw input.

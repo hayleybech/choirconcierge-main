@@ -18,6 +18,7 @@ const RiserStackSpots = ({
     showHeights,
     showImperial,
     currentUserId,
+    voiceParts = [],
 }) => {
     const spots = createSpots(rows);
 
@@ -112,6 +113,9 @@ const RiserStackSpots = ({
                             showImperial={showImperial}
                             singerHeight={Math.round(spot.singer.user.height)}
                             isMe={spot.singer.user.id === currentUserId}
+                            voicePartColour={voiceParts.find(voicePart =>
+                                spot.singer.enrolments?.some(enrolment => enrolment.voice_part_id === voicePart.id)
+                            )?.colour}
                         />
                     }
                </RiserStackSpot>

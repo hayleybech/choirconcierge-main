@@ -18,6 +18,7 @@ const RiserStackEditor = ({
   showHeights,
   showImperial,
   currentUserId,
+  voiceParts = [],
 }) => {
     const originModifier = {
         x: 0.5,
@@ -80,6 +81,7 @@ const RiserStackEditor = ({
                     showHeights={showHeights}
                     showImperial={showImperial}
                     currentUserId={currentUserId}
+                    voiceParts={voiceParts}
                 />
 
             </svg>
