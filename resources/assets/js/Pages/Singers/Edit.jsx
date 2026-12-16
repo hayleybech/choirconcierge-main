@@ -18,6 +18,7 @@ import FormSection from '../../components/FormSection';
 import Button from '../../components/inputs/ButtonV2';
 import ButtonLink from '../../components/inputs/ButtonLinkV2';
 import CheckboxGroup from '../../components/inputs/CheckboxGroup';
+import Badge from '../../components/Badge';
 import AppHead from '../../components/AppHead';
 import Form from '../../components/Form';
 import FormFooter from '../../components/FormFooter';
@@ -217,6 +218,7 @@ const Edit = ({ roles, statuses, singer, setSidebarOpen }) => {
 									options={roles}
 									value={data.user_roles}
 									updateFn={value => setData('user_roles', value)}
+									renderOption={role => <Badge>{role.name}</Badge>}
 								/>
 								{errors.user_roles && <Error>{errors.user_roles}</Error>}
 							</fieldset>

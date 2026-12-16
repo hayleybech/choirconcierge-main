@@ -118,6 +118,7 @@ const SongForm = ({ categories, statuses, pitches, song, ensembles, roles = [], 
 							options={categories.map(category => ({ id: category.id, name: category.title }))}
 							value={data.categories}
 							updateFn={value => setData('categories', value)}
+							renderOption={category => <Badge>{category.name}</Badge>}
 						/>
 					</div>
 

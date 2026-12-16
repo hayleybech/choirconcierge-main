@@ -23,6 +23,7 @@ import FormWrapper from "../../components/FormWrapper";
 import useRoute from "../../hooks/useRoute";
 import { dateTimeFromISO, setTime } from "../../utils/eventDateTime";
 import Badge from '../../components/Badge';
+import EventTypeBadge from '../../components/EventTypeBadge';
 import TargetingPreview from '../../components/TargetingPreview';
 import VoicePartTag from '../../components/VoicePartTag';
 import SingerSelect from '../../components/inputs/SingerSelect';
@@ -215,6 +216,7 @@ const EventForm = ({ event, types, mode, ensembles = [], roles = [], voiceParts 
                             options={types.map(type => ({ id: type.id, name: type.title }))}
                             selected={data.type_id}
                             setSelected={value => setData('type_id', value)}
+                            renderOption={type => <EventTypeBadge eventTypeName={type.name} />}
                         />
                         {errors.type_id && <Error>{errors.type_id}</Error>}
                     </div>
