@@ -110,7 +110,16 @@ class EventController extends Controller
         $forumEnabled = ForumFeature::tenantEnabled(tenant());
         $topicCategories = $forumEnabled ? $this->forumTopicList->categoryOptions($user) : collect();
 
-        $event->load(['repeat_parent:id,call_time', 'my_attendance', 'my_rsvp', 'activities' => fn($query) => $query->orderBy('order'), 'activities.song'])
+        $event->load([
+            'repeat_parent:id,call_time',
+            'my_attendance',
+            'my_rsvp',
+            'activities' => fn ($query) => $query->orderBy('order'),
+            'activities.song',
+            'member_users',
+            'member_roles',
+            'member_voice_parts',
+        ])
             ->append(['in_future', 'is_repeat_parent', 'parent_in_past']);
 
         $event->can = [

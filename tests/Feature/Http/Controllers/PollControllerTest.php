@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Models\Ensemble;
 use App\Models\Membership;
 use App\Models\Poll;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\VoicePart;
 use App\Notifications\PollCreated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -157,6 +159,31 @@ class PollControllerTest extends TestCase
         $this->get(the_tenant_route('polls.show', [$poll]))
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->missing('poll.options.0.voters')
+            );
+    }
+
+    public function test_show_includes_member_targeting_relations(): void
+    {
+        $pollManager = $this->createUserWithRole('Membership Team');
+        $targetedMember = Membership::factory()->create();
+        $role = Role::factory()->create(['name' => 'Section Leader']);
+        $voicePart = VoicePart::factory()->create(['title' => 'Alto', 'colour' => 'blue']);
+        $ensemble = Ensemble::factory()->create(['name' => 'Chamber Choir']);
+        $poll = Poll::factory()->create();
+        $poll->ensembles()->attach($ensemble);
+        $poll->syncMemberTargets([
+            'member_singer_ids' => [$targetedMember->user_id],
+            'member_role_ids' => [$role->id],
+            'member_voice_part_ids' => [$voicePart->id],
+        ]);
+
+        $this->actingAs($pollManager)
+            ->get(the_tenant_route('polls.show', [$poll]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('poll.member_users.0.name', $targetedMember->user->name)
+                ->where('poll.member_roles.0.name', 'Section Leader')
+                ->where('poll.member_voice_parts.0.title', 'Alto')
+                ->where('poll.ensembles.0.name', 'Chamber Choir')
             );
     }
 

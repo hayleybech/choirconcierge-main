@@ -120,7 +120,13 @@ class PollController extends Controller
 
     public function show(Poll $poll): Response
     {
-        $poll->load(['options' => fn ($q) => $q->withCount('votes'), 'ensembles']);
+        $poll->load([
+            'options' => fn ($query) => $query->withCount('votes'),
+            'ensembles',
+            'member_users',
+            'member_roles',
+            'member_voice_parts',
+        ]);
         $poll->addVotersToOptions();
 
         $membership = auth()->user()?->memberships()->firstWhere('tenant_id', '=', $poll->tenant_id);

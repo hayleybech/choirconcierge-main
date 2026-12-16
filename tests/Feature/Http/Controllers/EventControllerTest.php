@@ -148,6 +148,31 @@ class EventControllerTest extends TestCase
             );
     }
 
+    public function test_event_show_includes_member_targeting_relations(): void
+    {
+        $eventManager = $this->createUserWithRole('Events Team');
+        $targetedMember = Membership::factory()->create();
+        $role = Role::factory()->create(['name' => 'Section Leader']);
+        $voicePart = \App\Models\VoicePart::factory()->create(['title' => 'Alto', 'colour' => 'blue']);
+        $ensemble = Ensemble::factory()->create(['name' => 'Chamber Choir']);
+        $event = Event::factory()->create();
+        $event->ensembles()->attach($ensemble);
+        $event->syncMemberTargets([
+            'member_singer_ids' => [$targetedMember->user_id],
+            'member_role_ids' => [$role->id],
+            'member_voice_part_ids' => [$voicePart->id],
+        ]);
+
+        $this->actingAs($eventManager)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('event.member_users.0.name', $targetedMember->user->name)
+                ->where('event.member_roles.0.name', 'Section Leader')
+                ->where('event.member_voice_parts.0.title', 'Alto')
+                ->where('event.ensembles.0.name', 'Chamber Choir')
+            );
+    }
+
     public function test_event_show_includes_only_discussions_from_visible_channels_attached_to_the_event(): void
     {
         ForumFeature::setTenantEnabled(tenant(), true);

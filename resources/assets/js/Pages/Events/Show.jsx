@@ -37,6 +37,7 @@ import { DetailList, DetailListItem } from '../Singers/components/DetailList';
 import RsvpTag from '../../components/Event/RsvpTag';
 import CompactTopicForm from '../Forum/Topics/CompactTopicForm';
 import AttachedTopicList from '../Forum/Topics/AttachedTopicList';
+import MemberTargetSummary from '../../components/MemberTargetSummary';
 
 const Show = ({
 	event,
@@ -410,6 +411,14 @@ const EventDetailsContent = ({ event, timezone, addToCalendarLinks }) => (
 			</DetailListItem>
 			<DetailListItem label="Location" colClass="col-span-1">
 				<EventLocationContent event={event} showHeading={false} />
+			</DetailListItem>
+			<DetailListItem label="Available to">
+				<MemberTargetSummary
+					ensembles={event.ensembles}
+					member_users={event.member_users}
+					member_roles={event.member_roles}
+					member_voice_parts={event.member_voice_parts}
+				/>
 			</DetailListItem>
 			<DetailListItem label="Editing">
 				<DateTag icon="pencil" date={event.created_at} label="Created" />

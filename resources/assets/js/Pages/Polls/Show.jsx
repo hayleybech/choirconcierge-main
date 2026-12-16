@@ -27,6 +27,7 @@ import DateTag from '../../components/DateTag';
 import Badge from '../../components/Badge';
 import Prose from '../../components/Prose';
 import PollOptionVoters from '../../components/PollOptionVoters';
+import MemberTargetSummary from '../../components/MemberTargetSummary';
 
 const Show = ({ poll, my_vote_option_ids = [], setSidebarOpen }) => {
 	const { route } = useRoute();
@@ -169,6 +170,16 @@ const Show = ({ poll, my_vote_option_ids = [], setSidebarOpen }) => {
 							</div>
 						</FormSection>
 					)}
+					<FormSection title="Available to">
+						<div className="sm:col-span-6">
+							<MemberTargetSummary
+								ensembles={poll.ensembles}
+								member_users={poll.member_users}
+								member_roles={poll.member_roles}
+								member_voice_parts={poll.member_voice_parts}
+							/>
+						</div>
+					</FormSection>
 					<FormSection title="Cast your vote">
 						<div className="sm:col-span-6">
 							{poll.can_vote_multiple ? (
