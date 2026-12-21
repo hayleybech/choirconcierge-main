@@ -237,7 +237,7 @@ const Create = ({ ensembles = [], roles = [], voiceParts = [], setSidebarOpen })
 									checked={!!data.is_anonymous}
 									onChange={e => setData('is_anonymous', e.target.checked)}
 								/>
-								<Help>Voter identities will not be shown to poll participants.</Help>
+								<Help>This setting cannot be changed after creation.</Help>
 							</div>
 						</FormSection>
 						<FormSection title="Options">

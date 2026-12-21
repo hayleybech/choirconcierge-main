@@ -71,12 +71,12 @@ vi.mock('../../components/inputs/CheckboxWithLabel', async () => {
 	const React = await vi.importActual('react');
 
 	return {
-		default: ({ label, id, checked, onChange }) =>
+		default: ({ label, id, checked, onChange, disabled }) =>
 			React.createElement(
 				'label',
 				{ htmlFor: id },
 				label,
-				React.createElement('input', { id, type: 'checkbox', checked: !!checked, onChange }),
+				React.createElement('input', { id, type: 'checkbox', checked: !!checked, onChange, disabled })
 			),
 	};
 });
@@ -102,9 +102,7 @@ vi.mock('../../components/inputs/CheckboxGroup', async () => {
 							checked: value.includes(option.id),
 							onChange: event =>
 								updateFn(
-									event.target.checked
-										? [...value, option.id]
-										: value.filter(id => id !== option.id)
+									event.target.checked ? [...value, option.id] : value.filter(id => id !== option.id)
 								),
 						}),
 						renderOption ? renderOption(option) : option.name
@@ -176,7 +174,7 @@ describe('Poll forms', () => {
 		expect(screen.getByRole('checkbox', { name: 'Anonymous voting' })).not.toBeNull();
 	});
 
-	it('does not let poll editors change anonymous voting', () => {
+	it('shows anonymous voting as enabled and unchangeable for anonymous polls', () => {
 		render(
 			<Edit
 				poll={{
@@ -193,7 +191,10 @@ describe('Poll forms', () => {
 			/>
 		);
 
-		expect(screen.queryByRole('checkbox', { name: 'Anonymous voting' })).toBeNull();
+		const anonymousVoting = screen.getByRole('checkbox', { name: 'Anonymous voting' });
+
+		expect(anonymousVoting.checked).toBe(true);
+		expect(anonymousVoting.disabled).toBe(true);
 	});
 
 	it('includes option IDs in poll edit form data', () => {
@@ -212,10 +213,12 @@ describe('Poll forms', () => {
 			/>
 		);
 
-		expect(useForm).toHaveBeenCalledWith(expect.objectContaining({
-			options: ['Blue'],
-			option_ids: [42],
-		}));
+		expect(useForm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				options: ['Blue'],
+				option_ids: [42],
+			})
+		);
 	});
 
 	it.each([

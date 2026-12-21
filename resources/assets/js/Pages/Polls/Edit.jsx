@@ -241,11 +241,14 @@ const Edit = ({ poll, ensembles = [], roles = [], voiceParts = [], setSidebarOpe
 							</div>
 
 							<div className="sm:col-span-6 text-sm">
-								<p className="font-medium text-gray-700">Anonymous voting</p>
-								<p className="text-gray-500">
-									{poll.is_anonymous ? 'Enabled' : 'Disabled'}; this setting cannot be changed after
-									creation.
-								</p>
+								<CheckboxWithLabel
+									label="Anonymous voting"
+									id="is_anonymous"
+									name="is_anonymous"
+									checked={!!poll.is_anonymous}
+									disabled
+								/>
+								<Help>This setting cannot be changed after creation.</Help>
 							</div>
 						</FormSection>
 						<FormSection title="Options">
