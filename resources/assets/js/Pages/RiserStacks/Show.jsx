@@ -115,8 +115,6 @@ const Show = ({ stack, setSidebarOpen }) => {
 					spotsOnFrontRow={parseInt(stack.front_row_length)}
 					frontRowOnFloor={stack.front_row_on_floor}
 					singerPositions={stack.members}
-					width={1000}
-					height={500}
 					setSelectedSinger={() => {}}
 					removeSingerFromHoldingArea={() => {}}
 					selectedSinger={null}

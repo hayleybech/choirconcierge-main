@@ -1,11 +1,12 @@
-import React, {useMemo, useState} from 'react';
+import React, {useMemo} from 'react';
 import RiserStackFrame from "./RiserStackFrame";
 import RiserStackSpots from "./RiserStackSpots";
+
+const width = 1000
+const height = 500;
  
 const RiserStackEditor = ({
   editing = false,
-  width,
-  height,
   rows,
   columns,
   spotsOnFrontRow,
