@@ -1,3 +1,30 @@
+# 2026-12-21
+## Member Targeting
+This highly-requested feature adds the ability to limit the visibility of specific items to specific members.
+
+Summary:
+- Limit the visibility by Role, Voice Part, Ensemble or specific Users.  
+- Newly available for Songs, Events, and Polls.
+- Improved for Folders and Mailing Lists.
+- Already available for Channels in the early access Discussions module. 
+
+## Experimental: Pitch Pipe Charge-Up
+Ever had the app open during rehearsal and accidentally smushed the pitch pipe button and blasted the whole room at full volume at en embarrassing moment? Well no more!
+
+How it works:
+- When enabled, adds a delay to pitch pipe to prevent accidental triggering. 
+- When you hold the button, you'll see it "charge up" for a moment.
+- Launching as an experiment to see how popular it is.  
+- Go to the new "Labs" section in your Account Settings and enable it to use it.
+
+## Revamped Riser Stacks
+We've made some improvements to the riser stacks, including:
+- Drag-and-drop for mouse users.
+- Colour-coded voice parts on the riser stacks to easily see distribution of parts.
+- Improved layout.
+- Search/filter singers list.
+
+---
 # 2026-12-09
 ## Early Access: Discussions
 We're adding a new way for choirs to communicate! This is a massive new module, so we're releasing early to some choirs to get some valuable feedback.  
