@@ -169,7 +169,7 @@ vi.mock('../../components/inputs/SingerSelect', async () => {
 		expect(screen.getByRole('tab', { name: 'Member Targeting' }).getAttribute('aria-selected')).toBe('false');
 		expect(screen.getByRole('tabpanel', { name: 'Details' }).className).not.toContain('hidden');
 		expect(screen.getByRole('tabpanel', { name: 'Details' }).textContent).toContain('Notifications');
-		expect(screen.getByRole('tabpanel', { name: 'Member Targeting' }).className).toContain('hidden');
+		expect(document.getElementById('event-form-panel-targeting').className).toContain('hidden');
 	});
 
 	it('previews event member targeting selections using the existing ensembles data key', async () => {
