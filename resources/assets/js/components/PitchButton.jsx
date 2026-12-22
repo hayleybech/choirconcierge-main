@@ -9,6 +9,7 @@ import classNames from '../classNames';
 const CHARGE_DURATION = 600;
 const CHARGE_CIRCLE_RADIUS = 44;
 const CHARGE_CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CHARGE_CIRCLE_RADIUS;
+const RELEASE_EVENTS = ['mouseup', 'touchend', 'touchcancel'];
 
 const PitchButton = ({
 	instrument,
@@ -22,13 +23,12 @@ const PitchButton = ({
 	labelClassName = 'w-4',
 	...props
 }) => {
-	const chargeFeatureEnabled = usePage().props.pitchChargeEnabled ?? false;
+	const chargeFeatureEnabled = Boolean(usePage().props.pitchChargeEnabled);
 	const pitch = (note.length > 1 ? note.slice(0, 2) : note) + octave.toString();
 	const chargeTimeoutRef = useRef(null);
 	const releaseHandlerRef = useRef(null);
 	const activeInstrumentRef = useRef(null);
-	const [isCharging, setIsCharging] = useState(false);
-	const [isCharged, setIsCharged] = useState(false);
+	const [chargeState, setChargeState] = useState('idle');
 
 	async function startPitch(handleRelease) {
 		await start();
@@ -40,19 +40,24 @@ const PitchButton = ({
 		activeInstrumentRef.current = instrument.instrument;
 	}
 
-	useEffect(() => () => {
-		if (chargeTimeoutRef.current !== null) {
-			window.clearTimeout(chargeTimeoutRef.current);
+	function cleanupPitch(handleRelease = releaseHandlerRef.current) {
+		if (handleRelease) {
+			RELEASE_EVENTS.forEach((eventName) => document.removeEventListener(eventName, handleRelease));
 		}
-		if (releaseHandlerRef.current) {
-			document.removeEventListener('mouseup', releaseHandlerRef.current);
-			document.removeEventListener('touchend', releaseHandlerRef.current);
-			document.removeEventListener('touchcancel', releaseHandlerRef.current);
+		if (releaseHandlerRef.current !== handleRelease) {
+			return;
 		}
 		releaseHandlerRef.current = null;
+		if (chargeTimeoutRef.current !== null) {
+			window.clearTimeout(chargeTimeoutRef.current);
+			chargeTimeoutRef.current = null;
+		}
+		setChargeState('idle');
 		activeInstrumentRef.current?.triggerRelease();
 		activeInstrumentRef.current = null;
-	}, []);
+	}
+
+	useEffect(() => () => cleanupPitch(), []);
 
 	function play(e) {
 		e.stopPropagation();
@@ -64,41 +69,24 @@ const PitchButton = ({
 		function handleRelease(evt) {
 			evt?.stopPropagation();
 			evt?.preventDefault();
-			document.removeEventListener('mouseup', handleRelease);
-			document.removeEventListener('touchend', handleRelease);
-			document.removeEventListener('touchcancel', handleRelease);
-			if (releaseHandlerRef.current !== handleRelease) {
-				return;
-			}
-			releaseHandlerRef.current = null;
-			if (chargeTimeoutRef.current !== null) {
-				window.clearTimeout(chargeTimeoutRef.current);
-				chargeTimeoutRef.current = null;
-			}
-			setIsCharging(false);
-			setIsCharged(false);
-			activeInstrumentRef.current?.triggerRelease();
-			activeInstrumentRef.current = null;
+			cleanupPitch(handleRelease);
 		}
 
 		releaseHandlerRef.current = handleRelease;
-		document.addEventListener('mouseup', handleRelease);
-		document.addEventListener('touchend', handleRelease);
-		document.addEventListener('touchcancel', handleRelease);
-		setIsCharging(chargeFeatureEnabled);
+		RELEASE_EVENTS.forEach((eventName) => document.addEventListener(eventName, handleRelease));
+		setChargeState(chargeFeatureEnabled ? 'charging' : 'idle');
 		if (!chargeFeatureEnabled) {
-			startPitch(handleRelease);
+			void startPitch(handleRelease);
 			return;
 		}
 
-		chargeTimeoutRef.current = window.setTimeout(async () => {
+		chargeTimeoutRef.current = window.setTimeout(() => {
 			if (releaseHandlerRef.current !== handleRelease) {
 				return;
 			}
 			chargeTimeoutRef.current = null;
-			setIsCharging(false);
-			setIsCharged(true);
-			await startPitch(handleRelease);
+			setChargeState('charged');
+			void startPitch(handleRelease);
 		}, CHARGE_DURATION);
 	}
 
@@ -134,7 +122,7 @@ const PitchButton = ({
 						fill="none"
 						stroke="#8b5cf6"
 						strokeWidth="5"
-						opacity={isCharging || isCharged ? 0.25 : 0}
+						opacity={chargeState !== 'idle' ? 0.25 : 0}
 					/>
 					<circle
 						cx="50"
@@ -143,12 +131,12 @@ const PitchButton = ({
 						fill="none"
 						stroke="#8b5cf6"
 						strokeDasharray={CHARGE_CIRCLE_CIRCUMFERENCE}
-						strokeDashoffset={isCharging || isCharged ? 0 : CHARGE_CIRCLE_CIRCUMFERENCE}
+						strokeDashoffset={chargeState !== 'idle' ? 0 : CHARGE_CIRCLE_CIRCUMFERENCE}
 						strokeLinecap="round"
 						strokeWidth="5"
 						style={{
-							opacity: isCharging || isCharged ? 1 : 0,
-							transition: isCharging ? `stroke-dashoffset ${CHARGE_DURATION}ms linear` : 'none',
+							opacity: chargeState !== 'idle' ? 1 : 0,
+							transition: chargeState === 'charging' ? `stroke-dashoffset ${CHARGE_DURATION}ms linear` : 'none',
 						}}
 						transform="rotate(-90 50 50)"
 					/>
