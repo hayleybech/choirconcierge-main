@@ -79,13 +79,11 @@ const EventForm = ({ event, types, mode, ensembles = [], roles = [], voiceParts 
 					tabs={tabs}
 					activeTab={activeTab}
 					setActiveTab={setActiveTab}
-					idPrefix="event-form"
-					ariaLabel="Event form tabs"
 				>
-					<FormTabPanel tab="details" active={activeTab === 'details'} idPrefix="event-form">
+					<FormTabPanel>
 						<EventFormDetails data={data} setData={setData} errors={errors} event={event} types={types} />
 					</FormTabPanel>
-					<FormTabPanel tab="targeting" active={activeTab === 'targeting'} idPrefix="event-form">
+					<FormTabPanel>
 						<EventFormTargeting
 							data={data}
 							setData={setData}

@@ -73,10 +73,8 @@ const FolderForm = ({ folder, ensembles = [], roles = [], voiceParts = [], singe
 					tabs={tabs}
 					activeTab={activeTab}
 					setActiveTab={setActiveTab}
-					idPrefix="folder-form"
-					ariaLabel="Folder form tabs"
 				>
-					<FormTabPanel tab="details" active={activeTab === 'details'} idPrefix="folder-form">
+					<FormTabPanel>
 						<FormSection title="Details" description="Set a title for this folder.">
 							<div className="sm:col-span-6">
 								<Label label="Title" forInput="title" />
@@ -92,7 +90,7 @@ const FolderForm = ({ folder, ensembles = [], roles = [], voiceParts = [], singe
 						</FormSection>
 					</FormTabPanel>
 
-					<FormTabPanel tab="viewers" active={activeTab === 'viewers'} idPrefix="folder-form">
+					<FormTabPanel>
 						<FolderFormViewers
 							data={data}
 							setData={setData}
@@ -106,7 +104,7 @@ const FolderForm = ({ folder, ensembles = [], roles = [], voiceParts = [], singe
 						/>
 					</FormTabPanel>
 
-					<FormTabPanel tab="editors" active={activeTab === 'editors'} idPrefix="folder-form">
+					<FormTabPanel>
 						<FolderFormEditors
 							data={data}
 							setData={setData}

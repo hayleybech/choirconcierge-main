@@ -49,13 +49,11 @@ const RiserStackForm = ({ stack, voiceParts, singers, ensembles, roles = [] }) =
 				tabs={tabs}
 				activeTab={activeTab}
 				setActiveTab={setActiveTab}
-				idPrefix="riser-stack-form"
-				ariaLabel="Riser stack form sections"
 			>
-				<FormTabPanel tab="details" active={activeTab === 'details'} idPrefix="riser-stack-form">
+				<FormTabPanel>
 					<RiserStackFormDetails data={data} setData={setData} errors={errors} ensembles={ensembles} />
 				</FormTabPanel>
-				<FormTabPanel tab="layout" active={activeTab === 'layout'} idPrefix="riser-stack-form">
+				<FormTabPanel>
 					<RiserStackFormLayout
 						data={data}
 						setData={setData}

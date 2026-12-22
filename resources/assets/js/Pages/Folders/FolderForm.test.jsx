@@ -55,7 +55,6 @@ test('shows folder details, viewers, and editors tabs', () => {
 	expect(screen.getByRole('tab', { name: 'Details' })).toBeTruthy();
 	expect(screen.getByRole('tab', { name: 'Viewers' })).toBeTruthy();
 	expect(screen.getByRole('tab', { name: 'Editors' })).toBeTruthy();
-	expect(screen.getAllByText('Members')).toHaveLength(2);
 });
 
 test('previews the selected folder viewers', async () => {
