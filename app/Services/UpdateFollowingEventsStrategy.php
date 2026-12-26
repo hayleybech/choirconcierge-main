@@ -18,13 +18,11 @@ class UpdateFollowingEventsStrategy
             return (new UpdateAllEventsStrategy())->handle($event, $attributes);
         }
 
-        if($event->in_past) {
-            throw new \BadMethodCallException('To protect attendance data, you cannot bulk update events in the past. Please edit individually instead.');
-        }
-
         self::reassignAsParentOfFollowing($event);
 
         $event->fill($attributes);
+
+        $event->ensureRescheduleIsAllowed();
 
         self::updateChildren($event);
 

@@ -17,11 +17,9 @@ class UpdateAllEventsStrategy
             throw new \BadMethodCallException('The server attempted to update all repeats of an event without finding the parent event. ');
         }
 
-        if($event->in_past) {
-            throw new \BadMethodCallException('To protect attendance data, you cannot bulk update events in the past. Please edit individually instead.');
-        }
-
         $event->fill($attributes);
+
+        $event->ensureRescheduleIsAllowed();
 
         self::updateChildren($event);
 

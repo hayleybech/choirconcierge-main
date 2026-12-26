@@ -515,6 +515,28 @@ class Event extends Model
         $this->reconcileAttendanceInvitations();
     }
 
+    public function requiresInvitationProtection(): bool
+    {
+        return $this->invitations_locked_at !== null || ! $this->start_date->isFuture();
+    }
+
+    public function hasProtectedOccurrences(): bool
+    {
+        return $this->requiresInvitationProtection() || $this->repeat_children()
+            ->where(function (Builder $query): void {
+                $query->where('start_date', '<=', now())
+                    ->orWhereNotNull('invitations_locked_at');
+            })
+            ->exists();
+    }
+
+    public function ensureRescheduleIsAllowed(): void
+    {
+        if ($this->isRepeatDirty() && $this->hasProtectedOccurrences()) {
+            throw new \BadMethodCallException('To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+        }
+    }
+
     public function reconcileAttendanceInvitations(bool $historical = false): void
     {
         $lockedAt = DB::transaction(fn (): ?Carbon => $this->reconcileAttendanceInvitationsInTransaction($historical));

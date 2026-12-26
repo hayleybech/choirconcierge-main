@@ -53,13 +53,17 @@ class RecurringEventController extends Controller
         $validated = $request->validated();
         $original = $event->getOriginal();
 
-        UpdateRecurringEvent::handle($mode, $event, Arr::except($validated, [
-            'send_notification',
-            'notification_message',
-            'member_singer_ids',
-            'member_role_ids',
-            'member_voice_part_ids',
-        ]));
+        try {
+            UpdateRecurringEvent::handle($mode, $event, Arr::except($validated, [
+                'send_notification',
+                'notification_message',
+                'member_singer_ids',
+                'member_role_ids',
+                'member_voice_part_ids',
+            ]));
+        } catch (\BadMethodCallException $exception) {
+            return back()->with(['error' => $exception->getMessage()]);
+        }
 
         if (array_intersect(['ensembles', 'member_singer_ids', 'member_role_ids', 'member_voice_part_ids'], array_keys($validated))) {
             $ensembleIds = $validated['ensembles'] ?? $event->ensembles()->pluck('ensembles.id')->all();
