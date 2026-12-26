@@ -320,7 +320,7 @@ class Membership extends Model
         return $query
             ->when($event->ensembles()->exists(), fn (Builder $query) => $query->whereHas('enrolments', fn (Builder $enrolmentQuery) => $enrolmentQuery
                 ->whereIn('enrolments.ensemble_id', $event->ensembles()->select('ensembles.id'))))
-            ->forMemberTargetsAt($event, $date)
+            ->forMemberTargetsAt($event)
             ->activeAt($date);
     }
 
@@ -342,7 +342,7 @@ class Membership extends Model
             }));
     }
 
-    public function scopeForMemberTargetsAt(Builder $query, Event $event, Carbon $date): Builder
+    public function scopeForMemberTargetsAt(Builder $query, Event $event): Builder
     {
         return $query->when($event->hasMemberTargets(), fn (Builder $query) => $query->where(function (Builder $targetQuery) use ($event): void {
             $targetQuery->whereIn('memberships.user_id', $event->member_users()->select('users.id'))

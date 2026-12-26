@@ -3,6 +3,7 @@
 namespace App\Console;
 
 use App\Jobs\ClearTemporaryBroadcastFiles;
+use App\Jobs\LockStartedEventInvitations;
 use App\Jobs\MarkAbsencesAfterEvents;
 use App\Jobs\ProcessGroupMailbox;
 use App\Jobs\ResetDemoSite;
@@ -54,6 +55,9 @@ class Kernel extends ConsoleKernel
 
         $schedule->job(MarkAbsencesAfterEvents::class)
             ->hourly();
+
+        $schedule->job(LockStartedEventInvitations::class)
+            ->everyMinute();
 
         $schedule->job(SendAttendanceReports::class)
             ->hourly();

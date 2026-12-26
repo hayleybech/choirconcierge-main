@@ -36,6 +36,7 @@ class AttendanceReportController extends Controller
                     ->default($defaultStartsBefore),
                 AllowedFilter::callback('enrolments.voice_part_id', fn ($query, $value) => $query),
             ])
+            ->whereNotNull('invitations_locked_at')
             ->orderBy('start_date')
             ->get();
 

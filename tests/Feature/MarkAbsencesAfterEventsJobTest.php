@@ -69,6 +69,24 @@ it('marks absences', function () {
     Mail::assertNothingSent();
 });
 
+it('materializes invitations for an ended event before checking attendance responses', function () {
+    $member = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, now()->subDay()->toDateTimeString()]]);
+    $event = Event::factory()->create([
+        'start_date' => tz_from_utc_to_tenant(now()->subHours(2))->toDateTimeString(),
+        'end_date' => tz_from_utc_to_tenant(now()->subMinutes(45))->toDateTimeString(),
+    ]);
+
+    tenancy()->end();
+    (new MarkAbsencesAfterEvents())->handle();
+
+    expect($event->fresh()->invitations_locked_at)->not->toBeNull();
+    assertDatabaseHas('attendances', [
+        'event_id' => $event->id,
+        'membership_id' => $member->id,
+        'response' => 'unknown',
+    ]);
+});
+
 it('marks absences across multiple tenants', function () {
     Mail::fake();
 

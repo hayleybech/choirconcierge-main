@@ -24,10 +24,10 @@ class AttendanceReportControllerTest extends TestCase
         $typeId = EventType::where('title', 'Rehearsal')->value('id');
 
         // Before status history was tracked
-        $historicEvent = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-03-01 10:00:00']);
+        $historicEvent = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-03-01 10:00:00', 'invitations_locked_at' => now()]);
         // After status history was tracked
-        $eventA = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-06-01 10:00:00']);
-        $eventB = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-08-01 10:00:00']);
+        $eventA = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-06-01 10:00:00', 'invitations_locked_at' => now()]);
+        $eventB = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-08-01 10:00:00', 'invitations_locked_at' => now()]);
 
         // Member since before all events
         $longtime = $this->createSinger([[SingerStatus::MEMBERS, '2025-01-01']]);
@@ -65,54 +65,85 @@ class AttendanceReportControllerTest extends TestCase
                 $events = collect($props['events'])->keyBy('id');
                 $singers = collect($props['singers'])->keyBy('id');
 
-                $this->assertEquals(4, $props['numSingers']);
+                $this->assertEquals(5, $props['numSingers']);
                 $this->assertEqualsCanonicalizing(
-                    [$longtime->id, $untracked->id, $newcomer->id, $leaver->id],
+                    [$longtime->id, $untracked->id, $newcomer->id, $leaver->id, $prospect->id],
                     $singers->keys()->all(),
                 );
-                $this->assertArrayNotHasKey($prospect->id, $singers);
 
                 $this->assertTrue($events[$historicEvent->id]['isBeforeHistory']);
-                $this->assertEqualsCanonicalizing([$longtime->id, $leaver->id], $events[$historicEvent->id]['consideredSingerIds']);
+                $this->assertEqualsCanonicalizing([$longtime->id, $untracked->id, $leaver->id], $events[$historicEvent->id]['consideredSingerIds']);
                 $this->assertEquals(1, $events[$historicEvent->id]['singersPresent']);
-                $this->assertEquals(2, $events[$historicEvent->id]['numSingers']);
-                $this->assertEquals(50, $events[$historicEvent->id]['percentPresent']);
+                $this->assertEquals(3, $events[$historicEvent->id]['numSingers']);
+                $this->assertEquals(33, $events[$historicEvent->id]['percentPresent']);
                 $this->assertEquals([
                     'present' => 1,
                     'late' => 0,
                     'absent' => 1,
                     'late_deemed_absent' => 0,
-                    'unknown' => 0,
+                    'unknown' => 1,
                 ], $events[$historicEvent->id]['attendanceSummary']);
 
                 $this->assertFalse($events[$eventA->id]['isBeforeHistory']);
-                $this->assertEqualsCanonicalizing([$longtime->id, $untracked->id, $leaver->id], $events[$eventA->id]['consideredSingerIds']);
-                $this->assertEquals(2, $events[$eventA->id]['singersPresent']);
+                $this->assertEqualsCanonicalizing([$longtime->id, $leaver->id, $newcomer->id], $events[$eventA->id]['consideredSingerIds']);
+                $this->assertEquals(3, $events[$eventA->id]['singersPresent']);
                 $this->assertEquals(3, $events[$eventA->id]['numSingers']);
                 $this->assertEquals([
-                    'present' => 1,
+                    'present' => 2,
                     'late' => 1,
                     'absent' => 0,
                     'late_deemed_absent' => 0,
-                    'unknown' => 1,
+                    'unknown' => 0,
                 ], $events[$eventA->id]['attendanceSummary']);
 
-                $this->assertEqualsCanonicalizing([$longtime->id, $untracked->id, $newcomer->id], $events[$eventB->id]['consideredSingerIds']);
-                $this->assertEquals(1, $events[$eventB->id]['singersPresent']);
+                $this->assertEqualsCanonicalizing([$longtime->id, $newcomer->id, $prospect->id], $events[$eventB->id]['consideredSingerIds']);
+                $this->assertEquals(2, $events[$eventB->id]['singersPresent']);
                 $this->assertEquals(3, $events[$eventB->id]['numSingers']);
                 $this->assertEquals([
-                    'present' => 1,
+                    'present' => 2,
                     'late' => 0,
                     'absent' => 0,
                     'late_deemed_absent' => 1,
-                    'unknown' => 1,
+                    'unknown' => 0,
                 ], $events[$eventB->id]['attendanceSummary']);
 
                 $this->assertEquals([3, 2, 66], $this->singerTotals($singers[$longtime->id]));
-                $this->assertEquals([2, 0, 0], $this->singerTotals($singers[$untracked->id]));
-                $this->assertEquals([1, 1, 100], $this->singerTotals($singers[$newcomer->id]));
+                $this->assertEquals([1, 0, 0], $this->singerTotals($singers[$untracked->id]));
+                $this->assertEquals([2, 2, 100], $this->singerTotals($singers[$newcomer->id]));
                 $this->assertEquals([2, 1, 50], $this->singerTotals($singers[$leaver->id]));
+                $this->assertEquals([1, 1, 100], $this->singerTotals($singers[$prospect->id]));
             });
+    }
+
+    public function test_it_excludes_past_events_until_their_invitations_are_locked(): void
+    {
+        $this->actingAsRole('Admin');
+
+        $typeId = EventType::where('title', 'Performance')->value('id');
+        $unlockedEvent = Event::factory()->create([
+            'type_id' => $typeId,
+            'start_date' => tz_from_utc_to_tenant(now()->subDay())->toDateTimeString(),
+            'invitations_locked_at' => null,
+        ]);
+        $lockedEvent = Event::factory()->create([
+            'type_id' => $typeId,
+            'start_date' => tz_from_utc_to_tenant(now()->subDay())->toDateTimeString(),
+            'invitations_locked_at' => now(),
+        ]);
+
+        $this->get(the_tenant_route('events.reports.attendance', [
+            'filter' => [
+                'type.id' => [$typeId],
+                'starts_after' => now()->subDays(2)->toDateString(),
+                'starts_before' => now()->toDateString(),
+            ],
+        ]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('events', fn ($events) => collect($events)->pluck('id')->all() === [$lockedEvent->id])
+            );
+
+        expect($unlockedEvent->fresh()->invitations_locked_at)->toBeNull();
     }
 
     public function test_it_filters_singers_and_event_totals_by_voice_part(): void
@@ -120,7 +151,7 @@ class AttendanceReportControllerTest extends TestCase
         $this->actingAsRole('Admin');
 
         $typeId = EventType::where('title', 'Rehearsal')->value('id');
-        $event = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-08-01 10:00:00']);
+        $event = Event::factory()->create(['type_id' => $typeId, 'start_date' => '2026-08-01 10:00:00', 'invitations_locked_at' => now()]);
         $soprano = VoicePart::factory()->create(['title' => 'Soprano']);
         $alto = VoicePart::factory()->create(['title' => 'Alto']);
         $sopranoSinger = $this->createSinger([[SingerStatus::MEMBERS, '2025-01-01']]);

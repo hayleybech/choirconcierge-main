@@ -4,6 +4,7 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\SingerStatus;
 use App\Features\ForumFeature;
+use App\Models\Enrolment;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\EventType;
@@ -755,6 +756,72 @@ class EventControllerTest extends TestCase
                 'ensemble_id' => $ensemble->id,
             ]);
         }
+    }
+
+    public function test_bulk_update_locks_started_event_before_changing_ensembles(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $originalEnsemble = Ensemble::factory()->create();
+        $newEnsemble = Ensemble::factory()->create();
+        $originalMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        $newMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        Enrolment::factory()->create(['membership_id' => $originalMember->id, 'ensemble_id' => $originalEnsemble->id]);
+        Enrolment::factory()->create(['membership_id' => $newMember->id, 'ensemble_id' => $newEnsemble->id]);
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant(now()->subDay())->toDateTimeString(),
+        ]);
+        $event->ensembles()->attach($originalEnsemble);
+
+        $this->post(the_tenant_route('events.bulk-update'), [
+            'event_ids' => [$event->id],
+            'ensemble_ids' => [$newEnsemble->id],
+        ])->assertRedirect(the_tenant_route('events.index'));
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $originalMember->id,
+            'response' => 'unknown',
+        ]);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newMember->id,
+        ]);
+        expect($event->fresh()->invitations_locked_at)->not->toBeNull();
+    }
+
+    public function test_bulk_update_reconciles_unknown_invitations_for_a_future_event(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $originalEnsemble = Ensemble::factory()->create();
+        $newEnsemble = Ensemble::factory()->create();
+        $originalMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        $newMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        Enrolment::factory()->create(['membership_id' => $originalMember->id, 'ensemble_id' => $originalEnsemble->id]);
+        Enrolment::factory()->create(['membership_id' => $newMember->id, 'ensemble_id' => $newEnsemble->id]);
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant(now()->addDay())->toDateTimeString(),
+        ]);
+        $event->ensembles()->attach($originalEnsemble);
+        $event->reconcileAttendanceInvitations();
+
+        $this->post(the_tenant_route('events.bulk-update'), [
+            'event_ids' => [$event->id],
+            'ensemble_ids' => [$newEnsemble->id],
+        ])->assertRedirect(the_tenant_route('events.index'));
+
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $originalMember->id,
+            'response' => 'unknown',
+        ]);
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newMember->id,
+            'response' => 'unknown',
+        ]);
+        expect($event->fresh()->invitations_locked_at)->toBeNull();
     }
 
     public function test_bulk_update_is_forbidden_for_unauthorized_users(): void

@@ -303,9 +303,10 @@ class EventController extends Controller
 
         if (array_key_exists('ensemble_ids', $validated)) {
             $ensembleIds = $validated['ensemble_ids'] ?? [];
-            $eventIds->each(function (int|string $eventId) use ($ensembleIds): void {
-                (new Event(['id' => $eventId]))->setRawAttributes(['id' => $eventId], true)->ensembles()->sync($ensembleIds);
-            });
+            Event::query()
+                ->whereIn('id', $eventIds)
+                ->get()
+                ->each(fn (Event $event) => $event->syncTargetingOnOccurrence($ensembleIds, []));
         }
 
         return redirect()

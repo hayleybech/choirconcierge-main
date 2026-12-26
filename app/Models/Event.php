@@ -503,57 +503,77 @@ class Event extends Model
             return;
         }
 
-        $lockedAt = null;
-
-        DB::transaction(function () use (&$lockedAt): void {
-            $event = self::query()->lockForUpdate()->findOrFail($this->id);
-
-            if ($event->invitations_locked_at !== null) {
-                return;
-            }
-
-            $eligibleMembershipIds = $event->invitationMemberships()->pluck('memberships.id');
-            $now = now();
-            $rows = $eligibleMembershipIds->map(fn (int $membershipId): array => [
-                'event_id' => $event->id,
-                'membership_id' => $membershipId,
-                'response' => 'unknown',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ])->all();
-
-            if ($rows !== []) {
-                Attendance::query()->insertOrIgnore($rows);
-            }
-
-            if ($event->start_date->isFuture()) {
-                $unknownAttendances = $event->attendances()->where('response', '=', 'unknown');
-
-                if ($eligibleMembershipIds->isEmpty()) {
-                    $unknownAttendances->delete();
-                } else {
-                    $unknownAttendances->whereNotIn('membership_id', $eligibleMembershipIds)->delete();
-                }
-
-                return;
-            }
-
-            $lockedAt = now();
-            $event->forceFill(['invitations_locked_at' => $lockedAt])->saveQuietly();
-        });
+        $lockedAt = DB::transaction(fn (): ?Carbon => $this->reconcileAttendanceInvitationsInTransaction());
 
         if ($lockedAt !== null) {
             $this->setAttribute('invitations_locked_at', $lockedAt);
         }
     }
 
+    private function reconcileAttendanceInvitationsInTransaction(): ?Carbon
+    {
+        $event = self::query()->lockForUpdate()->findOrFail($this->id);
+
+        if ($event->invitations_locked_at !== null) {
+            return null;
+        }
+
+        $eligibleMembershipIds = $event->invitationMemberships()->pluck('memberships.id');
+        $event->insertMissingAttendanceInvitations($eligibleMembershipIds);
+
+        if ($event->start_date->isFuture()) {
+            $event->removeUnknownIneligibleInvitations($eligibleMembershipIds);
+
+            return null;
+        }
+
+        $lockedAt = now();
+        $event->forceFill(['invitations_locked_at' => $lockedAt])->saveQuietly();
+
+        return $lockedAt;
+    }
+
+    /**
+     * @param Collection<int, int> $eligibleMembershipIds
+     */
+    private function insertMissingAttendanceInvitations(Collection $eligibleMembershipIds): void
+    {
+        $now = now();
+        $rows = $eligibleMembershipIds->map(fn (int $membershipId): array => [
+            'event_id' => $this->id,
+            'membership_id' => $membershipId,
+            'response' => 'unknown',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->all();
+
+        if ($rows !== []) {
+            Attendance::query()->insertOrIgnore($rows);
+        }
+    }
+
+    /**
+     * @param Collection<int, int> $eligibleMembershipIds
+     */
+    private function removeUnknownIneligibleInvitations(Collection $eligibleMembershipIds): void
+    {
+        $unknownAttendances = $this->attendances()->where('response', '=', 'unknown');
+
+        if ($eligibleMembershipIds->isEmpty()) {
+            $unknownAttendances->delete();
+
+            return;
+        }
+
+        $unknownAttendances->whereNotIn('membership_id', $eligibleMembershipIds)->delete();
+    }
+
     public function invitationMemberships(): Builder
     {
         if ($this->isBeforeMembershipHistory()) {
-            return Membership::query()->whereHas('attendances', function (Builder $query): void {
-                $query->where('event_id', '=', $this->id)
-                    ->where('response', '!=', 'unknown');
-            });
+            return Membership::query()->whereHas('attendances', fn (Builder $query) => $query
+                ->where('event_id', '=', $this->id)
+                ->where('response', '!=', 'unknown'));
         }
 
         return Membership::forEventAt($this, $this->start_date);
