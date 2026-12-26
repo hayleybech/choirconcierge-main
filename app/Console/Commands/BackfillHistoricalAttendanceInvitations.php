@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Event;
+use App\Models\MembershipStatus;
 use App\Models\Tenant;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 
 class BackfillHistoricalAttendanceInvitations extends Command
 {
@@ -32,9 +34,15 @@ class BackfillHistoricalAttendanceInvitations extends Command
                 tenancy()->initialize($tenant);
 
                 try {
+                    $historyTrackedFrom = tz_from_tenant_to_utc(MembershipStatus::HISTORY_TRACKED_FROM);
+
                     Event::query()
                         ->whereNull('invitations_locked_at')
-                        ->where('end_date', '<', now())
+                        ->where(function (Builder $query) use ($historyTrackedFrom): void {
+                            $query
+                                ->where('end_date', '<', now())
+                                ->orWhere('start_date', '<', $historyTrackedFrom);
+                        })
                         ->chunkById(100, fn ($events) => $events->each(
                             fn (Event $event) => $event->reconcileAttendanceInvitations(historical: true),
                         ));

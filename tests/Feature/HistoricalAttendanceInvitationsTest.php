@@ -6,7 +6,21 @@ use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\Membership;
 use Illuminate\Console\Command;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+
+it('locks every pre-history event even when its end date is not in the past', function (): void {
+    $event = Event::factory()->create([
+        'start_date' => '2026-04-23 10:00:00',
+        'end_date' => '2027-01-01 12:00:00',
+        'invitations_locked_at' => null,
+    ]);
+
+    expect(Artisan::call('attendance:backfill-invitations'))->toBe(Command::SUCCESS);
+    expect($event->fresh()->invitations_locked_at?->format('Y-m-d H:i:s'))
+        ->toBe($event->end_date?->format('Y-m-d H:i:s'));
+});
 
 it('locks pre-history events from existing attendance evidence without synthesizing invitations', function (): void {
     $eventStart = now()->subMonths(9);
@@ -97,6 +111,50 @@ it('backfills status-history-era invitations with an idempotent historical sourc
         ->response->toBe('present')
         ->source->toBe('manual')
         ->created_at->format('Y-m-d H:i:s')->toBe($existingCreatedAt->format('Y-m-d H:i:s'));
+});
+
+it('can rerun a partially failed backfill without duplicating invitations', function (): void {
+    $eventStart = now()->subMonths(6);
+    $firstEvent = Event::factory()->create([
+        'start_date' => tz_from_utc_to_tenant($eventStart)->toDateTimeString(),
+        'end_date' => tz_from_utc_to_tenant($eventStart->copy()->addHours(2))->toDateTimeString(),
+        'invitations_locked_at' => null,
+    ]);
+    $secondEvent = Event::factory()->create([
+        'start_date' => tz_from_utc_to_tenant($eventStart->copy()->addDay())->toDateTimeString(),
+        'end_date' => tz_from_utc_to_tenant($eventStart->copy()->addDay()->addHours(2))->toDateTimeString(),
+        'invitations_locked_at' => null,
+    ]);
+    $membership = $this->createMembershipWithStatusHistory([
+        [SingerStatus::MEMBERS, $eventStart->copy()->subDay()->toDateTimeString()],
+    ]);
+    $shouldFail = true;
+
+    DB::listen(function (QueryExecuted $query) use (&$shouldFail, $secondEvent): void {
+        if ($shouldFail
+            && str_contains(strtolower($query->sql), 'update')
+            && str_contains(strtolower($query->sql), 'events')
+            && in_array((string) $secondEvent->id, array_map('strval', $query->bindings), true)) {
+            throw new RuntimeException('Simulated backfill failure.');
+        }
+    });
+
+    expect(fn (): int => Artisan::call('attendance:backfill-invitations'))
+        ->toThrow(RuntimeException::class, 'Simulated backfill failure.');
+    expect($firstEvent->fresh()->invitations_locked_at)->not->toBeNull();
+    expect($secondEvent->fresh()->invitations_locked_at)->toBeNull();
+    expect(Attendance::query()->where('event_id', $firstEvent->id)->where('membership_id', $membership->id)->count())
+        ->toBe(1);
+    expect(Attendance::query()->where('event_id', $secondEvent->id)->where('membership_id', $membership->id)->count())
+        ->toBe(0);
+
+    $shouldFail = false;
+    expect(Artisan::call('attendance:backfill-invitations'))->toBe(Command::SUCCESS);
+    expect($secondEvent->fresh()->invitations_locked_at)->not->toBeNull();
+    expect(Attendance::query()->where('event_id', $firstEvent->id)->where('membership_id', $membership->id)->count())
+        ->toBe(1);
+    expect(Attendance::query()->where('event_id', $secondEvent->id)->where('membership_id', $membership->id)->count())
+        ->toBe(1);
 });
 
 it('normalizes historical invitations for every tenant', function (): void {
