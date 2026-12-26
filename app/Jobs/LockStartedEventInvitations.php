@@ -3,8 +3,8 @@
 namespace App\Jobs;
 
 use App\Models\Event;
+use App\Models\Tenant;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Queue\Queueable;
 
 class LockStartedEventInvitations implements ShouldQueue
@@ -13,16 +13,21 @@ class LockStartedEventInvitations implements ShouldQueue
 
     public function handle(): void
     {
-        Event::query()
-            ->with('tenant')
-            ->whereNull('invitations_locked_at')
-            ->where('start_date', '<=', now())
-            ->get()
-            ->groupBy('tenant_id')
-            ->each(function (Collection $events, string $tenantId): void {
-                tenancy()->initialize($tenantId);
-                $events->each(fn (Event $event) => $event->reconcileAttendanceInvitations());
-                tenancy()->end();
+        Tenant::query()->chunkById(100, function ($tenants): void {
+            $tenants->each(function (Tenant $tenant): void {
+                tenancy()->initialize($tenant);
+
+                try {
+                    Event::query()
+                        ->whereNull('invitations_locked_at')
+                        ->where('start_date', '<=', now())
+                        ->chunkById(100, fn ($events) => $events->each(
+                            fn (Event $event) => $event->reconcileAttendanceInvitations(),
+                        ));
+                } finally {
+                    tenancy()->end();
+                }
             });
+        });
     }
 }

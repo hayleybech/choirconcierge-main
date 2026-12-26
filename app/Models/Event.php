@@ -30,6 +30,7 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
  * @property Carbon $start_date
  * @property Carbon $end_date
  * @property Carbon|null $invitations_locked_at
+ * @property Carbon|null $attendance_report_sent_at
  * @property string $location_place_id
  * @property string $location_icon
  * @property string $location_name
@@ -101,6 +102,7 @@ class Event extends Model
         'start_date' => 'datetime',
         'end_date' => 'datetime',
         'invitations_locked_at' => 'datetime',
+        'attendance_report_sent_at' => 'datetime',
         'call_time' => 'datetime',
         'repeat_until' => 'datetime',
         'deleted_at' => 'datetime',
@@ -420,6 +422,22 @@ class Event extends Model
         $this->attributes['end_date'] = tz_from_tenant_to_utc($value);
     }
 
+    public function getInvitationsLockedAtAttribute(?string $value): ?Carbon
+    {
+        return $value ? tz_from_utc_to_tenant($value) : null;
+    }
+
+    public function setInvitationsLockedAtAttribute(Carbon|string|null $value): void
+    {
+        $this->attributes['invitations_locked_at'] = match (true) {
+            $value === null => null,
+            $value instanceof Carbon => tz_from_tenant_to_utc(
+                $value->copy()->timezone(tenant('timezone') ?? config('app.timezone'))->toDateTimeString(),
+            ),
+            default => tz_from_tenant_to_utc($value),
+        };
+    }
+
     public function getCallTimeAttribute(?string $value): ?Carbon
     {
         return $value ? tz_from_utc_to_tenant($value) : null;
@@ -497,20 +515,16 @@ class Event extends Model
         $this->reconcileAttendanceInvitations();
     }
 
-    public function reconcileAttendanceInvitations(): void
+    public function reconcileAttendanceInvitations(bool $historical = false): void
     {
-        if ($this->isBeforeMembershipHistory()) {
-            return;
-        }
-
-        $lockedAt = DB::transaction(fn (): ?Carbon => $this->reconcileAttendanceInvitationsInTransaction());
+        $lockedAt = DB::transaction(fn (): ?Carbon => $this->reconcileAttendanceInvitationsInTransaction($historical));
 
         if ($lockedAt !== null) {
             $this->setAttribute('invitations_locked_at', $lockedAt);
         }
     }
 
-    private function reconcileAttendanceInvitationsInTransaction(): ?Carbon
+    private function reconcileAttendanceInvitationsInTransaction(bool $historical): ?Carbon
     {
         $event = self::query()->lockForUpdate()->findOrFail($this->id);
 
@@ -518,8 +532,15 @@ class Event extends Model
             return null;
         }
 
+        if ($event->isBeforeMembershipHistory() && $historical) {
+            $lockedAt = $event->historicalInvitationLockTimestamp();
+            $event->forceFill(['invitations_locked_at' => $lockedAt])->saveQuietly();
+
+            return $lockedAt;
+        }
+
         $eligibleMembershipIds = $event->invitationMemberships()->pluck('memberships.id');
-        $event->insertMissingAttendanceInvitations($eligibleMembershipIds);
+        $event->insertMissingAttendanceInvitations($eligibleMembershipIds, $historical || $event->end_date->isPast());
 
         if ($event->start_date->isFuture()) {
             $event->removeUnknownIneligibleInvitations($eligibleMembershipIds);
@@ -527,24 +548,36 @@ class Event extends Model
             return null;
         }
 
-        $lockedAt = now();
+        $lockedAt = $historical || $event->end_date->isPast()
+            ? $event->historicalInvitationLockTimestamp()
+            : now();
         $event->forceFill(['invitations_locked_at' => $lockedAt])->saveQuietly();
 
         return $lockedAt;
     }
 
+    public function historicalInvitationLockTimestamp(): Carbon
+    {
+        return $this->end_date->copy();
+    }
+
     /**
      * @param Collection<int, int> $eligibleMembershipIds
      */
-    private function insertMissingAttendanceInvitations(Collection $eligibleMembershipIds): void
+    private function insertMissingAttendanceInvitations(Collection $eligibleMembershipIds, bool $historical): void
     {
-        $now = now();
+        $timestamp = $historical
+            ? tz_from_tenant_to_utc(
+                tz_from_utc_to_tenant($this->getRawOriginal('start_date'))->toDateTimeString(),
+            )
+            : now();
         $rows = $eligibleMembershipIds->map(fn (int $membershipId): array => [
             'event_id' => $this->id,
             'membership_id' => $membershipId,
             'response' => 'unknown',
-            'created_at' => $now,
-            'updated_at' => $now,
+            'source' => $historical ? 'historical' : null,
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
         ])->all();
 
         if ($rows !== []) {

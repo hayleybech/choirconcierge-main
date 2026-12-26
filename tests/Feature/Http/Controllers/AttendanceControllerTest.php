@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\SingerStatus;
 use App\Models\Attendance;
 use App\Models\Enrolment;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\Membership;
-use App\Enums\SingerStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Inertia\Testing\AssertableInertia;
@@ -28,7 +28,7 @@ class AttendanceControllerTest extends TestCase
 
         $this->get(the_tenant_route('events.attendances.index', [$event]))
             ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->component('Events/Attendance/Index')
                 ->has('event')
                 ->has('allSingers')
@@ -48,13 +48,13 @@ class AttendanceControllerTest extends TestCase
         $singer2->user->update(['first_name' => 'Jane', 'last_name' => 'Smith']);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'filter[user.name]' => 'John']))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->has('allSingers', 1)
                 ->where('allSingers.0.user.name', 'John Doe')
             );
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'filter[user.name]' => 'John Doe']))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->has('allSingers', 1)
                 ->where('allSingers.0.user.name', 'John Doe')
             );
@@ -73,7 +73,7 @@ class AttendanceControllerTest extends TestCase
         $event->attendances()->updateOrCreate(['membership_id' => $singer2->id], ['response' => 'absent']);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'filter[attendance.response]' => 'present']))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->has('allSingers', 1)
                 ->where('allSingers.0.id', $singer1->id)
             );
@@ -91,7 +91,7 @@ class AttendanceControllerTest extends TestCase
         $singer2->user->update(['first_name' => 'Apple', 'last_name' => 'First']);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'sort' => 'full-name']))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->where('allSingers', function ($singers) use ($singer1, $singer2) {
                     $ids = collect($singers)->pluck('id');
                     $pos1 = $ids->search($singer1->id);
@@ -101,7 +101,7 @@ class AttendanceControllerTest extends TestCase
             );
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'sort' => '-full-name']))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->where('allSingers', function ($singers) use ($singer1, $singer2) {
                     $ids = collect($singers)->pluck('id');
                     $pos1 = $ids->search($singer1->id);
@@ -124,7 +124,7 @@ class AttendanceControllerTest extends TestCase
         $event->attendances()->updateOrCreate(['membership_id' => $singer2->id], ['response' => 'absent']);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'sort' => 'attendance-response']))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->where('allSingers', function ($singers) use ($singer1, $singer2) {
                     $ids = collect($singers)->pluck('id');
                     $pos1 = $ids->search($singer1->id);
@@ -134,7 +134,7 @@ class AttendanceControllerTest extends TestCase
             );
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'sort' => '-attendance-response']))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->where('allSingers', function ($singers) use ($singer1, $singer2) {
                     $ids = collect($singers)->pluck('id');
                     $pos1 = $ids->search($singer1->id);
@@ -162,20 +162,20 @@ class AttendanceControllerTest extends TestCase
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'filter[status.id]' => SingerStatus::MEMBERS->value]))
             ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->has('allSingers', 1)
                 ->where('allSingers.0.id', $member->id)
             );
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event, 'filter[status.id]' => SingerStatus::ARCHIVED_MEMBERS->value]))
             ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->has('allSingers', 1)
                 ->where('allSingers.0.id', $archived->id)
             );
     }
 
-    public function test_index_defaults_to_members_active_at_event_but_explicit_status_uses_current_status(): void
+    public function test_index_uses_locked_invitation_set_before_applying_current_status_filter(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));
 
@@ -196,16 +196,16 @@ class AttendanceControllerTest extends TestCase
         Enrolment::factory()->create(['membership_id' => $archivedAfterEvent->id, 'ensemble_id' => $ensemble->id]);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event]))
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('allSingers', fn ($singers) => collect($singers)->pluck('id')->all() === [$active->id])
+            ->assertInertia(fn(AssertableInertia $page) => $page
+                ->where('allSingers', fn($singers) => collect($singers)->pluck('id')->all() === [$active->id])
             );
 
         $this->get(the_tenant_route('events.attendances.index', [
             'event' => $event,
             'filter[status.id]' => SingerStatus::ARCHIVED_MEMBERS->value,
         ]))
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('allSingers', fn ($singers) => collect($singers)->pluck('id')->all() === [$archivedAfterEvent->id])
+            ->assertInertia(fn(AssertableInertia $page) => $page
+                ->where('allSingers', fn($singers) => collect($singers)->pluck('id')->all() === [])
             );
     }
 
@@ -223,7 +223,7 @@ class AttendanceControllerTest extends TestCase
         ]);
 
         $this->get(the_tenant_route('events.attendances.index', [$event]))
-            ->assertInertia(fn (AssertableInertia $page) => $page
+            ->assertInertia(fn(AssertableInertia $page) => $page
                 ->has('allSingers.0.enrolments', 1)
                 ->where('allSingers.0.enrolments.0.id', $enrolment->id)
             );
@@ -253,8 +253,8 @@ class AttendanceControllerTest extends TestCase
         $event->attendances()->create(['membership_id' => $newcomer->id, 'response' => 'present']);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event]))
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('allSingers', fn ($singers) => collect($singers)->pluck('id')->sort()->values()->all()
+            ->assertInertia(fn(AssertableInertia $page) => $page
+                ->where('allSingers', fn($singers) => collect($singers)->pluck('id')->sort()->values()->all()
                     === collect([$member->id, $archived->id, $newcomer->id])->sort()->values()->all())
                 ->where('counts.present', 2)
                 ->where('counts.unknown', 1)
@@ -265,7 +265,7 @@ class AttendanceControllerTest extends TestCase
         $this->assertDatabaseMissing('attendances', ['event_id' => $event->id, 'membership_id' => $prospect->id]);
     }
 
-    public function test_index_lists_singers_with_recorded_attendance_for_events_before_status_history_was_tracked(): void
+    public function test_index_locks_pre_history_events_to_existing_attendance_rows(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));
 
@@ -281,15 +281,16 @@ class AttendanceControllerTest extends TestCase
         $event->attendances()->create(['membership_id' => $notRecorded->id, 'response' => 'unknown']);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event]))
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('allSingers', fn ($singers) => collect($singers)->pluck('id')->sort()->values()->all()
-                    === collect([$attended->id, $absent->id])->sort()->values()->all())
+            ->assertInertia(fn(AssertableInertia $page) => $page
+                ->where('allSingers', fn($singers) => collect($singers)->pluck('id')->sort()->values()->all()
+                    === collect([$attended->id, $absent->id, $notRecorded->id])->sort()->values()->all())
                 ->where('counts.present', 1)
                 ->where('counts.absent', 1)
-                ->where('counts.unknown', 0)
+                ->where('counts.unknown', 1)
             );
 
         $this->assertDatabaseMissing('attendances', ['event_id' => $event->id, 'membership_id' => $untracked->id]);
+        $this->assertNotNull($event->fresh()->invitations_locked_at);
     }
 
     public function test_started_event_locks_event_start_membership_and_preserves_the_invitation_set(): void

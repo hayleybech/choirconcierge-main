@@ -83,11 +83,11 @@ class AttendanceController extends Controller
         )->validate()['status_filters'];
 
         $query = Membership::query()
-            ->when(
-                $validatedStatusFilters !== [],
-                fn (Builder $query) => $query->forEvent($event),
-                fn (Builder $query) => $query->consideredForEvent($event),
-            )
+            ->consideredForEvent($event)
+            ->when($validatedStatusFilters !== [], fn (Builder $query) => $query->whereHas(
+                'status',
+                fn (Builder $statusQuery) => $statusQuery->whereIn('status', $validatedStatusFilters),
+            ))
             ->with([
                 'user',
                 'enrolments.voice_part',

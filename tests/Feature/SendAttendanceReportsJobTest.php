@@ -192,6 +192,34 @@ it('does not send attendance reports before invitations are locked', function ()
     Mail::assertNothingSent();
 });
 
+it('does not send the same attendance report more than once', function () {
+    Mail::fake();
+
+    $role = Role::factory()->create(['abilities' => ['attendances_view']]);
+    $manager = Membership::factory()->create();
+    $manager->roles()->attach($role);
+    $event = Event::factory()->create([
+        'start_date' => tz_from_utc_to_tenant(now()->subHours(2))->toDateTimeString(),
+        'end_date' => tz_from_utc_to_tenant(now()->subMinutes(45))->toDateTimeString(),
+        'invitations_locked_at' => now(),
+    ]);
+    Attendance::factory()->create([
+        'event_id' => $event->id,
+        'membership_id' => Membership::factory()->create()->id,
+        'response' => 'present',
+        'source' => 'kiosk',
+    ]);
+
+    tenancy()->end();
+    $job = new SendAttendanceReports();
+    $job->handle();
+    $sentAfterFirstRun = Mail::sent(AttendanceReport::class)->count();
+    $job->handle();
+
+    expect(Mail::sent(AttendanceReport::class))->toHaveCount($sentAfterFirstRun);
+    expect($event->fresh()->attendance_report_sent_at)->not->toBeNull();
+});
+
 it('uses the attendance reporting category in attendance report emails', function () {
     $event = Event::factory()->create();
     $recipient = User::factory()->create();
