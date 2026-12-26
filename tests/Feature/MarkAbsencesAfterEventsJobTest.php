@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SingerStatus;
 use App\Jobs\MarkAbsencesAfterEvents;
-use App\Mail\AttendanceReport;
 use App\Models\Attendance;
 use App\Models\Event;
 use App\Models\Membership;
 use App\Models\Role;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use function Pest\Laravel\assertDatabaseHas;
 
@@ -151,4 +152,69 @@ it('marks absences across multiple tenants', function () {
     tenancy()->end();
 
     Mail::assertNothingSent();
+});
+
+it('locks post-event invitations from event-start targeting without a reliable response', function () {
+    $startDate = now()->subHours(2);
+    $endDate = now()->subMinutes(45);
+    $eligibleMembership = $this->createMembershipWithStatusHistory([
+        [SingerStatus::MEMBERS, $startDate->copy()->subHour()->toDateTimeString()],
+    ]);
+    $lateMembership = $this->createMembershipWithStatusHistory([
+        [SingerStatus::MEMBERS, $startDate->copy()->addMinute()->toDateTimeString()],
+    ]);
+    $event = Event::factory()->create([
+        'start_date' => tz_from_utc_to_tenant($startDate)->toDateTimeString(),
+        'end_date' => tz_from_utc_to_tenant($endDate)->toDateTimeString(),
+    ]);
+
+    tenancy()->end();
+    (new MarkAbsencesAfterEvents())->handle();
+
+    assertDatabaseHas('attendances', [
+        'event_id' => $event->id,
+        'membership_id' => $eligibleMembership->id,
+        'response' => 'unknown',
+    ]);
+    expect(Attendance::query()->where('event_id', $event->id)->where('membership_id', $lateMembership->id)->exists())->toBeFalse()
+        ->and(DB::table('events')->where('id', $event->id)->value('invitations_locked_at'))->not->toBeNull();
+});
+
+it('preserves recorded responses and marks only unknown invitations absent on reruns', function () {
+    $startDate = now()->subHours(2);
+    $endDate = now()->subMinutes(45);
+    $event = Event::factory()->create([
+        'start_date' => tz_from_utc_to_tenant($startDate)->toDateTimeString(),
+        'end_date' => tz_from_utc_to_tenant($endDate)->toDateTimeString(),
+    ]);
+    $attendances = collect([
+        ['response' => 'present', 'source' => 'qr-code'],
+        ['response' => 'late', 'source' => 'kiosk'],
+        ['response' => 'late_deemed_absent', 'source' => 'manual'],
+        ['response' => 'absent', 'source' => 'manual'],
+        ['response' => 'unknown', 'source' => ''],
+    ])->map(function (array $attendance) use ($event, $startDate): Attendance {
+        $membership = $this->createMembershipWithStatusHistory([
+            [SingerStatus::MEMBERS, $startDate->copy()->subHour()->toDateTimeString()],
+        ]);
+
+        return Attendance::factory()->create([
+            'event_id' => $event->id,
+            'membership_id' => $membership->id,
+            ...$attendance,
+        ]);
+    });
+
+    tenancy()->end();
+    (new MarkAbsencesAfterEvents())->handle();
+    (new MarkAbsencesAfterEvents())->handle();
+
+    expect(Attendance::query()->where('event_id', $event->id)->count())->toBe(5);
+    assertDatabaseHas('attendances', [
+        'id' => $attendances->last()->id,
+        'response' => 'absent',
+        'source' => 'after-event',
+    ]);
+    expect($attendances->take(4)->map(fn (Attendance $attendance) => $attendance->fresh()->response)->all())
+        ->toBe(['present', 'late', 'late_deemed_absent', 'absent']);
 });

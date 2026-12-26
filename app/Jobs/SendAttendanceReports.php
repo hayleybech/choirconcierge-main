@@ -34,6 +34,7 @@ class SendAttendanceReports implements ShouldQueue
         Event::query()
             ->with('tenant')
             ->whereBetween('end_date', [now()->subHour()->subMinutes(30), now()])
+            ->whereNotNull('invitations_locked_at')
             ->whereHas('attendances', function (Builder $query) {
                 $query->whereIn('source', ['qr-code', 'kiosk']);
             })
