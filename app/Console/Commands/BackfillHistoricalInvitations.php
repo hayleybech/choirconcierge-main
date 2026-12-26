@@ -8,7 +8,7 @@ use App\Models\Tenant;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 
-class BackfillHistoricalAttendanceInvitations extends Command
+class BackfillHistoricalInvitations extends Command
 {
     /**
      * The name and signature of the console command.
@@ -22,7 +22,7 @@ class BackfillHistoricalAttendanceInvitations extends Command
      *
      * @var string
      */
-    protected $description = 'Backfill and lock historical event attendance invitations';
+    protected $description = 'Backfill and lock historical event invitations';
 
     /**
      * Execute the console command.
