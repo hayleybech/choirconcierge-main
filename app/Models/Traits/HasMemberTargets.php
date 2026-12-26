@@ -10,6 +10,7 @@ use App\Models\VoicePart;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 trait HasMemberTargets
@@ -132,6 +133,31 @@ trait HasMemberTargets
                 return true;
             }
         }
+
+        return $this->supportsMemberSingerStatusTargets()
+            && $status !== null
+            && $this->member_singer_statuses()->where('memberable_id', $status->value)->exists();
+    }
+
+    public function isTargetedToMembershipAt(Membership $membership, Carbon $date): bool
+    {
+        if (! $this->hasMemberTargets()) {
+            return true;
+        }
+
+        if ($this->member_users()->whereKey($membership->user_id)->exists()) {
+            return true;
+        }
+
+        if ($this->member_roles()->whereIn('roles.id', $membership->roles()->select('roles.id'))->exists()) {
+            return true;
+        }
+
+        if ($this->member_voice_parts()->whereIn('voice_parts.id', $membership->enrolments()->select('enrolments.voice_part_id'))->exists()) {
+            return true;
+        }
+
+        $status = $membership->statusAt($date);
 
         return $this->supportsMemberSingerStatusTargets()
             && $status !== null

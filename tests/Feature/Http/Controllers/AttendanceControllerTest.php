@@ -249,14 +249,14 @@ class AttendanceControllerTest extends TestCase
         $prospect = $this->createMembershipWithStatusHistory([[SingerStatus::PROSPECTS, '2026-05-01']]);
 
         $event->attendances()->create(['membership_id' => $member->id, 'response' => 'present']);
-        // Recorded while not active, so ignored
+        // Recorded attendance is preserved when the event invitation set is locked.
         $event->attendances()->create(['membership_id' => $newcomer->id, 'response' => 'present']);
 
         $this->get(the_tenant_route('events.attendances.index', ['event' => $event]))
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('allSingers', fn ($singers) => collect($singers)->pluck('id')->sort()->values()->all()
-                    === collect([$member->id, $archived->id])->sort()->values()->all())
-                ->where('counts.present', 1)
+                    === collect([$member->id, $archived->id, $newcomer->id])->sort()->values()->all())
+                ->where('counts.present', 2)
                 ->where('counts.unknown', 1)
             );
 
@@ -290,6 +290,107 @@ class AttendanceControllerTest extends TestCase
             );
 
         $this->assertDatabaseMissing('attendances', ['event_id' => $event->id, 'membership_id' => $untracked->id]);
+    }
+
+    public function test_started_event_locks_event_start_membership_and_preserves_the_invitation_set(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $eventStart = now()->subDay();
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant($eventStart)->toDateTimeString(),
+        ]);
+        $archivedAfterEvent = $this->createMembershipWithStatusHistory([
+            [SingerStatus::MEMBERS, $eventStart->copy()->subWeek()->toDateTimeString()],
+            [SingerStatus::ARCHIVED_MEMBERS, $eventStart->copy()->addHour()->toDateTimeString()],
+        ]);
+        $joinedAfterEvent = $this->createMembershipWithStatusHistory([
+            [SingerStatus::PROSPECTS, $eventStart->copy()->subHour()->toDateTimeString()],
+            [SingerStatus::MEMBERS, $eventStart->copy()->addHour()->toDateTimeString()],
+        ]);
+
+        $event->createMissingAttendanceRecords();
+
+        $this->assertNotNull($event->invitations_locked_at);
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $archivedAfterEvent->id,
+            'response' => 'unknown',
+        ]);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $joinedAfterEvent->id,
+        ]);
+
+        $event->createMissingAttendanceRecords();
+
+        $this->assertSame(1, Attendance::query()
+            ->where('event_id', $event->id)
+            ->where('membership_id', $archivedAfterEvent->id)
+            ->count());
+    }
+
+    public function test_future_target_changes_reconcile_unknown_invitations_without_replacing_responses(): void
+    {
+        $targetedMember = Membership::factory()->create();
+        $newTargetedMember = Membership::factory()->create();
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant(now()->addDay())->toDateTimeString(),
+        ]);
+
+        $event->syncTargetingOnOccurrence([], ['member_singer_ids' => [$targetedMember->user_id]]);
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $targetedMember->id,
+            'response' => 'unknown',
+        ]);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newTargetedMember->id,
+        ]);
+
+        $event->attendances()->where('membership_id', $targetedMember->id)->update(['response' => 'present']);
+        $event->syncTargetingOnOccurrence([], ['member_singer_ids' => [$newTargetedMember->user_id]]);
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $targetedMember->id,
+            'response' => 'present',
+        ]);
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newTargetedMember->id,
+            'response' => 'unknown',
+        ]);
+    }
+
+    public function test_started_target_changes_do_not_add_members_to_the_locked_invitation_set(): void
+    {
+        $originalTarget = $this->createMembershipWithStatusHistory([
+            [SingerStatus::MEMBERS, now()->subDays(2)->toDateTimeString()],
+        ]);
+        $newTarget = $this->createMembershipWithStatusHistory([
+            [SingerStatus::MEMBERS, now()->subDays(2)->toDateTimeString()],
+        ]);
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant(now()->addDay())->toDateTimeString(),
+        ]);
+
+        $event->syncTargetingOnOccurrence([], ['member_singer_ids' => [$originalTarget->user_id]]);
+        $event->update(['start_date' => tz_from_utc_to_tenant(now()->subDay())->toDateTimeString()]);
+        $event->refresh();
+        $event->syncTargetingOnOccurrence([], ['member_singer_ids' => [$newTarget->user_id]]);
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $originalTarget->id,
+            'response' => 'unknown',
+        ]);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newTarget->id,
+        ]);
     }
 
     public function test_update_all_redirects_to_event(): void
