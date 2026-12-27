@@ -13,9 +13,11 @@ class UpdateSingleEventStrategy
      */
     public function handle(Event $event, $data): bool
     {
-        self::reassignParent($event);
-
         $event->fill($data);
+
+        $event->ensureRescheduleIsAllowed();
+
+        self::reassignParent($event);
 
         self::convertToSingle($event);
 

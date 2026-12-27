@@ -161,6 +161,35 @@ class RecurringEventControllerTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_update_for_single_refuses_to_reschedule_a_started_occurrence(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAsRole('Events Team');
+
+        $parent = Event::factory()->repeating()->create();
+        $target = $parent->repeat_children()->latest('start_date')->firstOrFail();
+        $target->forceFill([
+            'call_time' => now()->subHours(2),
+            'start_date' => now()->subHour(),
+            'end_date' => now()->addHour(),
+        ])->saveQuietly();
+        $requestData = $this->recurringUpdateData($target);
+        $requestData['call_time'] = now()->addDays(3)->format('Y-m-d H:i:s');
+        $requestData['start_date'] = now()->addDays(3)->addHour()->format('Y-m-d H:i:s');
+        $requestData['end_date'] = now()->addDays(3)->addHours(3)->format('Y-m-d H:i:s');
+        $requestData['repeat_until'] = now()->addDays(10)->format('Y-m-d H:i:s');
+
+        $this->put(the_tenant_route('events.recurring.update', [$target, 'single']), $requestData)
+            ->assertRedirect()
+            ->assertSessionHas('error', 'To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $target->id,
+            'start_date' => $target->getRawOriginal('start_date'),
+            'is_repeating' => true,
+        ]);
+    }
+
     #[DataProvider('repeatingEventProvider')]
     public function test_update_for_all_updates_all($getData): void
     {

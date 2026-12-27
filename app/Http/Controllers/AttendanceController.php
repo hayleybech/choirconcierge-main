@@ -13,6 +13,7 @@ use App\Traits\HasSingerSorts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -205,17 +206,13 @@ class AttendanceController extends Controller
             'absent_reason' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $event->attendances()
-            ->updateOrCreate(
-                ['membership_id' => $singer->id],
-                [
-                    'response' => $validated['response'],
-                    'absent_reason' => $this->shouldStoreReason($validated['response'])
-                        ? ($validated['absent_reason'] ?? null)
-                        : null,
-                    'source' => 'manual',
-                ]
-            );
+        abort_unless($event->recordAttendance($singer->id, [
+            'response' => $validated['response'],
+            'absent_reason' => $this->shouldStoreReason($validated['response'])
+                ? ($validated['absent_reason'] ?? null)
+                : null,
+            'source' => 'manual',
+        ]) !== null, 403, 'This singer was not invited to the event.');
 
         return redirect()
             ->route('events.attendances.index', ['event' => $event])
@@ -235,18 +232,17 @@ class AttendanceController extends Controller
 
         $absentReason = $validated['absent_reason'] ?? [];
         $responses = $validated['attendance_response'];
-        foreach ($responses as $membership_id => $response) {
-            $event->attendances()->updateOrCreate(
-                ['membership_id' => $membership_id],
-                [
+        DB::transaction(function () use ($event, $responses, $absentReason): void {
+            foreach ($responses as $membership_id => $response) {
+                abort_unless($event->recordAttendance((int) $membership_id, [
                     'response' => $response,
                     'absent_reason' => $this->shouldStoreReason($response)
                         ? ($absentReason[$membership_id] ?? null)
                         : null,
                     'source' => 'manual',
-                ],
-            );
-        }
+                ]) !== null, 403, 'This singer was not invited to the event.');
+            }
+        });
 
         return redirect()
             ->route('events.show', ['event' => $event])
@@ -271,16 +267,15 @@ class AttendanceController extends Controller
         $singerIds = $validated['singer_ids'];
         $response = $validated['response'];
 
-        foreach ($singerIds as $singerId) {
-            $event->attendances()->updateOrCreate(
-                ['membership_id' => $singerId],
-                [
+        DB::transaction(function () use ($event, $singerIds, $response): void {
+            foreach ($singerIds as $singerId) {
+                abort_unless($event->recordAttendance((int) $singerId, [
                     'response' => $response,
                     'absent_reason' => null,
                     'source' => 'manual',
-                ]
-            );
-        }
+                ]) !== null, 403, 'This singer was not invited to the event.');
+            }
+        });
 
         return redirect()
             ->route('events.attendances.index', ['event' => $event])

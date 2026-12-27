@@ -208,6 +208,13 @@ class EventController extends Controller
             'member_role_ids',
             'member_voice_part_ids',
         ]));
+
+        try {
+            $event->ensureRescheduleIsAllowed();
+        } catch (\BadMethodCallException $exception) {
+            return back()->with(['error' => $exception->getMessage()]);
+        }
+
         $original = $event->getOriginal();
         $event->save();
 

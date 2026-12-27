@@ -8,6 +8,7 @@ use App\Models\Attendance;
 use App\Models\Event;
 use App\Models\Membership;
 use App\Models\Role;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use function Pest\Laravel\assertDatabaseHas;
@@ -85,6 +86,42 @@ it('materializes invitations for an ended event before checking attendance respo
         'membership_id' => $member->id,
         'response' => 'unknown',
     ]);
+});
+
+it('rolls back invitation locking when absence classification fails', function () {
+    $member = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, now()->subDay()->toDateTimeString()]]);
+    $event = Event::factory()->create([
+        'start_date' => tz_from_utc_to_tenant(now()->subHours(2))->toDateTimeString(),
+        'end_date' => tz_from_utc_to_tenant(now()->subMinutes(45))->toDateTimeString(),
+    ]);
+    Attendance::factory()->create([
+        'event_id' => $event->id,
+        'membership_id' => Membership::factory()->create()->id,
+        'response' => 'present',
+    ]);
+    $failureArmed = true;
+
+    DB::listen(function (QueryExecuted $query) use (&$failureArmed): void {
+        $sql = strtolower(ltrim($query->sql));
+
+        if ($failureArmed && str_starts_with($sql, 'update') && str_contains($sql, 'attendances')) {
+            $failureArmed = false;
+
+            throw new \RuntimeException('Simulated absence classification failure.');
+        }
+    });
+
+    tenancy()->end();
+
+    expect(fn () => (new MarkAbsencesAfterEvents())->handle())
+        ->toThrow(\RuntimeException::class, 'Simulated absence classification failure.');
+
+    expect(tenancy()->initialized)->toBeFalse();
+    expect($event->fresh()->invitations_locked_at)->toBeNull();
+    expect(Attendance::query()
+        ->where('event_id', $event->id)
+        ->where('membership_id', $member->id)
+        ->exists())->toBeFalse();
 });
 
 it('marks absences across multiple tenants', function () {

@@ -9,6 +9,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class MarkAbsencesAfterEvents implements ShouldQueue
 {
@@ -30,26 +32,30 @@ class MarkAbsencesAfterEvents implements ShouldQueue
             ->whereBetween('end_date', [now()->subHour()->subMinutes(30), now()])
             ->get()
             ->groupBy('tenant_id')
-            ->each(function ($events, $tenantId) {
+            ->each(function (Collection $events, string $tenantId): void {
                 tenancy()->initialize($tenantId);
 
-                $events->each(function (Event $event) {
-                    $event->createMissingAttendanceRecords();
+                try {
+                    $events->each(function (Event $event): void {
+                        DB::transaction(function () use ($event): void {
+                            $event->createMissingAttendanceRecords();
 
-                    if ($event->attendances()->where('response', '!=', 'unknown')->doesntExist()) {
-                        return;
-                    }
+                            if ($event->attendances()->where('response', '!=', 'unknown')->doesntExist()) {
+                                return;
+                            }
 
-                    Attendance::query()
-                        ->where('event_id', $event->id)
-                        ->where('response', '=', 'unknown')
-                        ->update([
-                            'response' => 'absent',
-                            'source' => 'after-event',
-                        ]);
-                });
-
-                tenancy()->end();
+                            Attendance::query()
+                                ->where('event_id', $event->id)
+                                ->where('response', '=', 'unknown')
+                                ->update([
+                                    'response' => 'absent',
+                                    'source' => 'after-event',
+                                ]);
+                        });
+                    });
+                } finally {
+                    tenancy()->end();
+                }
             });
     }
 }

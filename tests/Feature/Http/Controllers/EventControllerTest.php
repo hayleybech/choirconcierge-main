@@ -73,6 +73,35 @@ class EventControllerTest extends TestCase
         $this->assertSoftDeleted($event);
     }
 
+    public function test_update_refuses_to_reschedule_a_started_event(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $event = Event::factory()->create([
+            'call_time' => tz_from_utc_to_tenant(now()->subHours(2))->toDateTimeString(),
+            'start_date' => tz_from_utc_to_tenant(now()->subHour())->toDateTimeString(),
+            'end_date' => tz_from_utc_to_tenant(now()->addHour())->toDateTimeString(),
+        ]);
+        $requestData = [
+            'title' => $event->title,
+            'type_id' => $event->type_id,
+            'call_time' => now()->addDay()->format('Y-m-d H:i:s'),
+            'start_date' => now()->addDay()->addHour()->format('Y-m-d H:i:s'),
+            'end_date' => now()->addDay()->addHours(3)->format('Y-m-d H:i:s'),
+            'is_repeating' => false,
+        ];
+
+        $this->put(the_tenant_route('events.update', [$event]), $requestData)
+            ->assertRedirect()
+            ->assertSessionHas('error', 'To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'start_date' => $event->getRawOriginal('start_date'),
+        ]);
+    }
+
     public function test_edit_returns_an_ok_response(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));

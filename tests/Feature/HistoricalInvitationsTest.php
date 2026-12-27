@@ -70,7 +70,10 @@ it('locks pre-history events from existing attendance evidence without synthesiz
 });
 
 it('backfills status-history-era invitations with an idempotent historical source', function (): void {
+    $this->travelTo('2026-12-26 12:00:00');
+
     $eventStart = now()->subMonths(6);
+    $backfillTimestamp = now();
     $event = Event::factory()->create([
         'start_date' => tz_from_utc_to_tenant($eventStart)->toDateTimeString(),
         'end_date' => tz_from_utc_to_tenant($eventStart->copy()->addHours(2))->toDateTimeString(),
@@ -102,9 +105,11 @@ it('backfills status-history-era invitations with an idempotent historical sourc
         ->firstOrFail();
 
     expect($historicalAttendance->response)->toBe('unknown')
-        ->and($historicalAttendance->source)->toBe('historical')
+        ->and($historicalAttendance->source)->toBe('historical-backfill')
         ->and($historicalAttendance->created_at->format('Y-m-d H:i:s'))
-        ->toBe($eventStart->format('Y-m-d H:i:s'))
+        ->toBe($backfillTimestamp->format('Y-m-d H:i:s'))
+        ->and($historicalAttendance->updated_at->format('Y-m-d H:i:s'))
+        ->toBe($backfillTimestamp->format('Y-m-d H:i:s'))
         ->and(Attendance::query()->where('event_id', $event->id)->count())->toBe(2);
 
     expect(Attendance::query()->where('event_id', $event->id)->where('membership_id', $existingMembership->id)->first())

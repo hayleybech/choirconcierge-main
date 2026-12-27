@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -42,14 +43,16 @@ class SendAttendanceReports implements ShouldQueue
             })
             ->get()
             ->groupBy('tenant_id')
-            ->each(function ($events, $tenantId) {
+            ->each(function (Collection $events, string $tenantId): void {
                 tenancy()->initialize($tenantId);
 
-                $events->each(function (Event $event) {
-                    $this->sendAttendanceReport($event);
-                });
-
-                tenancy()->end();
+                try {
+                    $events->each(function (Event $event): void {
+                        $this->sendAttendanceReport($event);
+                    });
+                } finally {
+                    tenancy()->end();
+                }
             });
     }
 

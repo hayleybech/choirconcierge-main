@@ -32,14 +32,10 @@ class EventCheckInKioskController extends Controller
             ],
         ]);
 
-        $event->attendances()
-            ->updateOrCreate(
-                ['membership_id' => Membership::firstWhere('user_id', $validated['user'])->id],
-                [
-                    'response' => EventCheckInController::getAttendanceByEvent($event),
-                    'source' => 'kiosk',
-                ]
-            );
+        abort_unless($event->recordAttendance(Membership::firstWhere('user_id', $validated['user'])->id, [
+            'response' => EventCheckInController::getAttendanceByEvent($event),
+            'source' => 'kiosk',
+        ]) !== null, 403, 'This singer was not invited to the event.');
 
         return redirect()
             ->back()

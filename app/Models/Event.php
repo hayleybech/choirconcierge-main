@@ -515,6 +515,32 @@ class Event extends Model
         $this->reconcileAttendanceInvitations();
     }
 
+    /**
+     * @param array{response: string, source: string, absent_reason?: string|null} $attributes
+     */
+    public function recordAttendance(int $membershipId, array $attributes): ?Attendance
+    {
+        return DB::transaction(function () use ($membershipId, $attributes): ?Attendance {
+            $event = self::query()->lockForUpdate()->findOrFail($this->id);
+
+            if ($event->invitations_locked_at === null && ! $event->start_date->isFuture()) {
+                $lockedAt = $event->reconcileAttendanceInvitationsInTransaction(false);
+                $event->setAttribute('invitations_locked_at', $lockedAt);
+            }
+
+            if ($event->invitations_locked_at !== null && ! $event->attendances()
+                ->where('membership_id', $membershipId)
+                ->exists()) {
+                return null;
+            }
+
+            return $event->attendances()->updateOrCreate(
+                ['membership_id' => $membershipId],
+                $attributes,
+            );
+        });
+    }
+
     public function requiresInvitationProtection(): bool
     {
         return $this->invitations_locked_at !== null || ! $this->start_date->isFuture();
@@ -522,12 +548,20 @@ class Event extends Model
 
     public function hasProtectedOccurrences(): bool
     {
-        return $this->requiresInvitationProtection() || $this->repeat_children()
+        return $this->wasProtectedBeforeUpdate() || $this->repeat_children()
             ->where(function (Builder $query): void {
                 $query->where('start_date', '<=', now())
                     ->orWhereNotNull('invitations_locked_at');
             })
             ->exists();
+    }
+
+    private function wasProtectedBeforeUpdate(): bool
+    {
+        $originalStartDate = $this->getRawOriginal('start_date');
+
+        return $this->getRawOriginal('invitations_locked_at') !== null
+            || ($originalStartDate !== null && Carbon::parse($originalStartDate)->isPast());
     }
 
     public function ensureRescheduleIsAllowed(): void
@@ -562,7 +596,7 @@ class Event extends Model
         }
 
         $eligibleMembershipIds = $event->invitationMemberships()->pluck('memberships.id');
-        $event->insertMissingAttendanceInvitations($eligibleMembershipIds, $historical || $event->end_date->isPast());
+        $event->insertMissingAttendanceInvitations($eligibleMembershipIds, $historical);
 
         if ($event->start_date->isFuture()) {
             $event->removeUnknownIneligibleInvitations($eligibleMembershipIds);
@@ -588,16 +622,12 @@ class Event extends Model
      */
     private function insertMissingAttendanceInvitations(Collection $eligibleMembershipIds, bool $historical): void
     {
-        $timestamp = $historical
-            ? tz_from_tenant_to_utc(
-                tz_from_utc_to_tenant($this->getRawOriginal('start_date'))->toDateTimeString(),
-            )
-            : now();
+        $timestamp = now();
         $rows = $eligibleMembershipIds->map(fn (int $membershipId): array => [
             'event_id' => $this->id,
             'membership_id' => $membershipId,
             'response' => 'unknown',
-            'source' => $historical ? 'historical' : null,
+            'source' => $historical ? 'historical-backfill' : null,
             'created_at' => $timestamp,
             'updated_at' => $timestamp,
         ])->all();

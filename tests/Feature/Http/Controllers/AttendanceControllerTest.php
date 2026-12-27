@@ -448,6 +448,45 @@ class AttendanceControllerTest extends TestCase
         ]);
     }
 
+    public function test_update_cannot_add_attendance_for_a_non_invited_singer_after_locking(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $event = Event::factory()->create();
+        $singer = Membership::factory()->create();
+        $event->forceFill(['invitations_locked_at' => now()])->saveQuietly();
+
+        $this->put(the_tenant_route('events.attendances.update', [$event, $singer]), [
+            'response' => 'present',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+        ]);
+    }
+
+    public function test_update_cannot_add_attendance_for_a_non_invited_singer_after_event_start_before_background_locking(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant(now()->subHour())->toDateTimeString(),
+            'end_date' => tz_from_utc_to_tenant(now()->addHour())->toDateTimeString(),
+        ]);
+        $singer = Membership::factory()->create();
+
+        $this->put(the_tenant_route('events.attendances.update', [$event, $singer]), [
+            'response' => 'present',
+        ])->assertForbidden();
+
+        $this->assertNotNull($event->fresh()->invitations_locked_at);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $singer->id,
+        ]);
+    }
+
     public function test_update_clears_absent_reason_when_response_is_not_absent(): void
     {
         $this->actingAs($this->createUserWithRole('Events Team'));
