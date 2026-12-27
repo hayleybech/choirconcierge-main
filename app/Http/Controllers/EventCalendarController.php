@@ -37,6 +37,7 @@ class EventCalendarController extends Controller
 
         $events = Event::query()
             ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->whereDate('call_time', '>=', $dates->first()->clone()->utc())
             ->whereDate('call_time', '<', $dates->last()->clone()->addDays(2)->utc())
             ->withCount([

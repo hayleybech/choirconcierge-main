@@ -58,6 +58,8 @@ class DashController extends Controller
     private function getEvents(): Collection
     {
         return Event::query()
+            ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->whereBetween('call_time', [today(), today()->addMonth()])
             ->whereIn('type_id', tenant('widgets_upcoming_events_categories') ?? EventType::all()->pluck('id'))
             ->orderBy('call_time')
@@ -79,6 +81,8 @@ class DashController extends Controller
     private function getSongs()
     {
         return Song::whereHas('status', fn(Builder $query) => $query->where('title', 'Learning'))
+            ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->orderBy('title')
             ->get()
             ->append('my_learning');
@@ -116,6 +120,8 @@ class DashController extends Controller
         }
 
         $recentEvents = Event::where('type_id', $eventType->id)
+            ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->where('start_date', '<=', now())
             ->orderByDesc('start_date')
             ->limit(8)
@@ -151,6 +157,8 @@ class DashController extends Controller
         }
 
         $next8Events = Event::where('type_id', $eventType->id)
+            ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->where('start_date', '>', now())
             ->orderBy('start_date', 'asc')
             ->limit(8)
@@ -183,6 +191,7 @@ class DashController extends Controller
 
         $polls = Poll::query()
             ->forEnsembles()
+            ->visibleTo(auth()->user())
             ->withCount(['votes' => function ($query) {
                 $query->select(DB::raw('count(distinct membership_id)'));
             }])

@@ -21,8 +21,14 @@ const TenantNotice = ({ variant, children, cookieId = 'default' }) => {
       <div className="grow flex flex-col md:flex-row gap-x-6 gap-y-2 items-center justify-center">
         {children}
       </div>
-      <ButtonV2 intent="secondary" weight="clear" size="sm" onClick={() => setShowNotices('no')}>
-        <Icon icon="times" className="text-white" />
+      <ButtonV2
+        intent="secondary"
+        weight="clear"
+        size="sm"
+		theme="dark"
+        onClick={() => setShowNotices('no')}
+      >
+        <Icon icon="times"  />
       </ButtonV2>
     </div>
   );

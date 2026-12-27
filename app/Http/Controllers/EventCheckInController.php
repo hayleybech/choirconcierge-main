@@ -61,14 +61,10 @@ class EventCheckInController extends Controller
             'There is no event at this time. '
         );
 
-        $eventInstance->attendances()
-            ->updateOrCreate(
-                ['membership_id' => $request->user()->membership->id],
-                [
-                    'response' => self::getAttendanceByEvent($eventInstance),
-                    'source' => 'qr-code',
-                ]
-            );
+        abort_unless($eventInstance->recordAttendance($request->user()->membership->id, [
+            'response' => self::getAttendanceByEvent($eventInstance),
+            'source' => 'qr-code',
+        ]) !== null, 403, 'You were not invited to this event.');
 
         return redirect()
             ->back()

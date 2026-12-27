@@ -3,8 +3,12 @@ import CheckboxWithLabel from './CheckboxWithLabel';
 import classNames from '../../classNames';
 import CheckboxInput from './CheckboxInput';
 
-const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOption }) => (
-	<div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 md:gap-x-6 md:gap-y-4 lg:grid-cols-3">
+const CheckboxGroup = ({ name, options, value, updateFn, defaultValue, renderOption, vertical = false }) => (
+	<div
+		className={`mt-4 grid gap-y-2 md:gap-y-4 ${
+			vertical ? 'grid-cols-1' : 'grid-cols-2 gap-x-4 lg:grid-cols-3'
+		}`}
+	>
 		{options.map((option, key) => {
 			const isChanged =
 				defaultValue !== undefined && (value ?? []).includes(option.id) !== defaultValue.includes(option.id);
@@ -46,8 +50,14 @@ function deleteFromArray(item, array) {
 	return [...set];
 }
 
-export const FancyCheckboxGroup = ({ name, options, value, updateFn, onChange, vertical, disabled }) => (
-	<div className={classNames('mt-4 rounded-md bg-white flex', vertical ? 'flex-col' : 'flex-row')}>
+export const FancyCheckboxGroup = ({ name, options, value, updateFn, onChange, vertical, disabled, size = 'md' }) => (
+	<div
+		className={classNames(
+			'rounded-md bg-white flex',
+			size === 'xs' ? 'mt-1' : 'mt-4',
+			vertical ? 'flex-col' : 'flex-row'
+		)}
+	>
 		{options.map((option, key) => {
 			const checked = value.includes(option.id);
 			return (
@@ -55,7 +65,8 @@ export const FancyCheckboxGroup = ({ name, options, value, updateFn, onChange, v
 					<label
 						htmlFor={`${name}_${option.id}`}
 						className={classNames(
-							'relative border p-4 flex cursor-pointer focus:outline-none grow items-center text-sm gap-3',
+							'relative min-w-0 border flex cursor-pointer focus:outline-none grow items-center',
+							size === 'xs' ? 'gap-2 p-2 text-xs' : 'gap-3 p-4 text-sm',
 							vertical && key === 0 && 'rounded-tl-md rounded-tr-md',
 							vertical && key === options.length - 1 && 'rounded-bl-md rounded-br-md',
 							!vertical && key === 0 && 'rounded-tl-md rounded-bl-md',
@@ -85,10 +96,11 @@ export const FancyCheckboxGroup = ({ name, options, value, updateFn, onChange, v
 								disabled={disabled}
 							/>
 						</div>
-						<div className="flex justify-between w-full items-center">
+						<div className="flex min-w-0 flex-1 items-center justify-between gap-2">
 							<div
 								className={classNames(
-									'text-sm font-medium',
+									'min-w-0 flex-1 break-words font-medium',
+									size === 'xs' ? 'text-xs' : 'text-sm',
 									checked ? 'text-purple-900' : 'text-gray-900',
 									disabled && 'opacity-50'
 								)}
@@ -97,7 +109,7 @@ export const FancyCheckboxGroup = ({ name, options, value, updateFn, onChange, v
 							</div>
 							<div
 								className={classNames(
-									'text-xs',
+									'shrink-0 text-xs',
 									checked ? 'text-purple-700' : 'text-gray-500',
 									disabled && 'opacity-50'
 								)}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
 import Badge from '../../components/Badge';
+import EnsembleBadge from '../../components/EnsembleBadge';
 import VoicePartTag from '../../components/VoicePartTag';
 import useRoute from '../../hooks/useRoute';
 import MemberLink from './MemberLink';
@@ -16,8 +17,28 @@ const ChannelSidebar = ({ category, section }) => {
 	const members = [...(category.members ?? [])].sort(
 		(firstMember, secondMember) => Number(Boolean(secondMember.is_moderator)) - Number(Boolean(firstMember.is_moderator))
 	);
-	const availableFilters = category.available_filters ?? [];
+	const audienceTags = category.audience_tags ?? [];
 	const availableToAll = category.available_to_all ?? category.is_choir_wide;
+	const styledAudienceTags = [
+		...audienceTags
+			.filter(audienceTag => audienceTag.type === 'ensemble')
+			.map(audienceTag => ({
+				id: audienceTag.id,
+				tag: <EnsembleBadge ensemble={{ id: audienceTag.id, name: audienceTag.name }} />,
+			})),
+		...audienceTags
+			.filter(audienceTag => audienceTag.type === 'singer')
+			.map(audienceTag => ({ id: audienceTag.id, tag: <Badge>{audienceTag.name}</Badge> })),
+		...audienceTags
+			.filter(audienceTag => audienceTag.type === 'role')
+			.map(audienceTag => ({ id: audienceTag.id, tag: <Badge>{audienceTag.name}</Badge> })),
+		...audienceTags
+			.filter(audienceTag => audienceTag.type === 'voice_part')
+			.map(audienceTag => ({
+				id: audienceTag.id,
+				tag: <VoicePartTag title={audienceTag.name} colour={audienceTag.colour} />,
+			})),
+	];
 
 	const overview = (
 		<section aria-label="Channel overview">
@@ -31,20 +52,15 @@ const ChannelSidebar = ({ category, section }) => {
 			<div className="mt-2">
 				<p className="text-sm font-medium text-gray-700">Available to:</p>
 				{availableToAll ? (
-					<p className="mt-1 text-sm text-gray-600">All active singers</p>
-				) : availableFilters.length > 0 ? (
+					<p className="mt-1 text-sm text-gray-600">All active members</p>
+				) : styledAudienceTags.length > 0 ? (
 					<ul className="mt-2 flex flex-wrap gap-1">
-						{availableFilters.map(filter => (
-							<li
-								key={filter.id}
-								className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-800"
-							>
-								{filter.label}
-							</li>
+						{styledAudienceTags.map(({ id, tag }) => (
+							<li key={id}>{tag}</li>
 						))}
 					</ul>
 				) : (
-					<p className="mt-1 text-sm text-gray-500">No active singers match the selected filters.</p>
+					<p className="mt-1 text-sm text-gray-500">No active members match this audience.</p>
 				)}
 			</div>
 		</section>

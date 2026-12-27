@@ -4,15 +4,15 @@ import {
 	PageHeader,
 	PageHeaderBreadcrumbs,
 	PageHeaderContent,
-	PageHeaderTitleRow,
 	PageHeaderTitle,
+	PageHeaderTitleRow,
 } from '../../components/PageHeader/PageHeader';
 import PageTopBar, { PageTopNavigation } from '../../components/PageTopBar';
 import Icon from '../../components/Icon';
 import AppHead from '../../components/AppHead';
 import FolderForm from './FolderForm';
 import useRoute from '../../hooks/useRoute';
- 
+
 const Edit = ({ folder, ensembles, roles, voiceParts, singerStatuses, setSidebarOpen }) => {
 	const { route } = useRoute();
 
@@ -33,7 +33,7 @@ const Edit = ({ folder, ensembles, roles, voiceParts, singerStatuses, setSidebar
 					<PageHeaderBreadcrumbs breadcrumbs={breadcrumbs} />
 					<PageHeaderTitleRow>
 						<PageHeaderTitle>
-							<Icon icon="folder-edit" type="solid" className="mr-2" />
+							<Icon icon="folder" type="solid" className="mr-2" />
 							Edit Folder
 						</PageHeaderTitle>
 					</PageHeaderTitleRow>

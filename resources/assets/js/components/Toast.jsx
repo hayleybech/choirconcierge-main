@@ -1,7 +1,7 @@
-import React, {Fragment} from 'react';
-import {Transition} from "@headlessui/react";
-import Icon from "./Icon";
- 
+import React, { Fragment } from 'react';
+import { Transition } from '@headlessui/react';
+import Icon from './Icon';
+
 const Toast = ({ show, close, title, titleClass = 'text-gray-900 font-medium', icon, iconClass, children }) => (
 	<div
 		aria-live="assertive"

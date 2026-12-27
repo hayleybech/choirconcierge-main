@@ -13,7 +13,7 @@ import SongForm from './SongForm';
 import AppHead from '../../components/AppHead';
 import useRoute from '../../hooks/useRoute';
  
-const Edit = ({ categories, statuses, pitches, song, ensembles, setSidebarOpen }) => {
+const Edit = ({ categories, statuses, pitches, song, ensembles, roles, voiceParts, singerStatuses, setSidebarOpen }) => {
 	const { route } = useRoute();
 
 	const breadcrumbs = [
@@ -40,7 +40,16 @@ const Edit = ({ categories, statuses, pitches, song, ensembles, setSidebarOpen }
 				</PageHeaderContent>
 			</PageHeader>
 
-			<SongForm categories={categories} statuses={statuses} pitches={pitches} song={song} ensembles={ensembles} />
+			<SongForm
+				categories={categories}
+				statuses={statuses}
+				pitches={pitches}
+				song={song}
+				ensembles={ensembles}
+				roles={roles}
+				voiceParts={voiceParts}
+				singerStatuses={singerStatuses}
+			/>
 		</>
 	);
 };

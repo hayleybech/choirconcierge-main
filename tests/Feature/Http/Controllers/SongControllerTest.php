@@ -13,6 +13,7 @@ use App\Models\Song;
 use App\Models\SongCategory;
 use App\Models\SongStatus;
 use App\Models\User;
+use App\Models\VoicePart;
 use App\Notifications\SongUpdated;
 use App\Notifications\SongUploaded;
 use Faker\Factory;
@@ -42,6 +43,9 @@ class SongControllerTest extends TestCase
                 ->has('statuses')
                 ->has('pitches')
                 ->has('ensembles')
+                ->has('singerStatuses')
+                ->has('roles')
+                ->has('voiceParts')
             );
     }
 
@@ -62,6 +66,9 @@ class SongControllerTest extends TestCase
         $this->actingAs($this->createUserWithRole('Music Team'));
 
         $song = Song::factory()->create();
+        $song->syncMemberTargets([
+            'member_singer_statuses' => [SingerStatus::PROSPECTS->value],
+        ]);
 
         $this->get(the_tenant_route('songs.edit', [$song]))
             ->assertOk()
@@ -72,6 +79,10 @@ class SongControllerTest extends TestCase
                 ->has('statuses')
                 ->has('pitches')
                 ->has('ensembles')
+                ->has('singerStatuses')
+                ->where('song.member_singer_statuses.0.memberable_id', SingerStatus::PROSPECTS->value)
+                ->has('roles')
+                ->has('voiceParts')
             );
     }
 
@@ -92,7 +103,7 @@ class SongControllerTest extends TestCase
             );
     }
 
-    public function test_index_with_an_empty_audition_filter_includes_all_song_types(): void
+    public function test_index_lists_both_audition_settings_without_an_audition_filter(): void
     {
         $this->actingAs($this->createUserWithRole('Music Team'));
 
@@ -103,18 +114,11 @@ class SongControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('songs.data', 2)
-            );
-
-        $this->get(the_tenant_route('songs.index') . '?filter%5Bshow_for_prospects%5D%5B%5D=')
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->has('songs.data', 2)
-                ->where('songs.data.0.title', 'Audition Song')
-                ->where('songs.data.1.title', 'Non-Audition Song')
+                ->missing('showForProspectsDefault')
             );
     }
 
-    public function test_empty_audition_filter_does_not_expose_non_audition_songs_to_prospects(): void
+    public function test_legacy_audition_setting_still_limits_prospect_song_lists(): void
     {
         $user = $this->createUserWithRole('User');
         $user->membership->statuses()->delete();
@@ -127,12 +131,41 @@ class SongControllerTest extends TestCase
         Song::factory()->create(['title' => 'Non-Audition Song', 'show_for_prospects' => false]);
 
         $this->actingAs($user)
-            ->get(the_tenant_route('songs.index') . '?filter%5Bshow_for_prospects%5D%5B%5D=')
+            ->get(the_tenant_route('songs.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('songs.data', 1)
                 ->where('songs.data.0.title', 'Audition Song')
             );
+    }
+
+    public function test_status_targeted_song_is_visible_to_matching_prospects(): void
+    {
+        $prospect = $this->createUserWithRole('User');
+        $prospect->membership->statuses()->delete();
+        $prospect->membership->statuses()->create(['status' => SingerStatus::PROSPECTS->value]);
+        $prospect->unsetRelation('membership')->load('membership.status');
+        $targetedSong = Song::factory()->create([
+            'title' => 'Prospect Song',
+            'show_for_prospects' => false,
+        ]);
+        $targetedSong->syncMemberTargets([
+            'member_singer_statuses' => [SingerStatus::PROSPECTS->value],
+        ]);
+        $untargetedSong = Song::factory()->create([
+            'title' => 'Members Only Song',
+            'show_for_prospects' => false,
+        ]);
+
+        $this->actingAs($prospect)
+            ->get(the_tenant_route('songs.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('songs.data', fn ($songs): bool => collect($songs)->pluck('id')->contains($targetedSong->id)
+                    && !collect($songs)->pluck('id')->contains($untargetedSong->id))
+            );
+
+        $this->get(the_tenant_route('songs.show', [$targetedSong]))->assertOk();
+        $this->get(the_tenant_route('songs.show', [$untargetedSong]))->assertForbidden();
     }
 
     public function test_show_returns_an_ok_response(): void
@@ -343,6 +376,56 @@ class SongControllerTest extends TestCase
             );
     }
 
+    public function test_show_includes_member_target_relations_for_the_available_to_summary(): void
+    {
+        $this->actingAs($this->createUserWithRole('Music Team'));
+        $targetedSinger = $this->createUserWithRole('User');
+        $role = Role::create(['name' => 'Section Leader', 'abilities' => []]);
+        $voicePart = VoicePart::factory()->create(['title' => 'Alto']);
+        $song = Song::factory()->create();
+        $song->syncMemberTargets([
+            'member_singer_ids' => [$targetedSinger->id],
+            'member_role_ids' => [$role->id],
+            'member_voice_part_ids' => [$voicePart->id],
+            'member_singer_statuses' => [SingerStatus::PROSPECTS->value],
+        ]);
+
+        $this->get(the_tenant_route('songs.show', [$song]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Songs/Show')
+                ->where('song.member_users.0.name', $targetedSinger->name)
+                ->where('song.member_roles.0.name', 'Section Leader')
+                ->where('song.member_voice_parts.0.title', 'Alto')
+                ->where('song.member_singer_statuses.0.memberable_id', SingerStatus::PROSPECTS->value)
+            );
+    }
+
+    public function test_member_targeting_restricts_song_index_and_show_to_matching_members(): void
+    {
+        $targetedMember = $this->createUserWithRole('User');
+        $untargetedMember = $this->createUserWithRole('User');
+        $role = Role::create(['name' => 'Song audience role', 'abilities' => []]);
+        $targetedMember->membership->roles()->attach($role);
+        $targetedSong = Song::factory()->create(['title' => 'Targeted Song']);
+        $targetedSong->syncMemberTargets(['member_role_ids' => [$role->id]]);
+        Song::factory()->create(['title' => 'Untargeted Song']);
+
+        $this->actingAs($targetedMember)
+            ->get(the_tenant_route('songs.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('songs.data', fn ($songs): bool => collect($songs)->pluck('id')->contains($targetedSong->id))
+            );
+
+        $this->actingAs($untargetedMember)
+            ->get(the_tenant_route('songs.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('songs.data', fn ($songs): bool => !collect($songs)->pluck('id')->contains($targetedSong->id))
+            );
+
+        $this->get(the_tenant_route('songs.show', [$targetedSong]))
+            ->assertForbidden();
+    }
+
     #[DataProvider('songProvider')]
     public function test_store_redirects_to_show($getData): void
     {
@@ -371,6 +454,128 @@ class SongControllerTest extends TestCase
         ]);
 
         $response->assertRedirect(the_tenant_route('songs.show', [$song]));
+    }
+
+    public function test_store_persists_song_targets_and_notifies_only_targeted_members(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->createUserWithRole('Music Team'));
+        $targetedSinger = $this->createUserWithRole('User');
+        $untargetedSinger = $this->createUserWithRole('User');
+        $targetedProspect = $this->createUserWithRole('User');
+        $targetedProspect->membership->statuses()->delete();
+        $targetedProspect->membership->statuses()->create(['status' => SingerStatus::PROSPECTS->value]);
+        $role = Role::create(['name' => 'Song audience role', 'abilities' => []]);
+        $voicePart = VoicePart::factory()->create(['title' => 'Alto']);
+        $ensemble = Ensemble::factory()->create();
+        $targetedSinger->membership->roles()->attach($role);
+        $targetedSinger->membership->enrolments()->create([
+            'ensemble_id' => $ensemble->id,
+            'voice_part_id' => $voicePart->id,
+        ]);
+        $data = [
+            'title' => 'Targeted Song',
+            'description' => 'Available to the selected audience.',
+            'categories' => [SongCategory::where('title', 'General')->value('id')],
+            'ensembles' => [],
+            'status' => SongStatus::where('title', 'Active')->value('id'),
+            'pitch_blown' => 0,
+            'member_singer_ids' => [$targetedSinger->id],
+            'member_role_ids' => [$role->id],
+            'member_voice_part_ids' => [$voicePart->id],
+            'member_singer_statuses' => [SingerStatus::PROSPECTS->value],
+        ];
+
+        $response = $this->post(the_tenant_route('songs.store'), $data);
+        $song = Song::firstWhere('title', 'Targeted Song');
+
+        $response->assertRedirect(the_tenant_route('songs.show', [$song]));
+        $this->assertDatabaseHas('song_member_targets', [
+            'song_id' => $song->id,
+            'memberable_type' => User::class,
+            'memberable_id' => (string) $targetedSinger->id,
+        ]);
+        $this->assertDatabaseHas('song_member_targets', [
+            'song_id' => $song->id,
+            'memberable_type' => Role::class,
+            'memberable_id' => (string) $role->id,
+        ]);
+        $this->assertDatabaseHas('song_member_targets', [
+            'song_id' => $song->id,
+            'memberable_type' => VoicePart::class,
+            'memberable_id' => (string) $voicePart->id,
+        ]);
+        $this->assertDatabaseHas('song_member_targets', [
+            'song_id' => $song->id,
+            'memberable_type' => SingerStatus::class,
+            'memberable_id' => SingerStatus::PROSPECTS->value,
+        ]);
+        Notification::assertSentTo($targetedSinger, SongUploaded::class);
+        Notification::assertSentTo($targetedProspect, SongUploaded::class);
+        Notification::assertNotSentTo($untargetedSinger, SongUploaded::class);
+    }
+
+    public function test_store_accepts_singer_status_targeting(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->createUserWithRole('Music Team'));
+        $data = [
+            'title' => 'Status Targeted Song',
+            'categories' => [SongCategory::where('title', 'General')->value('id')],
+            'ensembles' => [],
+            'status' => SongStatus::where('title', 'Active')->value('id'),
+            'pitch_blown' => 0,
+            'member_singer_statuses' => [SingerStatus::MEMBERS->value],
+        ];
+
+        $this->post(the_tenant_route('songs.store'), $data)
+            ->assertSessionHasNoErrors();
+
+        $song = Song::firstWhere('title', 'Status Targeted Song');
+
+        $this->assertDatabaseHas('song_member_targets', [
+            'song_id' => $song->id,
+            'memberable_type' => SingerStatus::class,
+            'memberable_id' => SingerStatus::MEMBERS->value,
+        ]);
+    }
+
+    public function test_update_preserves_legacy_audition_setting_when_form_omits_it(): void
+    {
+        $this->actingAs($this->createUserWithRole('Music Team'));
+        $song = Song::factory()->create(['show_for_prospects' => true]);
+
+        $this->put(the_tenant_route('songs.update', [$song]), [
+            'title' => 'Updated Legacy Audition Song',
+            'categories' => [SongCategory::where('title', 'General')->value('id')],
+            'status' => SongStatus::where('title', 'Active')->value('id'),
+            'pitch_blown' => 0,
+        ])->assertRedirect(the_tenant_route('songs.show', [$song]));
+
+        $this->assertDatabaseHas('songs', [
+            'id' => $song->id,
+            'show_for_prospects' => true,
+        ]);
+    }
+
+    public function test_update_persists_singer_status_targeting(): void
+    {
+        $this->actingAs($this->createUserWithRole('Music Team'));
+        $song = Song::factory()->create();
+
+        $this->put(the_tenant_route('songs.update', [$song]), [
+            'title' => 'Updated Status Targeted Song',
+            'categories' => [SongCategory::where('title', 'General')->value('id')],
+            'status' => SongStatus::where('title', 'Active')->value('id'),
+            'pitch_blown' => 0,
+            'member_singer_statuses' => [SingerStatus::PROSPECTS->value],
+        ])->assertRedirect(the_tenant_route('songs.show', [$song]));
+
+        $this->assertDatabaseHas('song_member_targets', [
+            'song_id' => $song->id,
+            'memberable_type' => SingerStatus::class,
+            'memberable_id' => SingerStatus::PROSPECTS->value,
+        ]);
     }
 
     #[DataProvider('songProvider')]

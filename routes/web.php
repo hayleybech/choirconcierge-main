@@ -3,6 +3,7 @@
 use App\Http\Controllers\Central;
 use App\Http\Controllers\EmailPreferenceController;
 use App\Http\Controllers\LocalVisualRegressionGalleryController;
+use App\Http\Controllers\PitchChargePreferenceController;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use App\Http\Middleware\SampleByAuthentication;
 
@@ -61,9 +62,11 @@ Route::prefix('/app')->group(function () {
 
         // Two-Factor Authentication
         Route::name('account.')->prefix('account')->group(function () {
-            Route::put('/inbox-preference', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
+            Route::put('/labs/pitch-charge', [PitchChargePreferenceController::class, 'update'])
+                ->name('labs.pitch-charge.update');
+            Route::put('/labs/inbox-preview', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
                 ->middleware(EnsureUserIsSuperAdmin::class)
-                ->name('inbox-preference.update');
+                ->name('labs.inbox-preview.update');
             Route::put('/notifications', [EmailPreferenceController::class, 'update'])->name('notifications.update');
             Route::post('/two-factor/regenerate', [App\Http\Controllers\TwoFactorController::class, 'regenerate'])->name('two-factor.regenerate');
             Route::singleton('two-factor', App\Http\Controllers\TwoFactorController::class)->creatable()->only(['show', 'store', 'destroy']);

@@ -2,7 +2,7 @@ import React from 'react';
 import { RadioGroup as BaseRadioGroup } from '@headlessui/react';
 import classNames from '../../classNames';
 import Icon from '../Icon';
- 
+
 const RadioGroup = ({
 	label,
 	options,
@@ -31,7 +31,7 @@ const RadioGroup = ({
 					disabled={disabled ?? option.disabled ?? false}
 					className={({ checked }) =>
 						classNames(
-							'relative border flex cursor-pointer focus:outline-none grow items-center',
+							'relative min-w-0 border flex cursor-pointer focus:outline-none grow items-center',
 							vertical && index === 0 && 'rounded-tl-md rounded-tr-md',
 							vertical && index === options.length - 1 && 'rounded-bl-md rounded-br-md',
 							!vertical && index === 0 && 'rounded-tl-md rounded-bl-md',
@@ -62,10 +62,10 @@ const RadioGroup = ({
 									mr
 									className={classNames(
 										'text-lg ml-3',
- 									option.textColour ?? '',
- 									option.colour ?? '',
- 									checked && !option.colour && !option.textColour && 'text-purple-600',
- 									!checked && !option.colour && !option.textColour && 'text-gray-600',
+										option.textColour ?? '',
+										option.colour ?? '',
+										checked && !option.colour && !option.textColour && 'text-purple-600',
+										!checked && !option.colour && !option.textColour && 'text-gray-600',
 										(disabled || option.disabled) && 'opacity-50',
 										size === 'xs' ? 'text-base' : 'text-lg'
 									)}
@@ -74,7 +74,7 @@ const RadioGroup = ({
 
 							<div
 								className={classNames(
-									'flex gap-1.5 w-full',
+									'flex min-w-0 gap-1.5 w-full',
 									contentVertical ? 'flex-col' : 'flex-row items-center justify-between',
 									size === 'xs' && !option.icon && 'ml-2',
 									size === 'sm' && !option.icon && 'ml-2',
@@ -84,24 +84,28 @@ const RadioGroup = ({
 								<BaseRadioGroup.Label
 									as="span"
 									className={classNames(
-										'block font-medium',
-									checked
-										? (defaultSelected !== undefined && selected !== defaultSelected
-											? 'font-semibold text-purple-900'
-											: 'text-purple-900')
-										: 'text-gray-900',
+										'block min-w-0 break-words font-medium',
+										!contentVertical && 'flex-1',
+										checked
+											? defaultSelected !== undefined && selected !== defaultSelected
+												? 'font-semibold text-purple-900'
+												: 'text-purple-900'
+											: 'text-gray-900',
 
 										(disabled || option.disabled) && 'opacity-50',
 										size === 'xs' ? 'text-xs' : 'text-sm'
 									)}
 								>
-									{renderOption ? renderOption(option, checked && selected !== defaultSelected) : option.name}
+									{renderOption
+										? renderOption(option, checked && selected !== defaultSelected)
+										: option.name}
 								</BaseRadioGroup.Label>
 								{option.description && (
 									<BaseRadioGroup.Description
 										as="div"
 										className={classNames(
 											'block',
+											!contentVertical && 'shrink-0',
 											checked ? 'text-purple-700' : 'text-gray-500',
 											(disabled || option.disabled) && 'opacity-50',
 											size === 'xs' ? 'text-xs' : 'text-sm'

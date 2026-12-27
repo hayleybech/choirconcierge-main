@@ -39,6 +39,7 @@ use App\Http\Controllers\LearningStatusController;
 use App\Http\Controllers\MailboxController;
 use App\Http\Controllers\MailLogController;
 use App\Http\Controllers\MailLogOpenController;
+use App\Http\Controllers\MemberTargetingPreviewController;
 use App\Http\Controllers\MoveActivityController;
 use App\Http\Controllers\PollController;
 use App\Http\Controllers\RecurringEventController;
@@ -148,9 +149,11 @@ Route::middleware([
             // Account Settings
             Route::singleton('account', AccountController::class)->only(['edit', 'update']);
             Route::name('account.')->prefix('account')->group(function () {
-                Route::put('/inbox-preference', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
+                Route::put('/labs/pitch-charge', [App\Http\Controllers\PitchChargePreferenceController::class, 'update'])
+                    ->name('labs.pitch-charge.update');
+                Route::put('/labs/inbox-preview', [App\Http\Controllers\InboxPreferenceController::class, 'update'])
                     ->middleware(EnsureUserIsSuperAdmin::class)
-                    ->name('inbox-preference.update');
+                    ->name('labs.inbox-preview.update');
                 Route::put('/notifications', [EmailPreferenceController::class, 'update'])->name('notifications.update');
                 Route::post('/two-factor/regenerate', [TwoFactorController::class, 'regenerate'])->name('two-factor.regenerate');
                 Route::singleton('two-factor', TwoFactorController::class)->creatable()->only(['show', 'store', 'destroy']);
@@ -274,6 +277,8 @@ Route::middleware([
             Route::prefix('groups')->name('groups.')->group(function () {
                 Route::post('bulk-destroy', [UserGroupController::class, 'bulkDestroy'])->name('bulk-destroy');
             });
+            Route::post('member-targeting/preview', MemberTargetingPreviewController::class)
+                ->name('member-targeting.preview');
             Route::get('/communications/create', [BroadcastController::class, 'create'])->name('communications.create');
             Route::post('/communications', [BroadcastController::class, 'store'])->name('communications.store');
             Route::resource('inbox', MailLogController::class)

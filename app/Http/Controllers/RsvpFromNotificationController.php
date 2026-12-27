@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -14,8 +15,11 @@ class RsvpFromNotificationController extends Controller
             'response' => ['required', 'in:yes,maybe,no'],
         ]);
 
+        $membership = $user->memberships()->where('tenant_id', $event->tenant_id)->firstOrFail();
+        abort_unless(Membership::eligibleForEvent($event)->whereKey($membership->id)->exists(), 404);
+
         $event->rsvps()->updateOrCreate(
-            ['membership_id' => $user->membership->id],
+            ['membership_id' => $membership->id],
             ['response' => $request->input('response')]
         );
 

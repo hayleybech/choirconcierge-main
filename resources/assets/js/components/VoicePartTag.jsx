@@ -46,7 +46,7 @@ export const voicePartTextColourClasses = {
 
 const VoicePartTag = ({ title, colour, compact = false }) => (
     <span
-        className={`inline-flex items-center ${compact ? 'px-1.5 py-0.5 leading-[1]' : 'px-2.5 py-0.5'} rounded-full text-xs font-medium text-white ${
+        className={`inline-flex items-center ${compact ? 'px-1.5 py-0.5 leading-[1] text-xs' : 'px-2.5 py-0.5 text-sm'} rounded-full font-medium text-white ${
             voicePartColourClasses[colour] ?? voicePartColourClasses.gray
         }`}
     >

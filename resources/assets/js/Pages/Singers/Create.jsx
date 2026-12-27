@@ -25,6 +25,7 @@ import FormWrapper from '../../components/FormWrapper';
 import useRoute from '../../hooks/useRoute';
 import PageTopBar, { PageTopNavigation } from '../../components/PageTopBar';
 import Icon from '../../components/Icon';
+import Badge from '../../components/Badge';
 import RadioGroup from '../../components/inputs/RadioGroup';
 import Select from '../../components/inputs/Select';
 import SingerStatus from '../../SingerStatus';
@@ -353,6 +354,7 @@ const Create = ({ voice_parts, ensembles, roles, statuses, setSidebarOpen }) => 
 								options={roles}
 								value={data.user_roles}
 								updateFn={value => setData('user_roles', value)}
+								renderOption={role => <Badge>{role.name}</Badge>}
 							/>
 							{errors.user_roles && <Error>{errors.user_roles}</Error>}
 						</fieldset>

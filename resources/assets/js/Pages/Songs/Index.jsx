@@ -37,7 +37,6 @@ const Index = ({
 	statuses,
 	defaultStatuses,
 	categories,
-	showForProspectsDefault,
 	userEnsemblesCount,
 	ensembles,
 
@@ -61,7 +60,6 @@ const Index = ({
 		categories,
 		userEnsemblesCount,
 		ensembles,
-		showForProspectsDefault,
 	});
 
 	const sortFilterForm = useSortFilterForm('songs.index', filters, sorts);

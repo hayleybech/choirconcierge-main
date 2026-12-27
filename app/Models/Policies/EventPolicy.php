@@ -2,6 +2,7 @@
 
 namespace App\Models\Policies;
 
+use App\Enums\SingerStatus;
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
@@ -50,7 +51,15 @@ class EventPolicy
      */
     public function view(User $user, Event $event)
     {
+        if (! $event->isVisibleTo($user)) {
+            return false;
+        }
+
         if ($event->ensembles->isNotEmpty() && ! $user->membership->hasAbility('events_update')) {
+            if ($user->membership->status?->status !== SingerStatus::MEMBERS) {
+                return false;
+            }
+
             $userEnsembles = $user->membership->enrolments->pluck('ensemble_id');
             if ($event->ensembles->pluck('id')->intersect($userEnsembles)->isEmpty()) {
                 return false;

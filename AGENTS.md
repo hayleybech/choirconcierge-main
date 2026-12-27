@@ -14,6 +14,8 @@ Before relying on a package's API, confirm its installed version:
 ## Skills Activation
 
 This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain—don't wait until you're stuck.
+When a user introduces a durable rule (especially with wording like “ok new rule”), activate the `new-rule` skill to record it and repair any directly related code breach in the same task.
+When creating or changing feature flags, activate the `feature-flags` skill..
 
 ## Conventions
 
@@ -236,6 +238,10 @@ Use the single-context layout. See `docs/agents/domain.md`.
 ## Project-Specific Guidance
 
 This section contains repository-specific information maintained alongside the generated Laravel Boost guidelines above. When package versions or paths differ, the dependency manifests and actual project structure are the source of truth.
+
+### React UI Patterns
+
+- Before creating or modifying UI, search for existing components, shared tags and badges, colour mappings, and nearby feature implementations; reuse established patterns instead of duplicating markup or styling.
 
 ### Controller and Collection Practices
 

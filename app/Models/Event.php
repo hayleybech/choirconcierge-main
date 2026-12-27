@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Traits\TenantTimezoneDates;
 use App\Models\Traits\HasEnsembles;
+use App\Models\Traits\HasMemberTargets;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,8 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
  * @property Carbon $call_time
  * @property Carbon $start_date
  * @property Carbon $end_date
+ * @property Carbon|null $invitations_locked_at
+ * @property Carbon|null $attendance_report_sent_at
  * @property string $location_place_id
  * @property string $location_icon
  * @property string $location_name
@@ -63,7 +66,7 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
  */
 class Event extends Model
 {
-    use BelongsToTenant, SoftDeletes, HasFactory, TenantTimezoneDates, HasEnsembles;
+    use BelongsToTenant, SoftDeletes, HasFactory, TenantTimezoneDates, HasEnsembles, HasMemberTargets;
 
     /**
      * The attributes that are mass assignable.
@@ -98,10 +101,64 @@ class Event extends Model
         'created_at' => 'datetime',
         'start_date' => 'datetime',
         'end_date' => 'datetime',
+        'invitations_locked_at' => 'datetime',
+        'attendance_report_sent_at' => 'datetime',
         'call_time' => 'datetime',
         'repeat_until' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    protected function memberTargetModelClass(): string
+    {
+        return EventMemberTarget::class;
+    }
+
+    protected function supportsMemberSingerStatusTargets(): bool
+    {
+        return false;
+    }
+
+    protected function memberTargetTable(): string
+    {
+        return 'event_member_targets';
+    }
+
+    protected function memberTargetForeignKey(): string
+    {
+        return 'event_id';
+    }
+
+    /**
+     * @param array<int, int|string> $ensembleIds
+     * @param array<string, array<int, int|string>|array<int, string>> $targets
+     */
+    public function syncTargetingToRepeats(array $ensembleIds, array $targets): void
+    {
+        $targets = array_replace($this->memberTargetSelectionValues(), $targets);
+        $this->syncTargeting($ensembleIds, $targets);
+        $this->repeat_children()->get()->each(fn (Event $event) => $event->syncTargeting($ensembleIds, $targets));
+    }
+
+    /**
+     * @param array<int, int|string> $ensembleIds
+     * @param array<string, array<int, int|string>|array<int, string>> $targets
+     */
+    public function syncTargetingOnOccurrence(array $ensembleIds, array $targets): void
+    {
+        $this->syncTargeting($ensembleIds, array_replace($this->memberTargetSelectionValues(), $targets));
+    }
+
+    /**
+     * @param array<int, int|string> $ensembleIds
+     * @param array<string, array<int, int|string>|array<int, string>> $targets
+     */
+    private function syncTargeting(array $ensembleIds, array $targets): void
+    {
+        $this->reconcileAttendanceInvitations();
+        $this->ensembles()->sync($ensembleIds);
+        $this->syncMemberTargets($targets);
+        $this->reconcileAttendanceInvitations();
+    }
 
     private ?Link $_add_to_calendar_link;
 
@@ -260,7 +317,8 @@ class Event extends Model
 
     public function relevant_memberships(): Builder
     {
-        return Membership::forEvent($this)->active();
+        return Membership::eligibleForEvent($this)
+            ->when(! $this->hasMemberTargets(), fn (Builder $query) => $query->active());
     }
 
     /**
@@ -291,12 +349,12 @@ class Event extends Model
         return VoicePart::withCount([
             'enrolments as singers_count' => function ($query) {
                 $query->whereHas('membership', function (Builder $query) {
-                    $query->forEvent($this);
+                    $query->eligibleForEvent($this);
                 });
             },
             'enrolments as singers_going_count' => function ($query) use ($response) {
                 $query->whereHas('membership', function (Builder $query) use ($response) {
-                    $query->forEvent($this)->whereHas('rsvps', function (Builder $query) use ($response) {
+                    $query->eligibleForEvent($this)->whereHas('rsvps', function (Builder $query) use ($response) {
                         $query->where('event_id', '=', $this->id)
                             ->where('response', '=', $response);
                     });
@@ -362,6 +420,22 @@ class Event extends Model
     public function setEndDateAttribute(string $value): void
     {
         $this->attributes['end_date'] = tz_from_tenant_to_utc($value);
+    }
+
+    public function getInvitationsLockedAtAttribute(?string $value): ?Carbon
+    {
+        return $value ? tz_from_utc_to_tenant($value) : null;
+    }
+
+    public function setInvitationsLockedAtAttribute(Carbon|string|null $value): void
+    {
+        $this->attributes['invitations_locked_at'] = match (true) {
+            $value === null => null,
+            $value instanceof Carbon => tz_from_tenant_to_utc(
+                $value->copy()->timezone(tenant('timezone') ?? config('app.timezone'))->toDateTimeString(),
+            ),
+            default => tz_from_tenant_to_utc($value),
+        };
     }
 
     public function getCallTimeAttribute(?string $value): ?Carbon
@@ -438,12 +512,156 @@ class Event extends Model
 
     public function createMissingAttendanceRecords(): void
     {
-        $this->attendances()->createMany(
-            $this->considered_memberships()
-                ->whereDoesntHave('attendances', fn ($query) => $query->where('attendances.event_id', $this->id))
-                ->pluck('id')
-                ->map(fn ($singerId) => ['membership_id' => $singerId, 'response' => 'unknown'])
-        );
+        $this->reconcileAttendanceInvitations();
+    }
+
+    /**
+     * @param array{response: string, source: string, absent_reason?: string|null} $attributes
+     */
+    public function recordAttendance(int $membershipId, array $attributes): ?Attendance
+    {
+        return DB::transaction(function () use ($membershipId, $attributes): ?Attendance {
+            $event = self::query()->lockForUpdate()->findOrFail($this->id);
+
+            if ($event->invitations_locked_at === null && ! $event->start_date->isFuture()) {
+                $lockedAt = $event->reconcileAttendanceInvitationsInTransaction(false);
+                $event->setAttribute('invitations_locked_at', $lockedAt);
+            }
+
+            if ($event->invitations_locked_at !== null && ! $event->attendances()
+                ->where('membership_id', $membershipId)
+                ->exists()) {
+                return null;
+            }
+
+            return $event->attendances()->updateOrCreate(
+                ['membership_id' => $membershipId],
+                $attributes,
+            );
+        });
+    }
+
+    public function requiresInvitationProtection(): bool
+    {
+        return $this->invitations_locked_at !== null || ! $this->start_date->isFuture();
+    }
+
+    public function hasProtectedOccurrences(): bool
+    {
+        return $this->wasProtectedBeforeUpdate() || $this->repeat_children()
+            ->where(function (Builder $query): void {
+                $query->where('start_date', '<=', now())
+                    ->orWhereNotNull('invitations_locked_at');
+            })
+            ->exists();
+    }
+
+    private function wasProtectedBeforeUpdate(): bool
+    {
+        $originalStartDate = $this->getRawOriginal('start_date');
+
+        return $this->getRawOriginal('invitations_locked_at') !== null
+            || ($originalStartDate !== null && Carbon::parse($originalStartDate)->isPast());
+    }
+
+    public function ensureRescheduleIsAllowed(): void
+    {
+        if ($this->isRepeatDirty() && $this->hasProtectedOccurrences()) {
+            throw new \BadMethodCallException('To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+        }
+    }
+
+    public function reconcileAttendanceInvitations(bool $historical = false): void
+    {
+        $lockedAt = DB::transaction(fn (): ?Carbon => $this->reconcileAttendanceInvitationsInTransaction($historical));
+
+        if ($lockedAt !== null) {
+            $this->setAttribute('invitations_locked_at', $lockedAt);
+        }
+    }
+
+    private function reconcileAttendanceInvitationsInTransaction(bool $historical): ?Carbon
+    {
+        $event = self::query()->lockForUpdate()->findOrFail($this->id);
+
+        if ($event->invitations_locked_at !== null) {
+            return null;
+        }
+
+        if ($event->isBeforeMembershipHistory() && $historical) {
+            $lockedAt = $event->historicalInvitationLockTimestamp();
+            $event->forceFill(['invitations_locked_at' => $lockedAt])->saveQuietly();
+
+            return $lockedAt;
+        }
+
+        $eligibleMembershipIds = $event->invitationMemberships()->pluck('memberships.id');
+        $event->insertMissingAttendanceInvitations($eligibleMembershipIds, $historical);
+
+        if ($event->start_date->isFuture()) {
+            $event->removeUnknownIneligibleInvitations($eligibleMembershipIds);
+
+            return null;
+        }
+
+        $lockedAt = $historical || $event->end_date->isPast()
+            ? $event->historicalInvitationLockTimestamp()
+            : now();
+        $event->forceFill(['invitations_locked_at' => $lockedAt])->saveQuietly();
+
+        return $lockedAt;
+    }
+
+    public function historicalInvitationLockTimestamp(): Carbon
+    {
+        return $this->end_date->copy();
+    }
+
+    /**
+     * @param Collection<int, int> $eligibleMembershipIds
+     */
+    private function insertMissingAttendanceInvitations(Collection $eligibleMembershipIds, bool $historical): void
+    {
+        $timestamp = now();
+        $rows = $eligibleMembershipIds->map(fn (int $membershipId): array => [
+            'event_id' => $this->id,
+            'membership_id' => $membershipId,
+            'response' => 'unknown',
+            'source' => $historical ? 'historical-backfill' : null,
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ])->all();
+
+        if ($rows !== []) {
+            Attendance::query()->insertOrIgnore($rows);
+        }
+    }
+
+    /**
+     * @param Collection<int, int> $eligibleMembershipIds
+     */
+    private function removeUnknownIneligibleInvitations(Collection $eligibleMembershipIds): void
+    {
+        $unknownAttendances = $this->attendances()->where('response', '=', 'unknown');
+
+        if ($eligibleMembershipIds->isEmpty()) {
+            $unknownAttendances->delete();
+
+            return;
+        }
+
+        $unknownAttendances->whereNotIn('membership_id', $eligibleMembershipIds)->delete();
+    }
+
+    public function invitationMemberships(): Builder
+    {
+        if ($this->isBeforeMembershipHistory()) {
+            return Membership::query()->whereHas('attendances', fn (Builder $query) => $query
+                ->where('event_id', '=', $this->id)
+                ->where('response', '!=', 'unknown'));
+        }
+
+        return Membership::forEventAt($this, $this->start_date);
     }
 
 

@@ -6,10 +6,11 @@ use App\Models\Attendance;
 use App\Models\Event;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class MarkAbsencesAfterEvents implements ShouldQueue
 {
@@ -29,25 +30,32 @@ class MarkAbsencesAfterEvents implements ShouldQueue
         Event::query()
             ->with('tenant')
             ->whereBetween('end_date', [now()->subHour()->subMinutes(30), now()])
-            ->whereHas('attendances', function (Builder $query) {
-                $query->where('response', '!=', 'unknown');
-            })
             ->get()
             ->groupBy('tenant_id')
-            ->each(function ($events, $tenantId) {
+            ->each(function (Collection $events, string $tenantId): void {
                 tenancy()->initialize($tenantId);
 
-                $events->each(function (Event $event) {
-                    Attendance::query()
-                        ->where('event_id', $event->id)
-                        ->where('response', '=', 'unknown')
-                        ->update([
-                            'response' => 'absent',
-                            'source' => 'after-event',
-                        ]);
-                });
+                try {
+                    $events->each(function (Event $event): void {
+                        DB::transaction(function () use ($event): void {
+                            $event->createMissingAttendanceRecords();
 
-                tenancy()->end();
+                            if ($event->attendances()->where('response', '!=', 'unknown')->doesntExist()) {
+                                return;
+                            }
+
+                            Attendance::query()
+                                ->where('event_id', $event->id)
+                                ->where('response', '=', 'unknown')
+                                ->update([
+                                    'response' => 'absent',
+                                    'source' => 'after-event',
+                                ]);
+                        });
+                    });
+                } finally {
+                    tenancy()->end();
+                }
             });
     }
 }

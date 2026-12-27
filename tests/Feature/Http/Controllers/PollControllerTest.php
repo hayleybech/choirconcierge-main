@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Models\Ensemble;
 use App\Models\Membership;
 use App\Models\Poll;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\VoicePart;
 use App\Notifications\PollCreated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -56,6 +60,17 @@ class PollControllerTest extends TestCase
         $poll = Poll::firstWhere('title', 'Where should we go?');
         $this->assertDatabaseHas('poll_options', [ 'poll_id' => $poll->id, 'label' => 'Option A' ]);
         $this->assertDatabaseHas('poll_options', [ 'poll_id' => $poll->id, 'label' => 'Option B' ]);
+    }
+
+    public function test_store_rejects_singer_status_targets(): void
+    {
+        $this->actingAs($this->createUserWithRole('Membership Team'));
+
+        $this->post(the_tenant_route('polls.store'), [
+            'title' => 'Poll with a status target',
+            'options' => ['Option A', 'Option B'],
+            'member_singer_statuses' => ['archived-members'],
+        ])->assertSessionHasErrors('member_singer_statuses');
     }
 
     public function test_update_does_not_change_poll_anonymity(): void
@@ -147,6 +162,31 @@ class PollControllerTest extends TestCase
             );
     }
 
+    public function test_show_includes_member_targeting_relations(): void
+    {
+        $pollManager = $this->createUserWithRole('Membership Team');
+        $targetedMember = Membership::factory()->create();
+        $role = Role::factory()->create(['name' => 'Section Leader']);
+        $voicePart = VoicePart::factory()->create(['title' => 'Alto', 'colour' => 'blue']);
+        $ensemble = Ensemble::factory()->create(['name' => 'Chamber Choir']);
+        $poll = Poll::factory()->create();
+        $poll->ensembles()->attach($ensemble);
+        $poll->syncMemberTargets([
+            'member_singer_ids' => [$targetedMember->user_id],
+            'member_role_ids' => [$role->id],
+            'member_voice_part_ids' => [$voicePart->id],
+        ]);
+
+        $this->actingAs($pollManager)
+            ->get(the_tenant_route('polls.show', [$poll]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('poll.member_users.0.name', $targetedMember->user->name)
+                ->where('poll.member_roles.0.name', 'Section Leader')
+                ->where('poll.member_voice_parts.0.title', 'Alto')
+                ->where('poll.ensembles.0.name', 'Chamber Choir')
+            );
+    }
+
     public function test_store_sends_notification(): void
     {
         $this->actingAs($this->createUserWithRole('Membership Team'));
@@ -171,6 +211,49 @@ class PollControllerTest extends TestCase
                 'This created-poll note should be ignored.',
             ),
         );
+    }
+
+    public function test_store_saves_singer_targets_and_notifies_only_the_selected_members(): void
+    {
+        $this->actingAs($this->createUserWithRole('Membership Team'));
+        $targetedMember = Membership::factory()->create();
+        $excludedMember = Membership::factory()->create();
+        Notification::fake();
+
+        $this->post(the_tenant_route('polls.store'), [
+            'title' => 'Targeted poll',
+            'options' => ['Option A', 'Option B'],
+            'member_singer_ids' => [$targetedMember->user_id],
+        ])->assertSessionHasNoErrors();
+
+        $poll = Poll::firstWhere('title', 'Targeted poll');
+        $this->assertDatabaseHas('poll_member_targets', [
+            'poll_id' => $poll->id,
+            'memberable_type' => User::class,
+            'memberable_id' => (string) $targetedMember->user_id,
+        ]);
+        Notification::assertSentTo($targetedMember->user, PollCreated::class);
+        Notification::assertNotSentTo($excludedMember->user, PollCreated::class);
+    }
+
+    public function test_non_targeted_members_cannot_view_a_poll(): void
+    {
+        $role = Role::create(['name' => 'Poll audience viewer', 'abilities' => ['polls_view']]);
+        $targetedMember = Membership::factory()->create();
+        $excludedMember = Membership::factory()->create();
+        $targetedMember->roles()->attach($role);
+        $excludedMember->roles()->attach($role);
+        $poll = Poll::factory()->create();
+        $poll->options()->create(['label' => 'Option A']);
+        $poll->syncMemberTargets(['member_singer_ids' => [$targetedMember->user_id]]);
+
+        $this->actingAs($targetedMember->user)
+            ->get(the_tenant_route('polls.show', [$poll]))
+            ->assertOk();
+
+        $this->actingAs($excludedMember->user)
+            ->get(the_tenant_route('polls.show', [$poll]))
+            ->assertForbidden();
     }
 
     public function test_vote_records_single_selection(): void

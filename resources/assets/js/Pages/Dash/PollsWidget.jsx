@@ -6,9 +6,9 @@ import Button from '../../components/inputs/ButtonV2';
 import RadioGroup from '../../components/inputs/RadioGroup';
 import { FancyCheckboxGroup } from '../../components/inputs/CheckboxGroup';
 import Icon from '../../components/Icon';
-import Prose from "../../components/Prose";
+import Prose from '../../components/Prose';
 import PollOptionVoters from '../../components/PollOptionVoters';
- 
+
 const PollItem = ({ poll }) => {
 	const { route } = useRoute();
 	const { data, setData, post, processing } = useForm({
@@ -74,14 +74,15 @@ const PollItem = ({ poll }) => {
 				<div className="mb-3">
 					{poll.can_vote_multiple ? (
 						<FancyCheckboxGroup
+							size="xs"
 							name={`poll_${poll.id}_options`}
 							options={poll.options.map(opt => ({
 								id: opt.id,
 								name: opt.label,
 								description: (
-									<div className="flex items-center gap-2">
+									<div className="flex min-h-6 items-center gap-2">
 										{(opt.votes_count ?? 0) === 0 && <span>0 votes</span>}
-										{!poll.is_anonymous && <PollOptionVoters option={opt} />}
+										{!poll.is_anonymous && <PollOptionVoters option={opt} size="sm" />}
 									</div>
 								),
 							}))}
@@ -96,14 +97,15 @@ const PollItem = ({ poll }) => {
 								id: opt.id,
 								name: opt.label,
 								description: (
-									<div className="flex items-center gap-2">
+									<div className="flex min-h-6 items-center gap-2">
 										{(opt.votes_count ?? 0) === 0 && <span>0 votes</span>}
-										{!poll.is_anonymous && <PollOptionVoters option={opt} />}
+										{!poll.is_anonymous && <PollOptionVoters option={opt} size="sm" />}
 									</div>
 								),
 							}))}
 							selected={data.option_ids[0]}
 							setSelected={value => toggle(value)}
+							size="xs"
 							vertical
 							contentVertical={false}
 							disabled={isClosed}

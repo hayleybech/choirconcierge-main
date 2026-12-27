@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Traits\TenantTimezoneDates;
 use App\Models\Traits\HasEnsembles;
+use App\Models\Traits\HasMemberTargets;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +37,9 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
  * @property Collection<SongCategory> $categories
  * @property Collection<SongAttachment> $attachments
  * @property Collection<Membership> $members
+ * @property Collection<User> $member_users
+ * @property Collection<Role> $member_roles
+ * @property Collection<VoicePart> $member_voice_parts
  *
  * Dynamic
  * @property string $pitch
@@ -43,7 +47,7 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
  */
 class Song extends Model
 {
-    use BelongsToTenant, SoftDeletes, HasFactory, TenantTimezoneDates, HasEnsembles;
+    use BelongsToTenant, SoftDeletes, HasFactory, TenantTimezoneDates, HasEnsembles, HasMemberTargets;
 
     /**
      * The attributes that are mass assignable.
@@ -96,6 +100,31 @@ class Song extends Model
                 });
             });
         });
+    }
+
+    protected function allowsUntargetedNonMemberAccess(): bool
+    {
+        return true;
+    }
+
+    protected function memberTargetModelClass(): string
+    {
+        return SongMemberTarget::class;
+    }
+
+    protected function memberTargetTable(): string
+    {
+        return 'song_member_targets';
+    }
+
+    protected function memberTargetForeignKey(): string
+    {
+        return 'song_id';
+    }
+
+    protected function supportsMemberSingerStatusTargets(): bool
+    {
+        return true;
     }
 
     public static function create(array $attributes = [])

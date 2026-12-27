@@ -5,6 +5,8 @@ namespace Tests\Feature\Http\Controllers;
 use App\Models\Poll;
 use App\Models\Event;
 use App\Models\Rsvp;
+use App\Models\Song;
+use App\Models\SongStatus;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -40,6 +42,28 @@ class DashControllerTest extends TestCase
                 ->has('rsvpSummary')
                 ->has('performanceTypeId')
                 ->has('activePolls')
+            );
+    }
+
+    public function test_index_does_not_show_learning_songs_targeted_to_another_member(): void
+    {
+        $viewer = $this->createUserWithRole('User');
+        $targetedMember = $this->createUserWithRole('User');
+        $targetedSong = Song::factory()->create([
+            'title' => 'Restricted Learning Song',
+            'status_id' => SongStatus::where('title', 'Learning')->value('id'),
+        ]);
+        $targetedSong->syncMemberTargets(['member_singer_ids' => [$targetedMember->id]]);
+        $sharedSong = Song::factory()->create([
+            'title' => 'Shared Learning Song',
+            'status_id' => SongStatus::where('title', 'Learning')->value('id'),
+        ]);
+
+        $this->actingAs($viewer)
+            ->get(the_tenant_route('dash'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('songs', fn ($songs): bool => collect($songs)->pluck('id')->contains($sharedSong->id)
+                    && !collect($songs)->pluck('id')->contains($targetedSong->id))
             );
     }
 

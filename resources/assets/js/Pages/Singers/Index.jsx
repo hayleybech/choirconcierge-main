@@ -176,7 +176,7 @@ const Index = ({ allSingers, statuses, defaultStatus, voiceParts, roles, ensembl
 							weight="clear"
 							theme="dark"
 							onClick={() => setShowBulkRenewFeesDialog(true)}
-							className="gap-1 hover:bg-gray-600 hover:text-gray-100!"
+							className="gap-1"
 						>
 							<Icon icon="calendar-check" />
 							Renew Fees

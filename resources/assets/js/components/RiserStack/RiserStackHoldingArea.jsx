@@ -1,14 +1,40 @@
 import React from 'react';
+import { useDroppable } from '@dnd-kit/core';
 import classNames from "../../classNames";
-import {cmToInFt} from "../../Pages/Singers/components/HeightToggle";
+import RiserStackHoldingAreaSinger from "./RiserStackHoldingAreaSinger";
  
-const RiserStackHoldingArea = ({ voiceParts, singers, setSelectedSinger, selectedSinger, moveSelectedSingerToHoldingArea, showImperial }) => {
+const RiserStackHoldingArea = ({
+	voiceParts,
+	singers,
+	allSingers = singers,
+	sort = 'full-name',
+	sortDir = 'asc',
+	setSelectedSinger,
+	selectedSinger,
+	moveSelectedSingerToHoldingArea,
+	showImperial,
+	dragEnabled = false,
+	isDragTarget = false,
+}) => {
+	const sortedSingers = sortSingers(singers, sort, sortDir);
+	const {setNodeRef, isOver} = useDroppable({
+		id: 'riser-holding-area',
+		data: {type: 'holding-area'},
+		disabled: !dragEnabled,
+	});
+	const shouldHighlightHoldingArea = (selectedSinger && !holdingAreaContainsSelectedSinger()) || isDragTarget || isOver;
+
+	function getSingerVoiceParts(singer) {
+		return voiceParts.filter(voicePart =>
+			singer.enrolments.some(enrolment => enrolment.voice_part_id === voicePart.id)
+		);
+	}
 
 	function holdingAreaContainsSelectedSinger() {
 		if(! selectedSinger){
 			return false;
 		}
-		return singers.some(singer => singer.id === selectedSinger.id);
+		return allSingers.some(singer => singer.id === selectedSinger.id);
 	}
 
 	function toggleSelectedSinger(singer) {
@@ -17,56 +43,79 @@ const RiserStackHoldingArea = ({ voiceParts, singers, setSelectedSinger, selecte
 
 	return (
 		<div
-			className={classNames('h-full overflow-y-auto relative', selectedSinger && !holdingAreaContainsSelectedSinger() && 'ring-2 ring-purple-500')}
+			ref={setNodeRef}
+			className={classNames(
+				'h-full overflow-y-auto relative',
+				shouldHighlightHoldingArea && 'ring-2 ring-purple-500'
+			)}
 			aria-label="Holding Area"
 		>
-			{voiceParts.map((voicePart) =>
-				<div key={voicePart.id} className="relative">
-					<div className="z-10 sticky top-0 border-t border-b border-gray-200 bg-gray-50 px-6 py-1 text-sm font-medium text-gray-500">
-						<h3 style={{ color: voicePart.colour }}>{voicePart.title}</h3>
-					</div>
-					<ul role="list" className="relative z-0 divide-y divide-gray-200">
-						{singers.filter(singer => singer.enrolments.some(enrolment => enrolment.voice_part_id === voicePart.id)).map((singer) => (
-							<li key={singer.id} >
-								<div className={classNames(
-									'relative px-6 py-5 flex items-center space-x-3 justify-between',
-									selectedSinger?.id === singer.id ? 'bg-purple-400 ring-2 ring-inset ring-purple-500' : 'bg-white hover:bg-purple-300'
-								)}>
-									<div className="flex items-center space-x-3">
-										<div className="shrink-0">
-											<img className="h-8 w-8 rounded-lg" src={singer.user.avatar_url} alt={singer.user.name} />
-										</div>
-										<div className="flex items-center justify-between px-4">
-											<button type="button" onClick={() => toggleSelectedSinger(singer)} className="focus:outline-none">
-												{/* Extend touch target to entire panel */}
-												<span className="absolute inset-0" aria-hidden="true" />
-												<span className="text-sm font-medium truncate">{singer.user.name}</span>
-											</button>
-										</div>
-									</div>
-									<div className="text-sm text-gray-500">
-										{!Number.isNaN(singer.user.height) && (
-											<>
-												{showImperial
-													? `${cmToInFt(singer.user.height).feet} ft ${cmToInFt(singer.user.height).feet} in`
-													: `${Math.round(singer.user.height)} cm`}
-											</>
-										)}
-									</div>
-								</div>
-							</li>
-						))}
-					</ul>
-				</div>
-			)}
+			<ul role="list" className="relative z-0 divide-y divide-gray-200">
+				{sortedSingers.map(singer => (
+					<RiserStackHoldingAreaSinger
+						key={singer.id}
+						singer={singer}
+						voiceParts={getSingerVoiceParts(singer)}
+						isSelected={selectedSinger?.id === singer.id}
+						onSelect={() => toggleSelectedSinger(singer)}
+						showImperial={showImperial}
+						dragEnabled={dragEnabled}
+					/>
+			))}
+			</ul>
 			{selectedSinger && !holdingAreaContainsSelectedSinger() &&
-				<button type="button" onClick={moveSelectedSingerToHoldingArea} className="focus:outline-none">
+				<button
+					type="button"
+					aria-label={`Return ${selectedSinger.user.name} to holding area`}
+					onClick={moveSelectedSingerToHoldingArea}
+					className="focus:outline-none"
+				>
 					{/* Extend touch target to entire panel */}
-					<span className="absolute inset-0 z-20 hover:bg-purple-400 opacity-50" aria-hidden="true"/>
+					<span className="absolute inset-0 z-20 bg-purple-400 opacity-50" aria-hidden="true"/>
 				</button>
 			}
+			{(isDragTarget || isOver) && !selectedSinger && (
+				<div className="pointer-events-none absolute inset-0 z-20 bg-purple-400 opacity-50" aria-hidden="true" />
+			)}
 		</div>
 	);
+}
+
+function sortSingers(singers, sort, sortDir) {
+	return [...singers].sort((firstSinger, secondSinger) =>
+		sort === 'height'
+			? compareSingerHeights(firstSinger, secondSinger, sortDir)
+			: compareSingerNames(firstSinger, secondSinger, sort, sortDir)
+	);
+}
+
+function compareSingerHeights(firstSinger, secondSinger, sortDir) {
+	const firstHeight = getSingerHeight(firstSinger);
+	const secondHeight = getSingerHeight(secondSinger);
+
+	if (firstHeight === null || secondHeight === null) {
+		return firstHeight === secondHeight ? 0 : firstHeight === null ? 1 : -1;
+	}
+
+	return sortDir === 'desc' ? secondHeight - firstHeight : firstHeight - secondHeight;
+}
+
+function compareSingerNames(firstSinger, secondSinger, sort, sortDir) {
+	const [primaryName, secondaryName] =
+		sort === 'last-name-first' ? ['last_name', 'first_name'] : ['first_name', 'last_name'];
+	const comparison =
+		(firstSinger.user[primaryName] ?? '').localeCompare(secondSinger.user[primaryName] ?? '') ||
+		(firstSinger.user[secondaryName] ?? '').localeCompare(secondSinger.user[secondaryName] ?? '');
+
+	return sortDir === 'desc' ? -comparison : comparison;
+}
+
+function getSingerHeight(singer) {
+	const height = singer.user.height;
+
+	return height === null || height === undefined || height === '' || !Number.isFinite(Number(height))
+		? null
+		: Number(height);
 }
 
 export default RiserStackHoldingArea;

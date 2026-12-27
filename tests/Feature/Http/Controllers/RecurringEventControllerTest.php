@@ -4,10 +4,15 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\EventType;
+use App\Models\Attendance;
+use App\Models\Membership;
+use App\Notifications\EventUpdated;
 use Carbon\Carbon;
+use Faker\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -21,13 +26,6 @@ class RecurringEventControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-
-        // @todo sometimes fails, but I don't know why
-        // fails with "missing column deleted_at"... which makes no sense.
-        // so I think this might be happening during migration.
-        // - maybe because the base class does tenant seeding
-        // - or maybe something is messing up and not getting reset between test methods.
-        $this->markTestSkipped();
     }
 
     public function test_destroy_for_single_deletes_one(): void
@@ -163,16 +161,45 @@ class RecurringEventControllerTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_update_for_single_refuses_to_reschedule_a_started_occurrence(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAsRole('Events Team');
+
+        $parent = Event::factory()->repeating()->create();
+        $target = $parent->repeat_children()->latest('start_date')->firstOrFail();
+        $target->forceFill([
+            'call_time' => now()->subHours(2),
+            'start_date' => now()->subHour(),
+            'end_date' => now()->addHour(),
+        ])->saveQuietly();
+        $requestData = $this->recurringUpdateData($target);
+        $requestData['call_time'] = now()->addDays(3)->format('Y-m-d H:i:s');
+        $requestData['start_date'] = now()->addDays(3)->addHour()->format('Y-m-d H:i:s');
+        $requestData['end_date'] = now()->addDays(3)->addHours(3)->format('Y-m-d H:i:s');
+        $requestData['repeat_until'] = now()->addDays(10)->format('Y-m-d H:i:s');
+
+        $this->put(the_tenant_route('events.recurring.update', [$target, 'single']), $requestData)
+            ->assertRedirect()
+            ->assertSessionHas('error', 'To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $target->id,
+            'start_date' => $target->getRawOriginal('start_date'),
+            'is_repeating' => true,
+        ]);
+    }
+
     #[DataProvider('repeatingEventProvider')]
     public function test_update_for_all_updates_all($getData): void
     {
-        Notification::fake();
         $this->actingAs($this->createUserWithRole('Events Team'));
 
         // Create event. Skip factory so we can re-use the request data
         ['request' => $request_data, 'saved' => $saved_data] = $getData();
         $response = $this->post(the_tenant_route('events.store'), $request_data);
         $response->assertSessionHasNoErrors();
+        Notification::fake();
 
         // Fetch the models we're testing
         $parent = Event::firstWhere('title', $request_data['title']);
@@ -243,13 +270,13 @@ class RecurringEventControllerTest extends TestCase
     #[DataProvider('repeatingEventProvider')]
     public function test_update_for_following_updates_some($getData): void
     {
-        Notification::fake();
         $this->actingAs($this->createUserWithRole('Events Team'));
 
         // Create event. Skip factory so we can re-use the request data
         ['request' => $request_data, 'saved' => $saved_data] = $getData();
         $response = $this->post(the_tenant_route('events.store'), $request_data);
         $response->assertSessionHasNoErrors();
+        Notification::fake();
 
         // Fetch the models we're testing
         $parent = Event::firstWhere('title', $request_data['title']);
@@ -300,6 +327,261 @@ class RecurringEventControllerTest extends TestCase
 
         $response->assertRedirect(the_tenant_route('events.show', [$target]));
         Notification::assertNothingSent();
+    }
+
+    public function test_update_for_future_occurrence_reconciles_targeting_and_preserves_recorded_responses(): void
+    {
+        $this->actingAsRole('Events Team');
+
+        $event = Event::factory()->repeating()->create();
+        $recordedMembership = Membership::factory()->create();
+        $unknownMembership = Membership::factory()->create();
+        $newMembership = Membership::factory()->create();
+        $event->member_users()->sync([
+            $recordedMembership->user_id,
+            $unknownMembership->user_id,
+        ]);
+        Attendance::factory()->create([
+            'event_id' => $event->id,
+            'membership_id' => $recordedMembership->id,
+            'response' => 'present',
+        ]);
+        Attendance::factory()->create([
+            'event_id' => $event->id,
+            'membership_id' => $unknownMembership->id,
+            'response' => 'unknown',
+        ]);
+
+        $response = $this->put(
+            the_tenant_route('events.recurring.update', [$event, 'single']),
+            array_merge($this->recurringUpdateData($event), [
+                'member_singer_ids' => [$newMembership->user_id],
+            ]),
+        );
+
+        $response->assertSessionHasNoErrors()
+            ->assertRedirect(the_tenant_route('events.show', [$event]));
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $recordedMembership->id,
+            'response' => 'present',
+        ]);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $unknownMembership->id,
+        ]);
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newMembership->id,
+            'response' => 'unknown',
+        ]);
+    }
+
+    public function test_update_for_started_occurrence_locks_invitations_and_notifies_new_live_targets_only(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAsRole('Events Team');
+
+        $event = Event::factory()->repeating()->create([
+            'call_time' => now()->subDays(2),
+            'start_date' => now()->subDays(2)->addHour(),
+            'end_date' => now()->subDays(2)->addHours(3),
+        ]);
+        $oldMembership = Membership::factory()->create();
+        $newMembership = Membership::factory()->create();
+        $event->member_users()->sync([$oldMembership->user_id]);
+        Attendance::factory()->create([
+            'event_id' => $event->id,
+            'membership_id' => $oldMembership->id,
+            'response' => 'present',
+        ]);
+        Notification::fake();
+
+        $response = $this->put(
+            the_tenant_route('events.recurring.update', [$event, 'single']),
+            array_merge($this->recurringUpdateData($event), [
+                'member_singer_ids' => [$newMembership->user_id],
+                'send_notification' => true,
+                'notification_message' => 'Updated event details',
+            ]),
+        );
+
+        $response->assertSessionHasNoErrors()
+            ->assertRedirect(the_tenant_route('events.show', [$event]));
+        $event->refresh();
+        self::assertNotNull($event->invitations_locked_at);
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $oldMembership->id,
+            'response' => 'present',
+        ]);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newMembership->id,
+        ]);
+        Notification::assertSentTo($newMembership->user, EventUpdated::class);
+        Notification::assertNotSentTo($oldMembership->user, EventUpdated::class);
+    }
+
+    public function test_update_for_all_refuses_to_reschedule_a_locked_occurrence(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAsRole('Events Team');
+
+        $event = Event::factory()->repeating()->create();
+        $child = $event->repeat_children()->firstOrFail();
+        $child->forceFill(['invitations_locked_at' => now()])->saveQuietly();
+        $requestData = $this->recurringUpdateData($event);
+        $requestData['call_time'] = now()->addDays(3)->format('Y-m-d H:i:s');
+        $requestData['start_date'] = now()->addDays(3)->addHour()->format('Y-m-d H:i:s');
+        $requestData['end_date'] = now()->addDays(3)->addHours(3)->format('Y-m-d H:i:s');
+        $requestData['repeat_until'] = now()->addDays(10)->format('Y-m-d H:i:s');
+
+        $response = $this->put(
+            the_tenant_route('events.recurring.update', [$event, 'all']),
+            $requestData,
+        );
+
+        $response->assertRedirect()
+            ->assertSessionHas('error', 'To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+        $this->assertModelExists($child);
+        $this->assertDatabaseHas('events', [
+            'id' => $child->id,
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_update_for_all_applies_targeting_by_occurrence_lifecycle(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAsRole('Events Team');
+
+        $event = Event::factory()->repeating()->create();
+        $startedOccurrence = $event->repeat_children()->oldest('start_date')->firstOrFail();
+        $futureOccurrence = $event->repeat_children()->latest('start_date')->firstOrFail();
+        $memberships = Membership::factory()->count(2)->create();
+        $this->lockStartedOccurrence($startedOccurrence, $memberships->first());
+        $this->createAttendanceRecord($futureOccurrence, $memberships->first(), 'unknown');
+        $event->member_users()->sync([$memberships->first()->user_id]);
+        Notification::fake();
+
+        $this->putRecurringUpdate($event, 'all', [
+            'member_singer_ids' => [$memberships->last()->user_id],
+            'send_notification' => true,
+            'notification_message' => 'Updated recurring event',
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(the_tenant_route('events.show', [$event]));
+
+        $this->assertAttendanceRecord($startedOccurrence, $memberships->first(), 'present');
+        $this->assertNoAttendanceRecord($startedOccurrence, $memberships->last());
+        $this->assertNoAttendanceRecord($futureOccurrence, $memberships->first());
+        $this->assertAttendanceRecord($futureOccurrence, $memberships->last(), 'unknown');
+        Notification::assertSentTo($memberships->last()->user, EventUpdated::class);
+        Notification::assertNotSentTo($memberships->first()->user, EventUpdated::class);
+    }
+
+    public function test_update_for_following_applies_targeting_to_started_selected_occurrence(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAsRole('Events Team');
+
+        $event = Event::factory()->repeating()->create();
+        $startedOccurrence = $event->repeat_children()->latest('start_date')->firstOrFail();
+        $startedOccurrence->forceFill([
+            'start_date' => $startedOccurrence->call_time->copy()->addHour(),
+            'repeat_until' => $startedOccurrence->call_time->copy()->addDays(10),
+            'invitations_locked_at' => now(),
+        ])->saveQuietly();
+        $this->travelTo($startedOccurrence->start_date->copy()->addHour());
+        $memberships = Membership::factory()->count(2)->create();
+        $this->createAttendanceRecord($startedOccurrence, $memberships->first(), 'present');
+        $startedOccurrence->member_users()->sync([$memberships->first()->user_id]);
+        Notification::fake();
+
+        $this->putRecurringUpdate($startedOccurrence, 'following', [
+            'member_singer_ids' => [$memberships->last()->user_id],
+            'send_notification' => true,
+            'notification_message' => 'Updated following events',
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(the_tenant_route('events.show', [$startedOccurrence]));
+
+        $this->assertAttendanceRecord($startedOccurrence, $memberships->first(), 'present');
+        $this->assertNoAttendanceRecord($startedOccurrence, $memberships->last());
+        Notification::assertSentTo($memberships->last()->user, EventUpdated::class);
+        Notification::assertNotSentTo($memberships->first()->user, EventUpdated::class);
+    }
+
+    public function test_update_for_following_refuses_to_reschedule_a_locked_occurrence(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAsRole('Events Team');
+
+        $target = Event::factory()->repeating()->create()->repeat_children()->latest('start_date')->firstOrFail();
+        $target->forceFill(['invitations_locked_at' => now()])->saveQuietly();
+        $requestData = $this->recurringUpdateData($target);
+        $requestData['call_time'] = now()->addDays(3)->format('Y-m-d H:i:s');
+        $requestData['start_date'] = now()->addDays(3)->addHour()->format('Y-m-d H:i:s');
+        $requestData['end_date'] = now()->addDays(3)->addHours(3)->format('Y-m-d H:i:s');
+        $requestData['repeat_until'] = now()->addDays(10)->format('Y-m-d H:i:s');
+
+        $response = $this->put(
+            the_tenant_route('events.recurring.update', [$target, 'following']),
+            $requestData,
+        );
+
+        $response->assertRedirect()
+            ->assertSessionHas('error', 'To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+        $this->assertDatabaseHas('events', [
+            'id' => $target->id,
+            'deleted_at' => null,
+        ]);
+    }
+
+    private function lockStartedOccurrence(Event $occurrence, Membership $membership): void
+    {
+        $occurrence->forceFill([
+            'call_time' => now()->subHours(2),
+            'start_date' => now()->subHour(),
+            'invitations_locked_at' => now(),
+        ])->saveQuietly();
+
+        $this->createAttendanceRecord($occurrence, $membership, 'present');
+    }
+
+    private function createAttendanceRecord(Event $occurrence, Membership $membership, string $response): void
+    {
+        Attendance::factory()->create([
+            'event_id' => $occurrence->id,
+            'membership_id' => $membership->id,
+            'response' => $response,
+        ]);
+    }
+
+    private function assertAttendanceRecord(Event $occurrence, Membership $membership, string $response): void
+    {
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $occurrence->id,
+            'membership_id' => $membership->id,
+            'response' => $response,
+        ]);
+    }
+
+    private function assertNoAttendanceRecord(Event $occurrence, Membership $membership): void
+    {
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $occurrence->id,
+            'membership_id' => $membership->id,
+        ]);
+    }
+
+    private function putRecurringUpdate(Event $event, string $mode, array $overrides = []): TestResponse
+    {
+        return $this->put(
+            the_tenant_route('events.recurring.update', [$event, $mode]),
+            array_merge($this->recurringUpdateData($event), $overrides),
+        );
     }
 
     #[DataProvider('repeatingEventProvider')]
@@ -359,26 +641,44 @@ class RecurringEventControllerTest extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function recurringUpdateData(Event $event): array
+    {
+        return [
+            'title' => $event->title,
+            'type_id' => $event->type_id,
+            'call_time' => $event->call_time->format('Y-m-d H:i:s'),
+            'start_date' => $event->start_date->format('Y-m-d H:i:s'),
+            'end_date' => $event->end_date->format('Y-m-d H:i:s'),
+            'is_repeating' => true,
+            'repeat_frequency_unit' => $event->repeat_frequency_unit,
+            'repeat_until' => $event->repeat_until->format('Y-m-d H:i:s'),
+        ];
+    }
+
     public static function eventProvider(): array
     {
         return [
             'randomised' => [
                 function () {
-                    $this->setUpFaker();
+                    $faker = Factory::create();
+                    $faker->seed(1001);
 
                     $date_format = 'Y-m-d H:i:s';
-                    $call_time = Carbon::instance($this->faker->dateTimeBetween('now', '+1 year'));
+                    $call_time = Carbon::instance($faker->dateTimeBetween('now', '+1 year'));
                     $start_time = (clone $call_time)->addHour();
                     $end_time = (clone $start_time)->addHours(2);
 
                     $request_data = [
-                        'title' => $this->faker->sentence(6, true),
+                        'title' => $faker->sentence(6, true),
                         'call_time' => $call_time->format($date_format),
                         'start_date' => $start_time->format($date_format),
                         'end_date' => $end_time->format($date_format),
-                        'location_name' => $this->faker->sentence(3, true),
-                        'location_address' => $this->faker->address(), // @todo Use random REAL address for map testing (https://github.com/nonsapiens/addressfactory)
-                        'description' => $this->faker->optional()->sentence(),
+                        'location_name' => $faker->sentence(3, true),
+                        'location_address' => $faker->address(), // @todo Use random REAL address for map testing (https://github.com/nonsapiens/addressfactory)
+                        'description' => $faker->optional()->sentence(),
                         'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
                     ];
 
@@ -405,24 +705,25 @@ class RecurringEventControllerTest extends TestCase
         return [
             [
                 function () {
-                    $this->setUpFaker();
+                    $faker = Factory::create();
+                    $faker->seed(1002);
 
                     $date_format = 'Y-m-d H:i:s';
-                    $call_time = Carbon::instance($this->faker->dateTimeBetween('now', '+1 year'));
+                    $call_time = Carbon::instance($faker->dateTimeBetween('now', '+1 year'));
                     $start_time = (clone $call_time)->addHour();
                     $end_time = (clone $start_time)->addHours(2);
 
-                    $total_repeats = $this->faker->numberBetween(4, 20);
-                    $repeat_unit = $this->faker->randomElement(['days', 'weeks', 'months']);
+                    $total_repeats = $faker->numberBetween(4, 20);
+                    $repeat_unit = $faker->randomElement(['days', 'weeks', 'months']);
 
                     $request_data = [
-                        'title' => $this->faker->sentence(6, true),
+                        'title' => $faker->sentence(6, true),
                         'call_time' => $call_time->format($date_format),
                         'start_date' => $start_time->format($date_format),
                         'end_date' => $end_time->format($date_format),
-                        'location_name' => $this->faker->sentence(3, true),
-                        'location_address' => $this->faker->address(), // @todo Use random REAL address for map testing (https://github.com/nonsapiens/addressfactory)
-                        'description' => $this->faker->optional()->sentence(),
+                        'location_name' => $faker->sentence(3, true),
+                        'location_address' => $faker->address(), // @todo Use random REAL address for map testing (https://github.com/nonsapiens/addressfactory)
+                        'description' => $faker->optional()->sentence(),
                         'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
 
                         'is_repeating' => true,

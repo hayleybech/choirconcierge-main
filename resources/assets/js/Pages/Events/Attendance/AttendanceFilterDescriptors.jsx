@@ -37,7 +37,7 @@ export function createAttendanceFilterDescriptors({ voiceParts, ensembles, event
 					surface === 'drawer'
 						? 'space-y-2'
 						: surface === 'add-filter'
-						? 'min-h-0 flex-1 overflow-y-auto px-2'
+						? 'min-h-0 flex-1 overflow-y-auto px-3'
 						: 'min-h-0 flex-1 overflow-y-auto'
 				}
 			>
@@ -47,6 +47,7 @@ export function createAttendanceFilterDescriptors({ voiceParts, ensembles, event
 					options={options}
 					value={Array.isArray(value) ? value : []}
 					updateFn={onChange}
+					vertical={surface !== 'drawer'}
 					renderOption={option =>
 						filter.renderOption(
 							option,

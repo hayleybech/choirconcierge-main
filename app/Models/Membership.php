@@ -37,8 +37,8 @@ use Stancl\Tenancy\Database\Concerns\BelongsToTenant;
  * Relationships
  * @property Collection<Task> $tasks
  * @property Placement $placement
- * @property SingerStatus $status
- * @property Collection<SingerStatus> $statuses
+ * @property MembershipStatus $status
+ * @property Collection<MembershipStatus> $statuses
  * @property Collection<Enrolment> $enrolments
  * @property User $user
  * @property Collection<RiserStack> $riser_stacks
@@ -309,11 +309,48 @@ class Membership extends Model
 
     public function scopeForEvent(Builder $query, Event $event): Builder
     {
-        return $query->when($event->ensembles->isNotEmpty(), function (Builder $query) use ($event) {
-            $query->whereHas('enrolments', function (Builder $query) use ($event) {
-                $query->whereIn('ensemble_id', $event->ensembles->pluck('id'));
-            });
-        });
+        return $query
+            ->when($event->ensembles()->exists(), fn (Builder $query) => $query->whereHas('enrolments', fn (Builder $enrolmentQuery) => $enrolmentQuery
+                ->whereIn('enrolments.ensemble_id', $event->ensembles()->select('ensembles.id'))))
+            ->forMemberTargets($event);
+    }
+
+    public function scopeForEventAt(Builder $query, Event $event, Carbon $date): Builder
+    {
+        return $query
+            ->when($event->ensembles()->exists(), fn (Builder $query) => $query->whereHas('enrolments', fn (Builder $enrolmentQuery) => $enrolmentQuery
+                ->whereIn('enrolments.ensemble_id', $event->ensembles()->select('ensembles.id'))))
+            ->forMemberTargetsAt($event)
+            ->activeAt($date);
+    }
+
+    public function scopeEligibleForEvent(Builder $query, Event $event): Builder
+    {
+        return $query
+            ->forEvent($event)
+            ->when($event->ensembles()->exists(), fn (Builder $query) => $query->active());
+    }
+
+    public function scopeForMemberTargets(Builder $query, Event $event): Builder
+    {
+        return $query->when($event->hasMemberTargets(), fn (Builder $query) => $query->where(function (Builder $targetQuery) use ($event): void {
+                $targetQuery->whereIn('memberships.user_id', $event->member_users()->select('users.id'))
+                    ->orWhere(fn (Builder $query) => $query->active()->whereHas('roles', fn (Builder $roleQuery) => $roleQuery
+                        ->whereIn('roles.id', $event->member_roles()->select('roles.id'))))
+                    ->orWhere(fn (Builder $query) => $query->active()->whereHas('enrolments', fn (Builder $enrolmentQuery) => $enrolmentQuery
+                        ->whereIn('enrolments.voice_part_id', $event->member_voice_parts()->select('voice_parts.id'))));
+            }));
+    }
+
+    public function scopeForMemberTargetsAt(Builder $query, Event $event): Builder
+    {
+        return $query->when($event->hasMemberTargets(), fn (Builder $query) => $query->where(function (Builder $targetQuery) use ($event): void {
+            $targetQuery->whereIn('memberships.user_id', $event->member_users()->select('users.id'))
+                ->orWhereHas('roles', fn (Builder $roleQuery) => $roleQuery
+                    ->whereIn('roles.id', $event->member_roles()->select('roles.id')))
+                ->orWhereHas('enrolments', fn (Builder $enrolmentQuery) => $enrolmentQuery
+                    ->whereIn('enrolments.voice_part_id', $event->member_voice_parts()->select('voice_parts.id')));
+        }));
     }
 
     /**
@@ -324,14 +361,19 @@ class Membership extends Model
      */
     public function scopeConsideredForEvent(Builder $query, Event $event): Builder
     {
-        if ($event->isBeforeMembershipHistory()) {
+        if ($event->invitations_locked_at !== null) {
             return $query->whereHas('attendances', fn (Builder $query) => $query
-                ->where('event_id', '=', $event->id)
-                ->where('response', '!=', 'unknown')
-            );
+                ->where('event_id', '=', $event->id));
         }
 
-        return $query->forEvent($event)->activeAt($event->start_date);
+        if ($event->isBeforeMembershipHistory()) {
+            return $query
+                ->whereHas('attendances', fn (Builder $query) => $query
+                    ->where('event_id', '=', $event->id)
+                    ->where('response', '!=', 'unknown'));
+        }
+
+        return $query->forEventAt($event, $event->start_date);
     }
 
     /**
@@ -339,6 +381,10 @@ class Membership extends Model
      */
     public function isConsideredForEvent(Event $event): bool
     {
+        if ($event->invitations_locked_at !== null) {
+            return $this->attendances->contains('event_id', $event->id);
+        }
+
         if ($event->isBeforeMembershipHistory()) {
             return $this->attendances
                 ->where('event_id', $event->id)
@@ -348,7 +394,8 @@ class Membership extends Model
 
         return $this->wasActiveAt($event->start_date)
             && ($event->ensembles->isEmpty()
-                || $this->enrolments->whereIn('ensemble_id', $event->ensembles->pluck('id'))->isNotEmpty());
+                || $this->enrolments->whereIn('ensemble_id', $event->ensembles->pluck('id'))->isNotEmpty())
+            && $event->isTargetedToMembershipAt($this, $event->start_date);
     }
 
     public function scopeRole(Builder $query, string $roleName): Builder

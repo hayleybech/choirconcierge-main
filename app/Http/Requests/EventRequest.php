@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class EventRequest extends FormRequest
 {
@@ -11,7 +12,7 @@ class EventRequest extends FormRequest
      *
      * @return bool
      */
-    public function authorize()
+    public function authorize(): bool
     {
         return true;
     }
@@ -21,7 +22,7 @@ class EventRequest extends FormRequest
      *
      * @return array<array>
      */
-    public function rules()
+    public function rules(): array
     {
         return [
             'title' => ['required', 'max:255'],
@@ -35,7 +36,35 @@ class EventRequest extends FormRequest
             'location_address' => ['nullable'],
             'description' => ['nullable', 'max:5000'],
             'ensembles' => ['nullable', 'array'],
-            'ensembles.*' => ['exists:ensembles,id'],
+            'ensembles.*' => ['integer', Rule::exists('ensembles', 'id')->where('tenant_id', tenant('id'))],
+            'member_singer_ids' => ['sometimes', 'array'],
+            'member_singer_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('memberships', 'user_id')
+                    ->where('tenant_id', tenant('id'))
+                    ->whereNull('deleted_at'),
+            ],
+            'member_role_ids' => ['sometimes', 'array'],
+            'member_role_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('roles', 'id')
+                    ->where('tenant_id', tenant('id'))
+                    ->whereNull('deleted_at'),
+            ],
+            'member_voice_part_ids' => ['sometimes', 'array'],
+            'member_voice_part_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('voice_parts', 'id')
+                    ->where('tenant_id', tenant('id'))
+                    ->whereNull('deleted_at'),
+            ],
+            'member_singer_statuses' => ['prohibited'],
 
             'is_repeating' => ['boolean'],
             'repeat_frequency_unit' => ['exclude_unless:is_repeating,true', 'required'],

@@ -55,6 +55,10 @@ class SongPolicy
             return $user->membership->hasAbility('songs_update');
         }
 
+        if (! $user->membership->hasAbility('songs_update') && ! $song->isTargetedToMembership($user->membership)) {
+            return false;
+        }
+
         if ($song->ensembles->isNotEmpty() && ! $user->membership->hasAbility('songs_update')) {
             $userEnsembles = $user->membership->enrolments->pluck('ensemble_id');
             if ($song->ensembles->pluck('id')->intersect($userEnsembles)->isEmpty()) {
@@ -63,7 +67,16 @@ class SongPolicy
         }
 
         if (! $song->show_for_prospects) {
-            return $user->membership->status->status === SingerStatus::MEMBERS;
+            $membershipStatus = $user->membership->status?->status;
+
+            if ($membershipStatus === SingerStatus::MEMBERS) {
+                return true;
+            }
+
+            return $song->member_users()->whereKey($user->getKey())->exists()
+                || ($membershipStatus !== null && $song->member_singer_statuses()
+                    ->where('memberable_id', $membershipStatus->value)
+                    ->exists());
         }
 
         return $user->membership->hasAbility('songs_view');

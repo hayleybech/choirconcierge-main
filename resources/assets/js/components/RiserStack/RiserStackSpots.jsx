@@ -1,6 +1,7 @@
 import React from 'react';
 import {ArcMath} from "../../risers/ArcMath";
 import RiserStackSpot from "./RiserStackSpot";
+import EditableRiserStackSpot from "./EditableRiserStackSpot";
 import RiserStackSinger from "./RiserStackSinger";
  
 const RiserStackSpots = ({
@@ -18,8 +19,12 @@ const RiserStackSpots = ({
     showHeights,
     showImperial,
     currentUserId,
+    voiceParts = [],
+    dragEnabled = false,
+    isDraggingSinger = false,
 }) => {
     const spots = createSpots(rows);
+    const Spot = editing ? EditableRiserStackSpot : RiserStackSpot;
 
     function createSpots(rows) {
         let spots = [];
@@ -91,13 +96,18 @@ const RiserStackSpots = ({
     return (
         <g>
             {spots.map((spot, key) => (
-                <RiserStackSpot
+                <Spot
                     key={key}
+                    spotId={`riser-spot-${spot.row}-${spot.column}`}
+                    spotLabel={`Riser spot row ${spot.row + 1}, column ${spot.column + 1}${spot.singer ? `: ${spot.singer.user.name}` : ''}`}
+                    dropData={{type: 'spot', position: {row: spot.row, column: spot.column}}}
+                    draggableData={spot.singer ? {source: 'spot', singer: spot.singer} : null}
+                    dragEnabled={dragEnabled}
                     cx={spot.centre.x}
                     cy={spot.centre.y}
                     radius={spot.radius}
                     editing={editing}
-                    enableTarget={!!selectedSinger}
+                    enableTarget={!!selectedSinger || isDraggingSinger}
                     onClick={editing && selectedSinger ? () => moveSelectedSingerTo({ row: spot.row, column: spot.column }) : null}
                 >
                     {spot.singer &&
@@ -106,15 +116,20 @@ const RiserStackSpots = ({
                             name={spot.singer.user.name}
                             imageUrl={spot.singer.user_avatar_thumb_url}
                             radius={spot.radius}
-                            onClick={editing && !selectedSinger ? () => setSelectedSinger(spot.singer) : null}
+                            onClick={editing && (!selectedSinger || selectedSinger.id === spot.singer.id)
+                                ? () => setSelectedSinger(selectedSinger ? null : spot.singer)
+                                : null}
                             isSelected={selectedSinger?.id === spot.singer.id}
                             showHeight={showHeights}
                             showImperial={showImperial}
                             singerHeight={Math.round(spot.singer.user.height)}
                             isMe={spot.singer.user.id === currentUserId}
+                            voicePartColour={voiceParts.find(voicePart =>
+                                spot.singer.enrolments?.some(enrolment => enrolment.voice_part_id === voicePart.id)
+                            )?.colour}
                         />
                     }
-               </RiserStackSpot>
+               </Spot>
             ))}
         </g>
     );

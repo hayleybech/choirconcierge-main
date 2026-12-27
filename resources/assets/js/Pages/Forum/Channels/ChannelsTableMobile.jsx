@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
 import TableMobile, { TableMobileHeader, TableMobileListItem } from '../../../components/Table/TableMobile';
-import Button from '../../../components/inputs/ButtonV2';
-import ButtonLink from '../../../components/inputs/ButtonLinkV2';
+import ActionMenuItem from '../../../components/ActionMenu/ActionMenuItem';
 import Icon from '../../../components/Icon';
+import { PageActionsMenu } from '../../../components/PageTopBar';
 import useRoute from '../../../hooks/useRoute';
 import ChannelName from '../ChannelName';
 
@@ -64,25 +64,18 @@ const ChannelsTableMobile = ({ categories, canManageCategories, showDeleteCatego
 									)}
 								</div>
 								{canManageCategories && (
-									<div className="flex shrink-0 justify-end gap-2">
-										<ButtonLink
-											href={route('forum.categories.edit', { forum_category: category.id })}
-											intent="secondary"
-											weight="clear"
-											size="sm"
+									<PageActionsMenu>
+										<ActionMenuItem
+											url={route('forum.categories.edit', { forum_category: category.id })}
 										>
-											<Icon icon="edit" />
+											<Icon icon="edit" mr />
 											Edit
-										</ButtonLink>
-										<Button
-											intent="danger"
-											weight="clear"
-											size="sm"
-											onClick={() => showDeleteCategory(category)}
-										>
-											<Icon icon="trash" /> Delete
-										</Button>
-									</div>
+										</ActionMenuItem>
+										<ActionMenuItem onClick={() => showDeleteCategory(category)} intent="danger">
+											<Icon icon="trash" mr />
+											Delete
+										</ActionMenuItem>
+									</PageActionsMenu>
 								)}
 							</div>
 						</TableMobileListItem>

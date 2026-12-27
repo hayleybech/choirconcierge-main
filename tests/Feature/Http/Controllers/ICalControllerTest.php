@@ -16,6 +16,7 @@ class ICalControllerTest extends TestCase
 
     public function test_index_returns_an_ical_feed(): void
     {
+        $this->travelTo('2026-12-24 12:00:00');
         $this->actingAs($this->createUserWithRole('Events Team'));
 
         $events = Event::factory()

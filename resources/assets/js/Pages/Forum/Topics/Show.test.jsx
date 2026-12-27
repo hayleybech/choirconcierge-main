@@ -169,7 +169,7 @@ describe('Forum thread show page', () => {
 						title: 'Announcements',
 						is_choir_wide: false,
 						ensembles: [{ id: 2, name: 'Sopranos' }],
-						available_filters: [{ id: 'ensemble-2', label: 'Ensemble: Sopranos' }],
+						audience_tags: [{ id: 'ensemble-2', type: 'ensemble', name: 'Sopranos' }],
 						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
 					},
 					canManageCategories: true,
@@ -183,7 +183,7 @@ describe('Forum thread show page', () => {
 			.getAllByRole('link', { name: 'Edit' })
 			.filter(link => link.getAttribute('href').startsWith('/forum.categories.edit/'));
 
-		expect(within(overview).getByText('Ensemble: Sopranos')).toBeTruthy();
+		expect(within(overview).getByText('Sopranos')).toBeTruthy();
 		expect(channelEditLinks.map(link => link.getAttribute('href'))).toEqual([
 			'/forum.categories.edit/8',
 			'/forum.categories.edit/8?tab=members',
@@ -217,7 +217,7 @@ describe('Forum thread show page', () => {
 						title: 'Announcements',
 						is_choir_wide: false,
 						ensembles: [{ id: 2, name: 'Sopranos' }],
-						available_filters: [{ id: 'ensemble-2', label: 'Ensemble: Sopranos' }],
+						audience_tags: [{ id: 'ensemble-2', type: 'ensemble', name: 'Sopranos' }],
 						members: [{ id: 10, name: 'Thread author', avatar_url: '/author.jpg' }],
 					},
 					canManageCategories: true,
@@ -239,7 +239,7 @@ describe('Forum thread show page', () => {
 				.getAttribute('href')
 		).toBe('/forum.categories.edit/8');
 		expect(screen.getByRole('region', { name: 'Channel members' })).toBeTruthy();
-		expect(screen.getByText('Ensemble: Sopranos')).toBeTruthy();
+		expect(screen.getByText('Sopranos')).toBeTruthy();
 		expect(
 			within(screen.getByRole('region', { name: 'Channel members' })).getByRole('link', {
 				name: 'Thread author',

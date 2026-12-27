@@ -44,7 +44,13 @@ const Show = ({ tenant, inbox_enabled, forum_enabled, setSidebarOpen }) => {
 		{ name: tenant.name, url: route('central.tenants.show', { tenant }) },
 	];
 	const actions = [
-		tenant.setup_done && { label: 'Open', icon: 'sign-in-alt', url: route('dash', { tenant }), intent: 'primary', weight: 'solid' },
+		tenant.setup_done && {
+			label: 'Open',
+			icon: 'sign-in-alt',
+			url: route('dash', { tenant }),
+			intent: 'primary',
+			weight: 'solid',
+		},
 		!tenant.had_demo && can.list_tenants && {
 			label: 'Demo done',
 			icon: 'check',

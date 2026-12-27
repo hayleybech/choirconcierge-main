@@ -17,3 +17,16 @@ it('can search for songs by title', function () {
             ['name' => 'A few words'],
         ]);
 });
+
+it('does not expose songs targeted to another member in search results', function () {
+    $viewer = $this->createUserWithRole('User');
+    $targetedMember = $this->createUserWithRole('User');
+    $song = Song::factory()->create(['title' => 'Restricted target song']);
+    $song->syncMemberTargets(['member_singer_ids' => [$targetedMember->id]]);
+
+    actingAs($viewer);
+
+    get(the_tenant_route('find.songs', 'Restricted'))
+        ->assertSessionHasNoErrors()
+        ->assertJsonMissing(['name' => 'Restricted target song']);
+});

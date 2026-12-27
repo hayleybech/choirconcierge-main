@@ -33,8 +33,10 @@ const TableControls = ({
 	filterLabel,
 	hasChangedFilters: hasChangedFiltersOverride,
 	showMobileDateRangeFilter = false,
+	forceMobileLayout = false,
 }) => {
 	const isDesktop = useMediaQuery({ query: '(min-width: 1024px)' });
+	const isMobileLayout = forceMobileLayout || !isDesktop;
 	const previousData = useRef(form.data);
 	const [addedFilters, setAddedFilters] = useState([]);
 	const visibleFilterDescriptors = filters.filter(filter => filter.visible !== false);
@@ -64,14 +66,14 @@ const TableControls = ({
 		);
 		previousData.current = form.data;
 
-		if (!isDesktop && !hasChangedSearch) {
+		if (isMobileLayout && !hasChangedSearch) {
 			return undefined;
 		}
 
 		const timeout = window.setTimeout(() => form.submit(undefined, { preserveState: true }), 300);
 
 		return () => window.clearTimeout(timeout);
-	}, [form.data, isDesktop]);
+	}, [form.data, isMobileLayout]);
 
 	const visibleFilters = filtersForPills.filter(filter => {
 		const value = getFilterValue(filter, form.data);
@@ -128,7 +130,7 @@ const TableControls = ({
 		<div className="bg-white px-4 py-2 sm:px-6 md:px-8 border-b border-gray-200 lg:border-b-0">
 			<div
 				aria-label="Filters"
-				className="hidden items-center gap-3 lg:flex"
+				className={`hidden items-center gap-3 ${isMobileLayout ? '' : 'lg:flex'}`}
 				data-testid="desktop-index-table-controls"
 			>
 				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -186,7 +188,7 @@ const TableControls = ({
 
 			<div
 				aria-label={`${filterLabel || 'Table'} table controls`}
-				className="flex items-center gap-2 lg:hidden"
+				className={`flex items-center gap-2 ${isMobileLayout ? '' : 'lg:hidden'}`}
 				data-testid="mobile-index-table-controls"
 			>
 				{bulkEdit?.isActiveMobile && (
@@ -224,7 +226,7 @@ const TableControls = ({
 							filterLabel={filterLabel}
 							value={form.data[filter.name]}
 							onChange={value => changeFilter(filter, value)}
-							className="w-32 shrink-0 grow md:grow-0"
+							className={forceMobileLayout ? 'min-w-0 flex-1' : 'w-32 shrink-0 grow md:grow-0'}
 						/>
 					))}
 					{filtersForPills.length > 0 && (
@@ -240,7 +242,7 @@ const TableControls = ({
 							Filters{changedFiltersCount > 0 && ` (${changedFiltersCount})`}
 						</Button>
 					)}
-					{sorts.length > 0 && <SortDropdown sorts={sorts} form={form} compact autoSubmit={!isDesktop} />}
+					{sorts.length > 0 && <SortDropdown sorts={sorts} form={form} compact autoSubmit={isMobileLayout} />}
 					{(tableActions.length > 0 || tableActionContent || bulkEdit?.action) && (
 						<MobileTableActions
 							tableActions={tableActions}

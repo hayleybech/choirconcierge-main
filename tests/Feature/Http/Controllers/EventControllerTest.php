@@ -4,12 +4,16 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\SingerStatus;
 use App\Features\ForumFeature;
+use App\Models\Enrolment;
 use App\Models\Ensemble;
 use App\Models\Event;
 use App\Models\EventType;
 use App\Models\ForumCategory;
 use App\Models\ForumTopic;
+use App\Models\Membership;
+use App\Models\Role;
 use App\Models\Rsvp;
+use App\Models\User;
 use App\Notifications\EventCreated;
 use App\Notifications\EventUpdated;
 use Carbon\Carbon;
@@ -67,6 +71,35 @@ class EventControllerTest extends TestCase
             ->assertRedirect(the_tenant_route('events.index'));
 
         $this->assertSoftDeleted($event);
+    }
+
+    public function test_update_refuses_to_reschedule_a_started_event(): void
+    {
+        $this->travelTo('2026-01-01 12:00:00');
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $event = Event::factory()->create([
+            'call_time' => tz_from_utc_to_tenant(now()->subHours(2))->toDateTimeString(),
+            'start_date' => tz_from_utc_to_tenant(now()->subHour())->toDateTimeString(),
+            'end_date' => tz_from_utc_to_tenant(now()->addHour())->toDateTimeString(),
+        ]);
+        $requestData = [
+            'title' => $event->title,
+            'type_id' => $event->type_id,
+            'call_time' => now()->addDay()->format('Y-m-d H:i:s'),
+            'start_date' => now()->addDay()->addHour()->format('Y-m-d H:i:s'),
+            'end_date' => now()->addDay()->addHours(3)->format('Y-m-d H:i:s'),
+            'is_repeating' => false,
+        ];
+
+        $this->put(the_tenant_route('events.update', [$event]), $requestData)
+            ->assertRedirect()
+            ->assertSessionHas('error', 'To protect attendance data, you cannot reschedule an occurrence that has started or has locked invitations.');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'start_date' => $event->getRawOriginal('start_date'),
+        ]);
     }
 
     public function test_edit_returns_an_ok_response(): void
@@ -142,6 +175,31 @@ class EventControllerTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Events/Show')
                 ->where('individualCheckInUrl', fn ($url) => str_contains($url, '/events/' . $event->id . '/check-ins'))
+            );
+    }
+
+    public function test_event_show_includes_member_targeting_relations(): void
+    {
+        $eventManager = $this->createUserWithRole('Events Team');
+        $targetedMember = Membership::factory()->create();
+        $role = Role::factory()->create(['name' => 'Section Leader']);
+        $voicePart = \App\Models\VoicePart::factory()->create(['title' => 'Alto', 'colour' => 'blue']);
+        $ensemble = Ensemble::factory()->create(['name' => 'Chamber Choir']);
+        $event = Event::factory()->create();
+        $event->ensembles()->attach($ensemble);
+        $event->syncMemberTargets([
+            'member_singer_ids' => [$targetedMember->user_id],
+            'member_role_ids' => [$role->id],
+            'member_voice_part_ids' => [$voicePart->id],
+        ]);
+
+        $this->actingAs($eventManager)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('event.member_users.0.name', $targetedMember->user->name)
+                ->where('event.member_roles.0.name', 'Section Leader')
+                ->where('event.member_voice_parts.0.title', 'Alto')
+                ->where('event.ensembles.0.name', 'Chamber Choir')
             );
     }
 
@@ -347,6 +405,8 @@ class EventControllerTest extends TestCase
 
     public function test_legacy_calendar_feed_warns_users_before_the_compatibility_deadline(): void
     {
+        $this->travelTo('2026-12-24 12:00:00');
+
         $event = Event::factory()->create([
             'title' => 'Legacy event',
             'description' => 'Original event description',
@@ -479,6 +539,67 @@ class EventControllerTest extends TestCase
         Notification::assertSentTo(auth()->user(), EventCreated::class, fn (EventCreated $notification): bool =>
             !str_contains($notification->toMail(auth()->user())->render(), 'This created-event note should be ignored.')
         );
+    }
+
+    public function test_store_saves_singer_targets_and_notifies_only_the_selected_members(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $targetedMember = Membership::factory()->create();
+        $excludedMember = Membership::factory()->create();
+        Notification::fake();
+        $callTime = now()->addDays(2);
+
+        $this->post(the_tenant_route('events.store'), [
+            'title' => 'Targeted rehearsal',
+            'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
+            'call_time' => $callTime->format('Y-m-d H:i:s'),
+            'start_date' => $callTime->copy()->addHour()->format('Y-m-d H:i:s'),
+            'end_date' => $callTime->copy()->addHours(3)->format('Y-m-d H:i:s'),
+            'member_singer_ids' => [$targetedMember->user_id],
+        ])->assertSessionHasNoErrors();
+
+        $event = Event::firstWhere('title', 'Targeted rehearsal');
+        $this->assertDatabaseHas('event_member_targets', [
+            'event_id' => $event->id,
+            'memberable_type' => User::class,
+            'memberable_id' => (string) $targetedMember->user_id,
+        ]);
+        Notification::assertSentTo($targetedMember->user, EventCreated::class);
+        Notification::assertNotSentTo($excludedMember->user, EventCreated::class);
+    }
+
+    public function test_store_rejects_singer_status_targets(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+        $callTime = now()->addDays(2);
+
+        $this->post(the_tenant_route('events.store'), [
+            'title' => 'Event with a status target',
+            'type_id' => EventType::where('title', 'Rehearsal')->value('id'),
+            'call_time' => $callTime->format('Y-m-d H:i:s'),
+            'start_date' => $callTime->copy()->addHour()->format('Y-m-d H:i:s'),
+            'end_date' => $callTime->copy()->addHours(3)->format('Y-m-d H:i:s'),
+            'member_singer_statuses' => ['archived-members'],
+        ])->assertSessionHasErrors('member_singer_statuses');
+    }
+
+    public function test_non_targeted_members_cannot_view_an_event(): void
+    {
+        $role = Role::create(['name' => 'Event audience viewer', 'abilities' => ['events_view']]);
+        $targetedMember = Membership::factory()->create();
+        $excludedMember = Membership::factory()->create();
+        $targetedMember->roles()->attach($role);
+        $excludedMember->roles()->attach($role);
+        $event = Event::factory()->create();
+        $event->syncMemberTargets(['member_singer_ids' => [$targetedMember->user_id]]);
+
+        $this->actingAs($targetedMember->user)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertOk();
+
+        $this->actingAs($excludedMember->user)
+            ->get(the_tenant_route('events.show', [$event]))
+            ->assertForbidden();
     }
 
     #[DataProvider('eventProvider')]
@@ -666,6 +787,72 @@ class EventControllerTest extends TestCase
                 'ensemble_id' => $ensemble->id,
             ]);
         }
+    }
+
+    public function test_bulk_update_locks_started_event_before_changing_ensembles(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $originalEnsemble = Ensemble::factory()->create();
+        $newEnsemble = Ensemble::factory()->create();
+        $originalMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        $newMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        Enrolment::factory()->create(['membership_id' => $originalMember->id, 'ensemble_id' => $originalEnsemble->id]);
+        Enrolment::factory()->create(['membership_id' => $newMember->id, 'ensemble_id' => $newEnsemble->id]);
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant(now()->subDay())->toDateTimeString(),
+        ]);
+        $event->ensembles()->attach($originalEnsemble);
+
+        $this->post(the_tenant_route('events.bulk-update'), [
+            'event_ids' => [$event->id],
+            'ensemble_ids' => [$newEnsemble->id],
+        ])->assertRedirect(the_tenant_route('events.index'));
+
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $originalMember->id,
+            'response' => 'unknown',
+        ]);
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newMember->id,
+        ]);
+        expect($event->fresh()->invitations_locked_at)->not->toBeNull();
+    }
+
+    public function test_bulk_update_reconciles_unknown_invitations_for_a_future_event(): void
+    {
+        $this->actingAs($this->createUserWithRole('Events Team'));
+
+        $originalEnsemble = Ensemble::factory()->create();
+        $newEnsemble = Ensemble::factory()->create();
+        $originalMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        $newMember = $this->createMembershipWithStatusHistory([[SingerStatus::MEMBERS, '2025-01-01']]);
+        Enrolment::factory()->create(['membership_id' => $originalMember->id, 'ensemble_id' => $originalEnsemble->id]);
+        Enrolment::factory()->create(['membership_id' => $newMember->id, 'ensemble_id' => $newEnsemble->id]);
+        $event = Event::factory()->create([
+            'start_date' => tz_from_utc_to_tenant(now()->addDay())->toDateTimeString(),
+        ]);
+        $event->ensembles()->attach($originalEnsemble);
+        $event->reconcileAttendanceInvitations();
+
+        $this->post(the_tenant_route('events.bulk-update'), [
+            'event_ids' => [$event->id],
+            'ensemble_ids' => [$newEnsemble->id],
+        ])->assertRedirect(the_tenant_route('events.index'));
+
+        $this->assertDatabaseMissing('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $originalMember->id,
+            'response' => 'unknown',
+        ]);
+        $this->assertDatabaseHas('attendances', [
+            'event_id' => $event->id,
+            'membership_id' => $newMember->id,
+            'response' => 'unknown',
+        ]);
+        expect($event->fresh()->invitations_locked_at)->toBeNull();
     }
 
     public function test_bulk_update_is_forbidden_for_unauthorized_users(): void

@@ -205,7 +205,14 @@ const createProps = () => ({
 		const timezoneLabel = Array.from(detailsSection.querySelectorAll('dt')).find(
 			term => term.textContent === 'Choir Timezone'
 		);
-		expect(detailLabels).toEqual(['Date/Time', 'My Attendance', 'Location', 'Editing', 'Choir Timezone']);
+		expect(detailLabels).toEqual([
+			'Date/Time',
+			'My Attendance',
+			'Location',
+			'Available to',
+			'Editing',
+			'Choir Timezone',
+		]);
 		expect(timezoneLabel.nextElementSibling.textContent).toBe('UTC');
 		expect(within(detailsSection).getByText('Created: 2030-01-01T00:00:00Z')).toBeTruthy();
 		expect(within(detailsSection).getByText('Updated: 2030-01-02T00:00:00Z')).toBeTruthy();
@@ -244,6 +251,26 @@ const createProps = () => ({
 		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Summary', 'Schedule/Songs']);
 		expect(screen.getByText('My Attendance')).toBeTruthy();
 		expect(screen.getByTestId('rsvp-dropdown')).toBeTruthy();
+		expect(screen.getByText('All active members')).toBeTruthy();
+	});
+
+	it('shows all event targeting tags in the Details area', () => {
+		const props = createProps();
+		props.event.ensembles = [{ id: 1, name: 'Chamber Choir' }];
+		props.event.member_users = [{ id: 2, name: 'Alex Singer' }];
+		props.event.member_roles = [{ id: 3, name: 'Section Leader' }];
+		props.event.member_voice_parts = [{ id: 4, title: 'Alto', colour: 'blue' }];
+
+		render(<Show {...props} />);
+
+		const availableToLabel = screen.getByText('Available to');
+		const availableTo = availableToLabel.nextElementSibling;
+		expect(availableTo.textContent).toContain('Alex Singer');
+		expect(availableTo.textContent).toContain('Section Leader');
+		expect(availableTo.textContent).toContain('Alto');
+		expect(availableTo.textContent).toContain('Chamber Choir');
+		expect(availableTo.textContent.indexOf('Chamber Choir')).toBeLessThan(availableTo.textContent.indexOf('Alex Singer'));
+		expect(availableTo.textContent).not.toContain('Available to all active members');
 	});
 
 	it('shows mobile Description and Details in separate tabs', () => {

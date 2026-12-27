@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 class SendAttendanceReports implements ShouldQueue
@@ -34,32 +36,46 @@ class SendAttendanceReports implements ShouldQueue
         Event::query()
             ->with('tenant')
             ->whereBetween('end_date', [now()->subHour()->subMinutes(30), now()])
+            ->whereNotNull('invitations_locked_at')
+            ->whereNull('attendance_report_sent_at')
             ->whereHas('attendances', function (Builder $query) {
                 $query->whereIn('source', ['qr-code', 'kiosk']);
             })
             ->get()
             ->groupBy('tenant_id')
-            ->each(function ($events, $tenantId) {
+            ->each(function (Collection $events, string $tenantId): void {
                 tenancy()->initialize($tenantId);
 
-                $events->each(function (Event $event) {
-                    $this->sendAttendanceReport($event);
-                });
-
-                tenancy()->end();
+                try {
+                    $events->each(function (Event $event): void {
+                        $this->sendAttendanceReport($event);
+                    });
+                } finally {
+                    tenancy()->end();
+                }
             });
     }
 
     protected function sendAttendanceReport(Event $event): void
     {
-        Membership::with('user')->whereHas('roles', function ($query) {
-            $query->whereJsonContains('abilities', 'attendances_view');
-        })->get()->each(function ($member) use ($event) {
-            if (! $member->user?->hasEmailPreference(EmailCategory::ATTENDANCE_REPORTS)) {
+        DB::transaction(function () use ($event): void {
+            $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+
+            if ($event->attendance_report_sent_at !== null) {
                 return;
             }
 
-            Mail::to($member->user->email)->send(new AttendanceReport($event, $member->user));
+            Membership::with('user')->whereHas('roles', function ($query) {
+                $query->whereJsonContains('abilities', 'attendances_view');
+            })->get()->each(function ($member) use ($event) {
+                if (! $member->user?->hasEmailPreference(EmailCategory::ATTENDANCE_REPORTS)) {
+                    return;
+                }
+
+                Mail::to($member->user->email)->send(new AttendanceReport($event, $member->user));
+            });
+
+            $event->forceFill(['attendance_report_sent_at' => now()])->saveQuietly();
         });
     }
 }

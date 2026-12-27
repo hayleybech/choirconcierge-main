@@ -59,10 +59,12 @@ const TenantTableDesktop = ({ tenants, sortFilterForm, pagination }) => {
 							<DateTag icon="pencil" date={tenant.created_at} />
 						</TableCell>
 						<TableCell compact>
-							<ButtonLink href={route('dash', { tenant })} intent="primary" weight="solid" size="sm">
-								<Icon icon="sign-in-alt" />
-								Open
-							</ButtonLink>
+							{tenant.setup_done && (
+								<ButtonLink href={route('dash', { tenant })} intent="primary" weight="solid" size="sm">
+									<Icon icon="sign-in-alt" />
+									Open
+								</ButtonLink>
+							)}
 						</TableCell>
 					</tr>
 				))}

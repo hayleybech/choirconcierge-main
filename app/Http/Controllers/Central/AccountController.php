@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Central;
 
-use App\Features\InboxFeature;
+use App\Features\Labs;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProfileRequest;
 use Illuminate\Contracts\View\View;
@@ -21,7 +21,8 @@ class AccountController extends Controller
             'recovery_codes' => $user->hasTwoFactorEnabled() ? $user->getRecoveryCodes() : [],
             'email_preferences' => $user->emailPreferences(),
             'can_receive_attendance_reports' => $user->canReceiveAttendanceReports(),
-            'inbox_preference' => $user->isSuperAdmin ? InboxFeature::personalOverride($user) : null,
+            'labs' => Labs::activeFor($user),
+            'has_active_labs' => Labs::hasAccessToAnyActiveLab($user),
         ]);
     }
 

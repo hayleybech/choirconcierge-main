@@ -86,6 +86,7 @@ class RsvpController extends Controller
         $defaultStatus = SingerStatus::MEMBERS->value;
 
         $query = Membership::forEvent($event)
+            ->when($event->ensembles()->exists(), fn (Builder $query) => $query->active())
             ->with([
                 'user',
                 'enrolments.voice_part',
@@ -225,13 +226,12 @@ class RsvpController extends Controller
     public function store(SaveOwnRsvpRequest $request, Event $event): RedirectResponse
     {
         $validated = $request->validated();
+        $membership = Auth::user()->membership;
 
-        if ($event->ensembles->isNotEmpty() && !$event->relevant_memberships()->where('memberships.id', Auth::user()->membership->id)->exists()) {
-            abort(403, 'You are not eligible to RSVP for this event.');
-        }
+        $this->assertMemberCanRsvp($event, $membership);
 
         $event->rsvps()->updateOrCreate(
-            ['membership_id' => Auth::user()->membership->id],
+            ['membership_id' => $membership->id],
             [
                 'response' => $validated['rsvp_response'],
                 'details' => in_array($validated['rsvp_response'], ['maybe', 'no'], true)
@@ -246,13 +246,12 @@ class RsvpController extends Controller
     public function update(SaveOwnRsvpRequest $request, Event $event, Rsvp $rsvp): RedirectResponse
     {
         $validated = $request->validated();
+        $membership = Auth::user()->membership;
 
-        if ($event->ensembles->isNotEmpty() && !$event->relevant_memberships()->where('memberships.id', Auth::user()->membership->id)->exists()) {
-            abort(403, 'You are not eligible to RSVP for this event.');
-        }
+        $this->assertMemberCanRsvp($event, $membership);
 
         $event->rsvps()->updateOrCreate(
-            ['membership_id' => Auth::user()->membership->id],
+            ['membership_id' => $membership->id],
             [
                 'response' => $validated['rsvp_response'],
                 'details' => in_array($validated['rsvp_response'], ['maybe', 'no'], true)
@@ -269,5 +268,16 @@ class RsvpController extends Controller
         $rsvp->delete();
 
         return back()->with(['status' => 'RSVP deleted.']);
+    }
+
+    private function assertMemberCanRsvp(Event $event, Membership $membership): void
+    {
+        if (! $event->isTargetedToMembership($membership)) {
+            abort(403, 'You are not eligible to RSVP for this event.');
+        }
+
+        if ($event->ensembles->isNotEmpty() && ! $event->relevant_memberships()->whereKey($membership->id)->exists()) {
+            abort(403, 'You are not eligible to RSVP for this event.');
+        }
     }
 }

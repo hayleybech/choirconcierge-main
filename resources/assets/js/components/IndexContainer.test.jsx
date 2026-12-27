@@ -126,6 +126,31 @@ describe('IndexContainer', () => {
 		expect(screen.getByText('Desktop table')).toBeTruthy();
 	});
 
+	it('can render the mobile filter dialog on desktop when forced', () => {
+		mockUseMediaQuery.mockReturnValue(true);
+
+		render(
+			<IndexContainer
+				forceMobileFilters
+				showFilters
+				filterPane={<button type="button">Filter controls</button>}
+				tableDesktop={<div>Desktop table</div>}
+			/>
+		);
+
+		const dialog = screen.getByRole('dialog');
+		const overlay = dialog.querySelector('[aria-hidden="true"]');
+
+		expect(dialog.className).toContain('lg:inset-0');
+		expect(dialog.className).toContain('lg:justify-end');
+		expect(overlay.className).toContain('lg:inset-0');
+		expect(overlay.className).toContain('lg:bg-black/60');
+		expect(screen.getByText('Filter controls').parentElement.className).toContain('h-full');
+		expect(screen.getByText('Filter controls').parentElement.className).toContain('lg:w-120');
+		expect(screen.getByText('Filter controls')).toBeTruthy();
+		expect(screen.getByText('Desktop table')).toBeTruthy();
+	});
+
 
 	it('keeps table controls outside the filter and table layout row', () => {
 		mockUseMediaQuery.mockReturnValue(true);
