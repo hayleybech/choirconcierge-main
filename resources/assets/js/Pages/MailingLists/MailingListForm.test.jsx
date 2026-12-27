@@ -58,7 +58,12 @@ test('shows details, recipients, and senders tabs', () => {
 	expect(screen.getByRole('tab', { name: 'Details' })).toBeTruthy();
 	expect(screen.getByRole('tab', { name: 'Recipients' })).toBeTruthy();
 	expect(screen.getByRole('tab', { name: 'Senders' })).toBeTruthy();
-	expect(screen.getAllByText('Members')).toHaveLength(2);
+
+	fireEvent.click(screen.getByRole('tab', { name: 'Recipients' }));
+	expect(screen.getByText('Members')).toBeTruthy();
+
+	fireEvent.click(screen.getByRole('tab', { name: 'Senders' }));
+	expect(screen.getByText('Members')).toBeTruthy();
 });
 
 test('previews the selected mailing-list recipients', async () => {

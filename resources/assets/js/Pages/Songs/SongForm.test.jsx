@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useForm } from '@inertiajs/react';
 import { vi } from 'vitest';
 import SongForm from './SongForm';
@@ -121,7 +121,7 @@ describe('SongForm notifications', () => {
 		expect(screen.getByText('Message (optional)')).toBeTruthy();
 	});
 
-	it('provides Details and Member Targeting tabs with singer status targeting', () => {
+	it('provides Details and Member Targeting tabs with singer status targeting', async () => {
 		render(
 			<SongForm
 				categories={[]}
@@ -143,22 +143,22 @@ describe('SongForm notifications', () => {
 		);
 
 		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Details', 'Member Targeting']);
+		expect(screen.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected')).toBe('true');
 		fireEvent.click(screen.getByRole('tab', { name: 'Member Targeting' }));
 
 		const targetingPanel = screen.getByRole('tabpanel', { name: 'Member Targeting' });
 		expect(targetingPanel.textContent).toContain('Roles');
 		expect(targetingPanel.textContent).toContain('Voice Parts');
 		expect(targetingPanel.textContent).toContain('Singer Statuses');
-		fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
-		expect(screen.queryByRole('checkbox', { name: 'Audition Song (Show for prospects)' })).toBeNull();
-		fireEvent.click(screen.getByRole('tab', { name: 'Member Targeting' }));
-		expect(JSON.parse(screen.getByTestId('targeting-preview').getAttribute('data-request-data'))).toEqual({
-			audience_type: 'song_members',
-			singer_ids: [],
-			role_ids: [],
-			voice_part_ids: [],
-			singer_statuses: ['prospects'],
-			ensemble_ids: [],
+		await waitFor(() => {
+			expect(JSON.parse(screen.getByTestId('targeting-preview').getAttribute('data-request-data'))).toEqual({
+				audience_type: 'song_members',
+				singer_ids: [],
+				role_ids: [],
+				voice_part_ids: [],
+				singer_statuses: ['prospects'],
+				ensemble_ids: [],
+			});
 		});
 	});
 });

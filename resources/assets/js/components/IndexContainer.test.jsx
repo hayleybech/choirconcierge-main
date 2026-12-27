@@ -146,7 +146,7 @@ describe('IndexContainer', () => {
 		expect(overlay.className).toContain('lg:inset-0');
 		expect(overlay.className).toContain('lg:bg-black/60');
 		expect(screen.getByText('Filter controls').parentElement.className).toContain('h-full');
-		expect(screen.getByText('Filter controls').parentElement.className).toContain('lg:w-80');
+		expect(screen.getByText('Filter controls').parentElement.className).toContain('lg:w-120');
 		expect(screen.getByText('Filter controls')).toBeTruthy();
 		expect(screen.getByText('Desktop table')).toBeTruthy();
 	});

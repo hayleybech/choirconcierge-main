@@ -244,7 +244,10 @@ describe('Poll forms', () => {
 		expect(screen.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected')).toBe('true');
 		expect(screen.getByRole('tab', { name: 'Member Targeting' }).getAttribute('aria-selected')).toBe('false');
 		expect(screen.getByRole('tabpanel', { name: 'Details' }).className).not.toContain('hidden');
-		expect(screen.getByRole('tabpanel', { name: 'Member Targeting' }).className).toContain('hidden');
+		expect(screen.queryByRole('tabpanel', { name: 'Member Targeting' })).toBeNull();
+
+		fireEvent.click(screen.getByRole('tab', { name: 'Member Targeting' }));
+		expect(screen.getByRole('tabpanel', { name: 'Member Targeting' })).toBeTruthy();
 	});
 
 	it.each([
