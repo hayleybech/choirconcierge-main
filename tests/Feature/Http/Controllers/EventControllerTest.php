@@ -405,6 +405,8 @@ class EventControllerTest extends TestCase
 
     public function test_legacy_calendar_feed_warns_users_before_the_compatibility_deadline(): void
     {
+        $this->travelTo('2026-12-24 12:00:00');
+
         $event = Event::factory()->create([
             'title' => 'Legacy event',
             'description' => 'Original event description',
